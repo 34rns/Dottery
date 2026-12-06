@@ -10,7 +10,7 @@ PixelForge is a local, open-source pixel art editor usable manually and through 
 
 ## Current status and boundaries
 
-P0 establishes documentation only. Every feature below is **planned**, not implemented. See [[TASKS]] for the sequence and [[HANDOFF]] for the authorized stopping point. No remote AI service, paid dependency, cloud account, desktop wrapper, or public deployment is required for this bootstrap.
+P0 established documentation; P1 adds the workspace, version exports, smoke tests, and a minimal web page showing PixelForge. Every editor feature below remains **planned**, not implemented. See [[TASKS]] for the sequence and [[HANDOFF]] for the authorized stopping point. No remote AI service, paid dependency, cloud account, desktop wrapper, or hosted editor is required for this scaffold.
 
 ## Drawing
 

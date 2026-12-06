@@ -2,7 +2,7 @@
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces will edit the same live document with precise integer pixels and undoable commands.
 
-**Status: Prompt 0, documentation bootstrap. No application code or runnable editor exists yet.**
+**Status: P1, monorepo scaffold. The web app displays PixelForge; drawing tools, the data model, daemon, and MCP behavior are not implemented yet.**
 
 The implementation will proceed through the included [prompt pack](docs/PROMPT_PACK.md), one prompt at a time. Each prompt must finish and be verified before the project owner authorizes the next.
 
@@ -13,6 +13,23 @@ The implementation will proceed through the included [prompt pack](docs/PROMPT_P
 - [Recorded decisions](docs/DECISIONS.md)
 - [Agent instructions](AGENTS.md)
 
-The planned stack is TypeScript, pnpm workspaces, React, Canvas 2D, a local Node daemon, and an MCP stdio bridge. Package scaffolding starts at P1. Installation instructions will be added when there is something to run.
+To run the scaffold (verified with Node.js 26.12.1):
 
-Licensing is provisional: MIT is the intended choice and will be finalized with a valid license file during the planned licensing work. No release or completed feature set is claimed by this bootstrap.
+```sh
+npm install --global pnpm@12.26.0 --allow-scripts=pnpm
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+The development page runs at `http://127.0.0.1:5173`. The install flag allows only pnpm's own setup scripts when npm blocks lifecycle scripts. The repository pins its package manager and direct dependencies; see [conventions](docs/CONVENTIONS.md) for all scripts and tooling details.
+
+```sh
+pnpm test
+pnpm lint
+pnpm typecheck
+pnpm build
+```
+
+The four headless packages export a version constant and build ESM/declaration files. The React/Vite app is deliberately minimal; the pixel editor is developed in later prompts. Core has no DOM libraries or ambient Node globals in its production TypeScript configuration.
+
+Licensing is provisional: [LICENSE](LICENSE) is an explicitly non-operative MIT-intent placeholder under D-009. All packages remain private and no release is claimed. Final license text and attribution are planned for P23.

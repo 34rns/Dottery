@@ -6,6 +6,20 @@ updated: 2026-12-06
 ---
 # Session log
 
+## 2026-12-06: P1 monorepo scaffold
+
+- **Task:** P1 only, explicitly authorized by "next prompt". P2 is not authorized.
+- **Changed:** added root pnpm/strict TS/Biome/Vitest configuration, ignore/editor settings, the provisional MIT-intent license notice, four version-only headless packages with checked tests and build declarations, and a minimal React/Vite page. Updated project docs and the bounded implementation plan.
+- **Files touched:** root manifests/configuration/lockfile/LICENSE/README and matching agent summaries; `packages/{core,daemon,mcp,cli}` manifests, check/build tsconfigs, version entries, smoke tests; `apps/web` manifest/config/HTML/React entries/tests; relevant `docs` notes and plan. Brain remains outside the public repo.
+- **Test-first evidence:** all six smoke assertions failed on the missing version exports/heading, then passed after the minimal implementation. No pixel or data-model behavior was added.
+- **Verified:** `pnpm test` (6/6), `pnpm lint`, `pnpm typecheck`, `pnpm build`, `pnpm format`, and `pnpm install --frozen-lockfile` pass. Plain Node imports resolve all four built package-name exports; each headless `dist` contains only public JS and declaration entries. Live browser shows the PixelForge heading with no console errors; screenshot inspected.
+- **Implementation choices:** D-011 pins tooling and scopes Biome to source/configuration to preserve Markdown/frontmatter/prompt text; D-012 separates checked tests from production output; D-013 enforces LF in Git to match the formatter/editor policy. Work stays in the existing clean checkout on a P1 task branch. No dependencies between packages are invented before needed.
+- **Fresh-copy regression check:** an isolated Git export installed correctly but lint exposed CRLF conversion under Windows `core.autocrlf=true`; bytes confirmed staged/worktree LF versus exported CRLF. After adding `.gitattributes`, fresh snapshot tree `54199e0ab36e8c401534e12ff38615725f5fbb7f` preserves LF and passes frozen install, lint, typecheck, all six tests, and all five builds. No global Git settings changed; KI-003 is resolved.
+- **Independent review:** a fresh general-agent peer review reported PASS with no findings across the complete P1 tree and documentation, including the LF fix; it confirmed both Git whitespace checks and the unchanged prompt pack. The dedicated reviewer could not start because its provider authentication failed; the substitute review completed read-only and did not rerun the main session's execution checks.
+- **Publication:** the reviewed P1 tree is ready for `P1: monorepo scaffold`, fast-forward integration into `main`, and the already-authorized public push. Record actual remote verification after pushing.
+- **Not verified:** other platforms/Node versions, editor/data-model/raster/daemon/MCP/CLI functionality, performance, persistent e2e/CI, and finalized licensing. Those remain assigned to later prompts.
+- **Next:** stop before P2 and wait for the user's instruction. See [[HANDOFF]] and [[TESTING]].
+
 ## 2026-12-06: P0 memory system
 
 - **Task:** PROMPT 0 only, plus the user's authorized local Brain setup and public GitHub publication.

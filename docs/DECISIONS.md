@@ -48,4 +48,16 @@ Proposed; not finalized. MIT is the requested default, with the P1 license place
 
 Accepted. Every Markdown file under `docs/` has YAML `name`, `description`, and `tags`, related `[[wikilinks]]`, and an `updated` date for maintained project notes. Repository docs are canonical; concise local Brain notes link to them. Private vault notes and authentication artifacts are never copied into the public repo.
 
+## D-011: P1 tooling and dependency pins
+
+Accepted on 2026-12-06. Use pnpm 12.26.0, TypeScript 7.0.2, Biome 2.6.10, Vitest 5.1.2, Vite 8.4.1 with React plugin 6.3.1, and React/React DOM 19.3.1. Exact direct dependency and type-package pins are in the manifests, with a committed pnpm lockfile. Versions and engine/peer requirements were checked against registry metadata; the scaffold is exercised locally on Node 26.12.1. Biome handles source/configuration formatting and lint; Markdown is excluded to preserve the supplied pack, YAML frontmatter, and existing note formatting. All workspace packages stay private while D-009 remains provisional.
+
+## D-012: Separate checked sources and production library output
+
+Accepted on 2026-12-06. Every headless package's `tsconfig.json` checks `src`, including tests; `tsconfig.build.json` emits only production entries to `dist` with declarations. Use explicit ES2022 libraries and an empty ambient `types` list for production, preserving D-003. Browser DOM/Vite types are scoped to web. Package `exports` reference built ESM/declaration paths, so smoke tests alone are supplemented by named Node imports of the built artifacts. There are no artificial cross-package dependencies before functionality needs them.
+
+## D-013: Repository LF line endings
+
+Accepted on 2026-12-06. `.gitattributes` enforces `* text=auto eol=lf`, matching `.editorconfig` and Biome. A clean Git export under Windows `core.autocrlf=true` initially converted staged LF source to CRLF and failed formatting checks. The repository policy prevents checkout/archive differences without changing the user's global Git settings; binary files retain automatic detection.
+
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].

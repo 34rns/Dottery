@@ -6,17 +6,27 @@ updated: 2026-12-06
 ---
 # Testing
 
-## P0 verification status
+## Historical P0 verification
 
-The repository contains documentation only. No package manifest, linter, TypeScript configuration, test runner, or build exists. Application lint/typecheck/tests/build are **unavailable**, not passing. P1 introduces those tools and one smoke test per package.
+At P0 the repository contained documentation only. Application lint/typecheck/tests/build were **unavailable**, not passing. P1 introduces the tooling; the historical bootstrap checks below do not substitute for current application checks.
 
 P0 acceptance checks cover required file presence, frontmatter, local link targets, D-001 through D-010, all 24 unchecked task rows, identical `AGENTS.md`/`CLAUDE.md`, prompt-pack integrity, absence of application code and secrets, and clean Git whitespace/staging. Review the actual final files before committing.
 
 On 2026-12-06, the external P0 verifier passed all of those document checks (12 docs, 15 project files); the credential/path scan was pattern-based, not an exhaustive security audit. Independent read-only review reported no findings. `git diff --cached --check` passed, and the bootstrap push was verified against the public GitHub branch SHA. See [[SESSION_LOG]] for the exact bootstrap commit.
 
-## Checks once P1 lands
+## P1 verification
 
 Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` from the root using the pinned package manager. Record exact outcomes in [[SESSION_LOG]]. A missing command is a failure or unavailable prerequisite, never a green check.
+
+- `pnpm test`: six tests in six files pass. Five verify each package exposes a semantic version; one server-renders the actual React `App` and checks its PixelForge heading. All six were observed failing for missing exports/heading before implementation, then passing.
+- `pnpm lint`: Biome passes without warnings after scoping checks to source/configuration and using its current recommended preset. Markdown/prompt text stays unchanged by formatting.
+- `pnpm typecheck`: root tooling plus all five workspaces, including tests/configs, pass strict checks. Production headless configs use ES2022 with no DOM libraries or ambient Node globals.
+- `pnpm build`: all five workspaces pass; each headless package emits only `index.js` and `index.d.ts`. Named plain-Node imports of all four built package exports return `0.0.0`.
+- `pnpm format` succeeds; `pnpm install --frozen-lockfile` succeeds with the committed dependency resolutions.
+- Live browser: the development page at `http://127.0.0.1:5173/` renders a single PixelForge heading with no console errors; its screenshot matches the requested blank-page scaffold.
+- Clean-install regression: a staged Git export with no dependencies or build outputs installs from the frozen lockfile and passes lint, typecheck, six tests, and all builds. This caught and verified the D-013 LF policy under Windows `core.autocrlf=true`; see KI-003 in [[KNOWN_ISSUES]].
+
+These are scaffold checks on Windows with Node 26.12.1, not evidence of pixel/editor/daemon/MCP functionality. No persistent Playwright suite or CI is claimed yet; those arrive in their assigned prompts.
 
 ## Planned test layers
 

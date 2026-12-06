@@ -6,7 +6,7 @@ updated: 2026-12-06
 ---
 # Architecture
 
-**Design status:** planned architecture, recorded in P0. No packages or runtime exist yet. [[DECISIONS]] records the constraints; [[TASKS]] records when each part is implemented.
+**Design status:** target architecture recorded in P0; P1 supplies the workspace/configuration and version-only package entries. The web runtime currently renders a PixelForge heading. Pixel editing, persistence, daemon, CLI, and MCP behavior remain planned. [[DECISIONS]] records the constraints; [[TASKS]] records when each part is implemented.
 
 ## Package layout
 
@@ -19,7 +19,7 @@ updated: 2026-12-06
 | `packages/cli` | Optional local export and batch entry points | Node; reuses core and daemon APIs as appropriate |
 | `docs` | Project memory, decisions, contracts, test procedures, handoffs | Markdown with frontmatter and wikilinks |
 
-These are target paths, not directories to create during P0. Packages start at P1; functionality arrives in later prompts.
+These package directories now exist. Each headless package builds `dist/index.js` and `dist/index.d.ts` from a version export; no adapters or document engine have been implemented. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production headless configs exclude tests and expose no DOM libraries or ambient Node globals; check configs include smoke tests.
 
 ## Shared live document flow
 

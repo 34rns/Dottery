@@ -16,7 +16,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 | Status | Task | Title | Owner | One-line goal |
 | --- | --- | --- | --- | --- |
-| [ ] | P1 | Monorepo scaffold | | Create strict pnpm packages, a minimal Vite/React shell, and passing root checks. |
+| [x] | P1 | Monorepo scaffold | | Create strict pnpm packages, a minimal Vite/React shell, and passing root checks. |
 | [ ] | P2 | Data model | | Implement headless typed models, factories, Zod validation, cloning, and serialization. |
 | [ ] | P3 | Pixel primitives and shape algorithms | | Implement deterministic integer raster tools with readable ASCII golden tests. |
 | [ ] | P4 | Commands and undo/redo | | Add serializable commands, invertible patches, registry, transactions, and bounded history. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P0. Next task: P1, **not started and awaiting the user**. Publication and local Brain setup accompany P0; they do not authorize P1.
+Current completed task: P1. Next task: P2, **not started and awaiting the user**. P1 adds only scaffolding; it does not authorize the data model or any later prompt.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

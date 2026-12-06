@@ -10,7 +10,7 @@ updated: 2026-12-06
 
 Follow root `AGENTS.md`, [[HANDOFF]], [[TASKS]], and the active section of [[PROMPT_PACK]]. One prompt is authorized at a time; the user must explicitly advance to the next. Document a new decision before replacing an accepted one in [[DECISIONS]].
 
-## Planned code conventions
+## Code conventions
 
 - Strict TypeScript and explicit discriminated types at serialization boundaries. Use `unknown` for untrusted input and validated schemas before dispatch.
 - `camelCase` for values/functions, `PascalCase` for types/React components, `SCREAMING_SNAKE_CASE` only for true shared constants. Follow the nearest existing file for filenames once code exists.
@@ -21,18 +21,22 @@ Follow root `AGENTS.md`, [[HANDOFF]], [[TASKS]], and the active section of [[PRO
 
 ## Tooling and scripts
 
-P0 has no `package.json`, installed dependencies, or executable app. The following are the **required P1 interfaces**, not commands that work yet:
+P1 supplies a pnpm workspace for `packages/*` and `apps/*`. Install the pinned manager with `npm install --global pnpm@12.26.0 --allow-scripts=pnpm`, then run `pnpm install --frozen-lockfile` at the root. The scoped npm flag permits only pnpm's binary/shim setup if lifecycle scripts are blocked; do not enable scripts globally. Local verification used Node 26.12.1 and npm 12.2.3. The manifest records supported engine ranges from the selected tooling; other Node/OS combinations have not been tested here.
 
-| Planned command | Purpose |
+| Command | Actual behavior |
 | --- | --- |
-| `pnpm dev` | Start the development web app; evolve to documented daemon orchestration at P17 |
-| `pnpm build` | Build all workspace packages and the web app |
-| `pnpm test` | Run unit/smoke tests without watch mode |
-| `pnpm lint` | Run the chosen Biome or ESLint checks |
-| `pnpm typecheck` | Check the workspace with strict TypeScript |
-| `pnpm format` | Apply the chosen formatter intentionally |
+| `pnpm dev` | Start only `@pixelforge/web` on `127.0.0.1:5173`; fail if that port is occupied. No daemon starts yet. |
+| `pnpm build` | Run all five workspace builds: four ESM/declaration outputs and the Vite production bundle. |
+| `pnpm test` | Run the root Vitest suite once: five version-export smoke tests and one React render test. |
+| `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, and the generated lockfile. |
+| `pnpm typecheck` | Check root Vitest config, then all five packages, including tests and the web Vite config; emit nothing. |
+| `pnpm format` | Format the same supported source/configuration scope without rewriting project prose or prompt text. |
 
-P1 must pin the package manager/tool versions, document actual script behavior, add the lockfile, and verify all required commands. Do not install tooling to claim P0 tests passed.
+Exact pins: pnpm 12.26.0; TypeScript 7.0.2; Biome 2.6.10; Vitest 5.1.2; Vite 8.4.1; React plugin 6.3.1; React/React DOM 19.3.1. The manifests also pin Node/React type packages, and `pnpm-lock.yaml` records transitive resolutions. See D-011 in [[DECISIONS]].
+
+Use LF line endings. `.gitattributes` enforces this for detected text files even when a contributor's Git has `core.autocrlf=true`; `.editorconfig` guides editors to the same result. Do not change a user's global Git settings to make project lint pass. See D-013.
+
+Headless packages export `version` from `src/index.ts`; their package exports resolve to `dist/index.js` and `dist/index.d.ts`. Build before using them in plain Node. Production build configs exclude `*.test.ts`, while package check configs include the tests. No package depends on another until a later task actually needs that dependency. All manifests remain private; see D-009/D-012.
 
 ## Documentation and commits
 
@@ -40,6 +44,6 @@ P1 must pin the package manager/tool versions, document actual script behavior, 
 - Keep planned capabilities clearly separate from verified behavior. [[MCP_TOOLS]] becomes the tool contract only as schemas land.
 - Append new numbered decisions; prepend session entries below the log heading; overwrite the current handoff at each milestone.
 - Commit subjects follow `P<number>: <what>`. Review staged files explicitly before publication and use local Git author configuration if needed rather than changing the user's global identity.
-- Never commit tokens, authentication logs, `.env` secrets, build outputs, local Brain notes, absolute machine paths, or personal data. P1 adds a normal `.gitignore`; P0 stages only the reviewed documentation allowlist.
+- Never commit tokens, authentication logs, `.env` secrets, build outputs, local Brain notes, absolute machine paths, or personal data. `.gitignore` covers dependencies, build/test artifacts, environment files, and tool scratch directories. Stage reviewed task files explicitly.
 
 See [[TESTING]] for checks and [[KNOWN_ISSUES]] for tracked limitations.
