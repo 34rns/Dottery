@@ -1,0 +1,64 @@
+# PixelForge agent instructions
+
+## Project summary
+
+PixelForge is a local, open-source pixel art editor for manual and AI-assisted work.
+The headless TypeScript core owns pixel math, document edits, history, and formats.
+The React editor and MCP bridge work on the same live project through a local daemon.
+Precise integer grids, deterministic commands, and verifiable output are mandatory.
+Repository documents are the project memory; the current stage is documentation only.
+
+Claude Code: read this entire file before working. `CLAUDE.md` is a copy of this file; keep them identical.
+
+## Current authorization and prompt order
+
+- Follow `docs/PROMPT_PACK.md` in order. The user explicitly controls advancement.
+- Finish exactly one task per session unless the user explicitly authorizes more.
+- P0 creates the memory system only. Do not scaffold packages, install dependencies, or write application code during P0.
+- After completing a prompt, stop and wait for the user to say to continue to the next prompt. A new chat or resume request is not permission to start the next prompt.
+- The user authorized publishing this project to a public GitHub repository. Publish only reviewed project files; never publish local Brain notes, machine paths, credentials, or authentication output.
+- Use relevant installed skills and agents when they help the active task. Keep delegated work bounded by the same one-prompt limit. Prefer free tools and local processing.
+
+## THE GRID RULES
+
+1. Integer pixel coordinates only. Persist dimensions, offsets, pixel positions, grid settings, and raster outputs as integers; reject invalid input at boundaries. Never store floating-point pixel coordinates in a document.
+2. Canvas rendering must set `imageSmoothingEnabled = false`, use integer zoom only, apply CSS `image-rendering: pixelated`, and account for `devicePixelRatio`.
+3. No anti-aliasing in drawing tools. Lines use Bresenham, ellipses use the midpoint algorithm, and flood fill uses scanline traversal.
+4. Interpolate pointer samples, including coalesced events, so fast strokes leave no gaps.
+5. Every drawing operation has golden-image tests. Small ASCII pixel fixtures are the default human-readable goldens.
+6. Half-grid symmetry axes use doubled integer coordinates (for example, an axis at x = 7.5 is stored as axisX2 = 15). Fractional intermediate view/color/rotation math is allowed only with documented deterministic conversion to integer raster output. This does not permit floating-point stored pixel coordinates.
+
+## SESSION START PROTOCOL
+
+Before coding, in this order:
+
+1. Read `docs/HANDOFF.md`.
+2. Read `docs/TASKS.md`.
+3. Read `docs/DECISIONS.md` and `docs/CONVENTIONS.md`.
+4. Run `git status` and `git log -5 --oneline`. Preserve unfamiliar changes.
+5. Run the test suite and report its actual result. Once P1 exists, use `pnpm test`.
+6. State in exactly three lines: the current state, the single authorized task, and its verification plan. Do not code before completing these steps.
+
+Bootstrap exception: before P1 there is no package manifest or test runner, and before the P0 commit there is no Git history. Report these as unavailable, never as passing; check the docs and Git state instead. Read the latest session log and known issues when resuming interrupted work.
+
+## WORK RULES
+
+- Do exactly ONE task from `docs/TASKS.md` per session unless told otherwise. Use `docs/PROMPT_PACK.md` for that task's complete requirements.
+- Never silently change a decision. Add a new numbered entry to `docs/DECISIONS.md` identifying the decision it supersedes and why.
+- No fake or placeholder implementations. Planned contracts must be labeled as planned and cannot be reported as implemented.
+- No TODO without an entry in `docs/KNOWN_ISSUES.md`. Planned P1-P24 scope belongs in `docs/TASKS.md`, not an invented bug list.
+- ALL document edits must pass through core commands. UI, CLI, daemon, and MCP must not introduce direct mutation paths.
+- Keep the core free of DOM APIs. MCP is a thin validated bridge, not an alternative implementation of drawing logic.
+- Use small commits with subject format `P<number>: <what>`; the bootstrap commit is exactly `P0: memory system`.
+- If context gets long or the same error occurs three times, STOP, record the exact problem and attempts, and write `docs/HANDOFF.md` before more changes.
+- Never discard changes made by others or expose credentials. Keep authentication outside the repository.
+
+## SESSION END PROTOCOL
+
+1. Run lint, typecheck, and tests; also build when tooling exists or the task requires it. Record exact commands and real results. Before P1 mark tooling checks unavailable.
+2. Tick only completed tasks in `docs/TASKS.md`; mark partial work explicitly. Leave the owner empty when unassigned.
+3. Prepend a dated entry below the heading in `docs/SESSION_LOG.md` with the task, what changed, files touched, verified results, and what is NOT verified.
+4. Overwrite `docs/HANDOFF.md` with current state, exact next step, open problems, and commands to run. State whether advancement awaits the user.
+5. Review staged content, update the project's local Brain status/handoff when available, and commit. Do not commit secrets, local vault content, or unrelated files.
+
+See `docs/PROJECT_BRIEF.md`, `docs/ARCHITECTURE.md`, and `docs/TESTING.md` for scope and acceptance criteria.

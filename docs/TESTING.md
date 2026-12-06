@@ -1,0 +1,35 @@
+---
+name: pixelforge-testing
+description: Honest verification status and the planned pixel and integration test strategy
+tags: [pixelforge, testing, quality]
+updated: 2026-12-06
+---
+# Testing
+
+## P0 verification status
+
+The repository contains documentation only. No package manifest, linter, TypeScript configuration, test runner, or build exists. Application lint/typecheck/tests/build are **unavailable**, not passing. P1 introduces those tools and one smoke test per package.
+
+P0 acceptance checks cover required file presence, frontmatter, local link targets, D-001 through D-010, all 24 unchecked task rows, identical `AGENTS.md`/`CLAUDE.md`, prompt-pack integrity, absence of application code and secrets, and clean Git whitespace/staging. Review the actual final files before committing.
+
+## Checks once P1 lands
+
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` from the root using the pinned package manager. Record exact outcomes in [[SESSION_LOG]]. A missing command is a failure or unavailable prerequisite, never a green check.
+
+## Planned test layers
+
+1. **Core units (Vitest):** factories, validation, serialization round trips, deterministic algorithms, masks, palettes, timeline, and compositor.
+2. **Pixel goldens:** every drawing operation uses small ASCII fixtures; `.` means transparent and a fixture-local legend maps symbols to RGBA/palette entries. Assert dimensions and exact bytes as well as the readable grid. The actual helper is implemented and documented in P3.
+3. **History/property checks:** apply/undo byte identity, redo, transaction grouping, memory bounds, replay/command serialization, shape symmetry, clipping, and fill containment.
+4. **Formats:** save/load document hashes; decode exported images and compare dimensions, pixels, alpha, frame timing, palette, and metadata. Prefer byte stability where the format allows it.
+5. **Renderer/input (Playwright):** exact 4x4 sprite cell centers and borders at integer zoom/device scales, coordinate round trips, coalesced fast-stroke interpolation, selections, timeline playback, and exported PNG equality.
+6. **Daemon/MCP:** real SDK client against a test daemon; strict schemas, origins, batch undo, ordering, missing-revision resync, malformed/oversized payloads, and preview size caps.
+7. **Hardening:** fuzz/property tests and CI arrive at P22. Performance benchmark workloads and actual numbers arrive at P16; no performance target is claimed measured now.
+
+## Golden update policy
+
+Treat changed pixels as behavior changes. Inspect old/new ASCII or PNG output, explain intentional differences, and review the affected algorithm before changing expectations. Never regenerate goldens merely to silence a failing test. Include 1x1, clipped shapes, reverse drag, zero-size handling, even/odd symmetry, and transparency cases.
+
+## Completion evidence
+
+Distinguish static checks, automated tests, live browser runs, and unverified targets. Give command/results, checked files, and relevant limitations in the log. Do not mark planned features complete based only on documentation. See [[ARCHITECTURE]], [[PROJECT_BRIEF]], and [[KNOWN_ISSUES]].

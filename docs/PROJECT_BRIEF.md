@@ -1,0 +1,81 @@
+---
+name: pixelforge-project-brief
+description: Product goals and planned feature scope for the PixelForge editor
+tags: [pixelforge, product, scope]
+updated: 2026-12-06
+---
+# Project brief
+
+PixelForge is a local, open-source pixel art editor usable manually and through AI tools using MCP. A person and an AI work on the same live document, see each other's changes, and can undo a logical operation in one step. Precise, testable pixel output takes priority over visual effects or broad but incomplete features.
+
+## Current status and boundaries
+
+P0 establishes documentation only. Every feature below is **planned**, not implemented. See [[TASKS]] for the sequence and [[HANDOFF]] for the authorized stopping point. No remote AI service, paid dependency, cloud account, desktop wrapper, or public deployment is required for this bootstrap.
+
+## Drawing
+
+- Pencil, eraser, eyedropper, pixel-perfect freehand strokes, integer square/circle/custom stamp brushes, and optional pressure mapped to integer brush sizes.
+- Bresenham lines and polylines; outlined/filled rectangles, ellipses, and circles; drag-direction, square/circle, and fixed-center constraints.
+- Contiguous/global scanline fill, exact matching and configurable tolerance; selections honored by every operation.
+- Linear dither gradients; checker, Bayer 2x2/4x4/8x8, and custom dither matrices.
+- Horizontal, vertical, combined, and radial symmetry; configurable axes; wrap-around tiled drawing.
+- Integer pan/zoom raster presentation, cursor-centered zoom, guides, rulers, exact hovered pixel/color, and transparency checkerboard.
+
+## Selection
+
+- Rectangle, ellipse, polygon lasso, magic wand, and color-range masks; add, subtract, intersect, invert, clear, and bounding boxes.
+- Move selection bounds separately from content; floating moves; cut/copy/paste and paste as new layer or sprite.
+- Horizontal/vertical flip; 90/180/270-degree rotation; nearest-neighbor integer scale; arbitrary-angle Rotsprite-style rotation; shift with optional wrap; crop and trim.
+- Pixel-edge marching ants and preview overlays, with all committed edits undoable.
+
+## Layers
+
+- Image, group, and tilemap layers; nested groups, order, names, visibility, locks, opacity, and blend modes.
+- Offset cels, linked cels, duplicate, merge down, flatten, canvas resize with anchors, sprite scale, and trim-to-content.
+- Deterministic compositor, thumbnails, dirty regions, and version-keyed caching.
+
+## Animation
+
+- Frame create/delete/duplicate/reorder, per-frame duration, multi-selection, and a layer-by-frame timeline.
+- Named tags with forward/reverse/pingpong direction and repeat counts; play/pause/loop, speed, scrubbing, and pixel-accurate preview.
+- Configurable previous/next onion skins with tint/opacity and layer controls.
+- Reverse and ping-pong expansion, integer-rounded cel-position tweening, idle bob, walk-cycle scaffolds, and bounce/squash-stretch helpers.
+
+## Color/Palette
+
+- RGBA and indexed modes; index 0 is transparent. HSV/HSL/OKLab conversion, hex input, RGBA sliders, primary/secondary swatches, and recent colors.
+- Palette add/remove/reorder/rename/sort/deduplicate, nearest color, image extraction, merging/remapping, and hue-shifted ramps.
+- HEX, GPL, JASC PAL, PNG-strip, and JSON palette import/export; five original starter palettes.
+- Quantization with optional dithering; replace-color and live indexed recoloring; brightness/hue/saturation/invert adjustments, hard outlines/shadows, and orphan cleanup.
+
+## Tiles
+
+- Fixed-size tilesets, tilemap reference grids with flip/rotation flags, stamping, shared tile edits, and identical/flipped tile deduplication.
+- Seamless drawing modes; tileset PNG, tilemap JSON/CSV, and Tiled-compatible JSON export.
+- Sprite-sheet slicing by cell size, rows/columns, or separated-sprite detection with a preview before import.
+
+## Import/Export
+
+- Versioned native `.pforge` ZIP with project metadata, per-cel PNGs, palettes, round-trip equality, and migration hooks.
+- PNG import/export with integer scale, frame/layer selection, trim, padding, and extrusion; clipboard PNG where supported.
+- Horizontal/vertical/grid/packed/per-tag sprite sheets with Aseprite-shaped JSON metadata.
+- Animated GIF, APNG, image sequences, filename templates, and command-line batch export.
+- Aseprite read-only import first; document unsupported fields and assess export separately at P23.
+- Local one-command packaging is planned for P23; desktop wrapper evaluation is optional within that prompt.
+
+## AI/MCP
+
+- Local daemon owns the live project; manual editor, CLI, and validated MCP bridge use the same commands and revision stream.
+- Compact drawing, structure, palette, history, and export tools; batched operations with one undo step and origin labels.
+- Integer-scaled previews with optional labeled grid, ASCII region read/write, diffs, bounding boxes, color counts, symmetry checks, and filmstrips.
+- Deterministic high-level drawing/animation helpers built from core commands, imports quantized to palette, guide templates, and sprite placement.
+- Drawing playbook, MCP prompts/resources, client setup examples, and size limits for inputs and previews. See [[MCP_TOOLS]] and [[AI_PLAYBOOK]].
+
+## Quality
+
+- Strict TypeScript, headless core, explicit validation, deterministic rounding, and no anti-aliased tool output.
+- Command-only edits, reversible patches, history memory limits, serializable commands, and stable project migrations.
+- Golden pixels, property tests, import/export round trips, MCP integration tests, and manual/AI Playwright flows.
+- Remappable shortcuts, autosave/crash recovery, local settings, accessible controls, responsive panels, and performance benchmarks.
+- Localhost-bound daemon, client authentication, origin checks, command size caps, and recovery after missed revisions.
+- Final evidence-based audit against this brief; unfinished features stay visibly marked. See [[TESTING]], [[KNOWN_ISSUES]], and [[ARCHITECTURE]].
