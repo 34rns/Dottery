@@ -19,7 +19,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P1 | Monorepo scaffold | | Create strict pnpm packages, a minimal Vite/React shell, and passing root checks. |
 | [x] | P2 | Data model | | Implement headless typed models, factories, Zod validation, cloning, and serialization. |
 | [x] | P3 | Pixel primitives and shape algorithms | | Implement deterministic integer raster tools with readable ASCII golden tests. |
-| [ ] | P4 | Commands and undo/redo | | Add serializable commands, invertible patches, registry, transactions, and bounded history. |
+| [x] | P4 | Commands and undo/redo | | Add serializable commands, invertible patches, registry, transactions, and bounded history. |
 | [ ] | P5 | Selection and symmetry | | Add masks, selection-aware commands, transforms, symmetry, and wrap drawing. |
 | [ ] | P6 | Color, palettes, indexed mode | | Add color math, palettes, indexed conversion, quantization, dithering, and adjustments. |
 | [ ] | P7 | Layers, frames, cels, tags | | Add undoable structure editing, deterministic compositing, and playback timing. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P3 (`49aa1ab`), with 145 passing tests and required checks; the independent review's malformed-options finding is fixed with 14 failing-then-passing regressions. P2 (`d6bd51a`), P3, and the **Dottery** rename (`cc1d484`) are published on public `34rns/Dottery`/`main`; GitHub's SHA exactly matched the integrated local commit. D-019 maps preserved historical names. Stop here. P4 and later await new explicit authorization.
+Current completed task: P4 commands/history, authorized by “next prompt” and the explicit instruction to resume and finish P4. All 228 tests, lint, typecheck, builds, built replay/hash checks, and the independent review's lock-bypass regressions pass. Publication closeout is recorded in [[HANDOFF]] and [[SESSION_LOG]]. P5 and later await new explicit authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

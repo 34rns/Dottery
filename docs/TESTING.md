@@ -63,6 +63,25 @@ Live browser inspection and a screenshot confirm the unchanged minimal page layo
 
 The reviewed P2/P3/rename commits were fast-forwarded into `main`, retested (145/145), and pushed. GitHub confirms public `34rns/Dottery`, default branch `main`, and the exact local code SHA `cc1d48494c4198ff0e18a3142c8f5ccd411f0a94`. The publication-only documentation follow-up does not change application behavior.
 
+## P4 verification
+
+P4 passes 228 tests in 14 files, including 83 command/patch/history tests. The resumed baseline was 220 tests before independent review fixes. Fresh `pnpm lint`, `pnpm typecheck`, `pnpm test`, and all five `pnpm build` targets pass. P4 tests exercise all eight command types, literal ASCII pixels, cel-local geometry, links/locks, sparse net diffs, exact snapshot inversion, replay, JSON command round trips, custom buffers/masks, malformed input, atomic late failures, generic structural values, history branching/merging/groups, rollback/conflicts, retention, and defensive result ownership.
+
+The implementation report records initial absent-module/constructor failures separately from behavioral test-first evidence. Later behavioral regressions failed before fixes for structural lock bypasses, incompatible no-op stroke merging, dither masks, nonwritable root partial commits, and coercing command JSON input. The resumed main session reran actual code/checks rather than treating the report as independent review.
+
+An independent plain-Node program imports built model and command barrels and checks 800 deterministic command/patch replay cases (400 per color mode). It mixes all eight operations, linked targets, clipping, signed/empty shapes, brushes, palette colors, and RGBA alpha/blend modes. Every command replay and JSON patch replay matches the resulting snapshot; inversion restores the exact prior snapshot. All 272 nonempty history entries (164 indexed, 108 RGBA) undo and redo against stored snapshots. Live buffer/typed-array identities and linked sharing remain intact. SHA-256 snapshot hashes:
+
+| Mode | Before and after undo | After and after redo |
+| --- | --- | --- |
+| Indexed | `5ec3114377f30b422058e3d73244d9081f14dccb75e6607f29ec1820ab0696d3` | `f29a9e3fb3b2c8db406bcebffe169297c1f439ad7aedd14f82a045637cfb8d98` |
+| RGBA | `92f577c0ed7b1f57e46dc0562e4cb29de2beaac9877a7299fcca6c51d4bcbc7d` | `3160d93ceadf189e16b3aa24a3a7d3c82a3191fa261c58b8995dcfcefd9b5a8b` |
+
+Independent review read all seven production modules and both test files, reran the 220-test baseline, and reported one material defect: editing an unlocked owner/sibling could change a locked linked cel. Eight new mode/lock/target regressions were observed failing before the shared resolver fix, then passing. They check commands, raw patches, execute/undo/redo, unchanged snapshots, linked identities, stack counts, and retained bytes for direct and ancestor locks. The full suite now passes 228/228; no other actionable review finding was established. D-021 records the stricter shared-byte lock rule. The reviewer also passed 50 randomized linked-owner stroke sequences and focused malformed-input/atomicity probes; these are supplementary evidence, not extra Vitest tests.
+
+These supplementary cases are separate from the Vitest count, not exhaustive fuzzing or performance measurements. Production core's TypeScript file list excludes DOM libraries, Node ambient types, and test sources. Existing model/raster/package-root exports, dependency pins, and original prompt text are unchanged. Document frontmatter/wikilinks, agent-file parity, prompt byte integrity, and path/credential-pattern checks pass. Publication closeout is recorded separately in [[HANDOFF]] and [[SESSION_LOG]].
+
+Large-document throughput/peak heap, other platforms/Node versions, UI input, daemon/MCP/CLI integration, native formats, and licensing remain unverified or assigned to later prompts. The history memory budget measures serialized retained entries, not total runtime heap.
+
 ## Planned test layers
 
 1. **Core units (Vitest):** factories, validation, serialization round trips, deterministic algorithms, masks, palettes, timeline, and compositor.

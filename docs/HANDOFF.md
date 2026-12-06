@@ -6,32 +6,30 @@ updated: 2026-12-06
 ---
 # Handoff
 
-State: P3 and the Dottery rename are complete and published on public `34rns/Dottery`, default branch `main`. P2 is `d6bd51a`, P3 is `49aa1ab`, and the rename is `cc1d484`. GitHub's `main` SHA exactly matched `cc1d48494c4198ff0e18a3142c8f5ccd411f0a94` after push; this documentation-only follow-up records that verified publication. All 145 tests and required workspace checks pass.
+State: P4 commands/history is complete and reviewed on `p4/commands`, based on published `1b59c8b`. All 228 tests, lint, typecheck, and builds pass. Commit/integration/publication closeout is next; no P4 push is claimed at this checkpoint.
 
-**Authorization: the user's request to finish P3 and rename the project to Dottery is complete. Stop and wait. P4 and later require new explicit authorization; a resume request alone does not advance the prompt sequence.**
-
-**Naming:** app heading/browser title, root/workspace package names, maintained documentation, and provisional license notice use Dottery. D-019 maps the unchanged original prompt pack's working name to Dottery, `@dottery/*`, planned `.dottery` files, and the planned `dottery` CLI. Historical records retain their original names.
+**Authorization:** the user explicitly authorized P4 and resumed the prior session to finish it. Reviewed project publication is already authorized. P5 and later require new explicit advancement; stop after P4 closeout.
 
 ## Current state
 
-- P2 (`d6bd51a`), P3 (`49aa1ab`), and rename (`cc1d484`) were fast-forwarded into `main` and published together after review/checks. GitHub confirms the exact code SHA, public visibility, repository name, and default branch. The original [[PROMPT_PACK]] is unchanged.
-- pnpm workspace: `packages/{core,daemon,mcp,cli}` and `apps/web`, with exact dependency pins, lockfile, strict TS, Biome, Vitest, ignore/editor config, and a provisional license notice.
-- Core provides strict Zod schemas/types, validated factories, IDs, deep cloning, JSON/base64 snapshots with linked-cel sharing, and standalone raster algorithms. Other headless packages remain version-only; web renders a Dottery heading.
-- The bounded P3 implementation agent completed `packages/core/src/raster`; main verified 145 tests, lint, typecheck, all builds, built raster imports and a seven-mode independent compositing oracle. Recovered read-only peer review found malformed options could draw; 14 new regressions failed before the fix and pass afterward. No other material finding was reported. History, actual daemon, CLI commands, and MCP behavior remain unimplemented. [[ARCHITECTURE]] separates current state from target design; D-014 through D-018 record core contracts.
-- P1 passed independent peer review and was published on `main` as scaffold commit `4451553` plus publication follow-up `a6087ef`. The repository has now been renamed to `https://github.com/34rns/Dottery`; GitHub confirms public visibility and local origin uses the new URL.
+- P1 workspace, P2 models/snapshots, P3 raster algorithms, and D-019 Dottery naming are implemented. P2/P3/rename are published on public `34rns/Dottery`; `main` and `origin/main` were still at `1b59c8b` after a fresh fetch.
+- P4's local `packages/core/src/commands/index.ts` barrel exports eight serializable commands, registry, buffer encoding, atomic invertible patches, and bounded History. D-020/D-021 and [[ARCHITECTURE]] record actual signatures, cel-local targets, strict JSON, sharing/locks, replay, merge/transaction semantics, and retained-byte limits.
+- All affected linked cels and group ancestors must be unlocked. Pixel commits retain live identities; structural patches reconstruct nested state. Independent review's shared-link lock bypass is fixed with eight observed failing-then-passing regressions. No other actionable finding was established.
+- Existing model/raster/package-root API, dependency pins, and source [[PROMPT_PACK]] are unchanged. Web still renders only a Dottery heading; editor input, actual daemon/MCP/CLI, structural commands, and native persistence remain later work.
 
 ## Verification and open problems
 
-- Fresh P2 checks pass: `pnpm test` (75/75), `pnpm lint`, `pnpm typecheck`, `pnpm build`, frozen-lockfile install, named built ESM model roundtrip smoke, and production no-DOM/no-Node/no-tests type boundary. Independent review found only shared-memory aliasing; two new regressions failed before rejecting shared backing and the full suite passed afterward. See [[TESTING]].
-- Renamed workspace checks pass: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (145/145), and `pnpm build`. All four built `@dottery/*` package-name ESM imports resolve and production HTML has the Dottery title. Live browser/screenshot confirms the Dottery heading/title with no console errors.
-- Integrated `main` was retested (145/145) before publication. The worktree was clean and local/remote `main` matched after push. The temporary development preview stopped after QA; start it again with `pnpm dev` when needed.
-- KI-001 is resolved. MIT remains provisional (D-009 / KI-002). Tests cover the scaffold/model/snapshot boundary, not future editor behavior; cross-platform/other-Node checks are unverified.
+- Fresh `pnpm lint`, `pnpm typecheck`, `pnpm test` (228 tests in 14 files), and all five `pnpm build` targets pass. Resume baseline was 220 tests; P3 baseline was 145.
+- Independent built-code probes pass 800 command/patch replay/inversion cases and 272 complete undo/redo steps across indexed/RGBA, checking SHA-256 snapshot equality and linked/buffer identities. See [[TESTING]] for exact hashes and review evidence.
+- Production file-list checks exclude DOM libraries, Node ambient types, and test sources. Docs metadata/wikilinks, agent-file parity, source prompt bytes, and path/credential-pattern checks pass.
+- Large-document throughput and peak staging heap are unmeasured; the 64 MiB budget covers serialized retained history only. Other OS/Node versions and future integrations remain unverified. MIT remains provisional (KI-002 / D-009); packages stay private/UNLICENSED.
 
 ## Exact next step
 
-1. Wait for the user's next explicit prompt authorization; no implementation work remains for P3 or the rename.
-2. If P4 is explicitly authorized, run the session-start protocol and follow PROMPT 4 (commands and undo/redo) with D-019's Dottery naming map. Preserve the raster contracts and route document edits through commands.
+1. Finish [[2026-12-06-p4-commands]] closeout: review/stage only P4 code/tests and maintained project docs, update local Brain, and commit with `P4:` subject.
+2. Fast-forward `main`, publish reviewed files under existing authorization, verify exact local/remote ref SHA and clean worktree, then record publication in this handoff/session log.
+3. Stop before P5. A new chat or resume request alone does not authorize it.
 
-Setup: `pnpm install --frozen-lockfile`. Required end checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`. Root script details are in [[CONVENTIONS]].
+Setup: `pnpm install --frozen-lockfile`. Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. Preview: `pnpm dev` on `127.0.0.1:5173`; no preview server was needed or started for this headless task.
 
-Related: [[PROJECT_BRIEF]], [[TESTING]], [[KNOWN_ISSUES]].
+Related: [[TASKS]], [[TESTING]], [[DECISIONS]], [[KNOWN_ISSUES]].

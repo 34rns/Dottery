@@ -6,6 +6,24 @@ updated: 2026-12-06
 ---
 # Session log
 
+## 2026-12-06: P4 commands and history completion (resumed)
+
+- **Authorization:** resume the named prior session and finish P4 only. Recovered its completed worker report; the worker made no commit/push. P5 remains gated.
+- **Changed:** seven production modules and two co-located test files under `packages/core/src/commands` implement all eight commands, frozen JSON registry, atomic sparse/structural patches, inversion/replay, linked ownership, labeled non-nesting transactions, explicit stroke merges, and count/retained-byte limits. No dependency, model/raster, package-root export, UI, or transport behavior changed.
+- **Review/fix:** fresh read-only review identified one material lock bypass: an unlocked owner/sibling could modify locked linked content. Centralized shared-byte lock validation now protects every affected cel and group ancestor. All eight new RGBA/indexed × direct/group-lock × owner/sibling regressions failed before the fix and pass afterward, including command/raw replay/history and unchanged-byte/identity/stack/memory checks. No other actionable finding was established. D-021 supersedes selected/owner-only checks in D-020.
+- **Verified:** fresh `pnpm lint`, `pnpm typecheck`, `pnpm test` (228/228 in 14 files, 83 P4 tests), and `pnpm build` (all five targets) pass. A scoped formatter check initially rejected two new test layouts; they were corrected before the final green lint. Independent built ESM probes pass 800 deterministic replay/inversion cases and all 272 nonempty undo/redo steps, with SHA-256 equality and preserved linked/buffer identities. ES-only/no-Node/no-tests production boundary, documentation metadata/links, matching agent files, original prompt byte integrity, and path/credential-pattern scans pass. See [[TESTING]] for hashes and limits.
+- **Documentation:** updated README, matching agent summaries, project brief, architecture, conventions, D-020/D-021, testing, known issues, tasks, plan, session log, and handoff; local Brain stays outside the repository.
+- **Not verified:** maximum-size performance/peak heap, other OS/Node versions, later structural commands, UI/daemon/MCP/CLI integration, native formats, or finalized license. None is claimed by P4; the history budget covers serialized retained entries only.
+- **Next:** commit the reviewed P4 result, fast-forward/publish under existing authorization, verify the exact remote SHA and clean worktree, record publication, and stop before P5.
+
+## 2026-12-06: P4 commands and history (in progress)
+
+- **Authorization:** the user's “next prompt” explicitly advances from completed P3 to P4 only. P5 remains gated.
+- **Baseline:** clean `main` at `1b59c8b`; `git status`, `git log -5 --oneline`, and `pnpm test` confirm 145 passing tests in 12 files. Created `p4/commands` for the task.
+- **Plan:** [[2026-12-06-p4-commands]] fixes cel-local explicit targets, reusable raster operations, validated JSON command/patch boundaries, atomic replay/batches, before/after patches, locks/links, labeled transactions, explicit stroke merging, and entry/memory limits. Existing dependencies/package-root API/model/raster/app code stay unchanged.
+- **Work split:** one bounded worker owns `packages/core/src/commands/**` and its tests; main owns docs, independent verification, fresh read-only review and integration. No P4 implementation result is verified yet.
+- **Next:** collect worker evidence; run full checks and built replay/hash tests, review/fix material findings, then update this entry with actual completion results before committing/publishing. Do not mark P4 complete based on the P3 baseline.
+
 ## 2026-12-06: Dottery rename
 
 - **Task:** apply the user's selected name after finishing P3 (`49aa1ab`), without advancing to P4.

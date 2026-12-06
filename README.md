@@ -2,7 +2,7 @@
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces will edit the same live document with precise integer pixels and undoable commands.
 
-**Status: P3 complete, with 145 passing tests. Core provides typed models, JSON/base64 snapshots, pixel primitives, shapes, strokes, fills, brushes, and dithering with ASCII golden tests. The web app displays Dottery; editor drawing integration, commands, daemon, and MCP behavior remain planned.**
+**Status: P4 complete, with 228 passing tests. Core provides typed models, JSON/base64 snapshots, deterministic raster tools, eight serializable commands, atomic invertible patches, and bounded undo/redo with stroke merging and labeled transactions. The web app displays Dottery; editor drawing integration, daemon, and MCP behavior remain planned.**
 
 The implementation will proceed through the included [prompt pack](docs/PROMPT_PACK.md), one prompt at a time. Each prompt must finish and be verified before the project owner authorizes the next.
 
@@ -32,6 +32,6 @@ pnpm typecheck
 pnpm build
 ```
 
-The four headless packages export a version constant and build ESM/declaration files. Core also exports the model/snapshot API; see [architecture](docs/ARCHITECTURE.md) for ownership, limits, and serialization. The React/Vite app is deliberately minimal; the pixel editor is developed in later prompts. Core has no DOM libraries or ambient Node globals in its production TypeScript configuration.
+The four headless packages export a version constant and build ESM/declaration files. Core also exports the model/snapshot API; raster and command/history APIs have local barrels under `src/raster` and `src/commands`. See [architecture](docs/ARCHITECTURE.md) for targets, JSON commands, locks, replay, transactions, and memory accounting. The React/Vite app is deliberately minimal; the pixel editor is developed in later prompts. Core has no DOM libraries or ambient Node globals in its production TypeScript configuration. Large-document performance and peak staging memory remain unmeasured.
 
 Licensing is provisional: [LICENSE](LICENSE) is an explicitly non-operative MIT-intent placeholder under D-009. All packages remain private and no release is claimed. Final license text and attribution are planned for P23.

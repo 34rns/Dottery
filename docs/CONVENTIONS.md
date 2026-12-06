@@ -29,7 +29,7 @@ P1 supplies a pnpm workspace for `packages/*` and `apps/*`. Install the pinned m
 | --- | --- |
 | `pnpm dev` | Start only `@dottery/web` on `127.0.0.1:5173`; fail if that port is occupied. No daemon starts yet. |
 | `pnpm build` | Run all five workspace builds: four ESM/declaration outputs and the Vite production bundle. |
-| `pnpm test` | Run the root Vitest suite once: package/render smoke tests plus core model, snapshot, and ASCII raster tests. |
+| `pnpm test` | Run the root Vitest suite once: package/render smoke tests plus core model, snapshot, ASCII raster, command, patch, and history tests. |
 | `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, and the generated lockfile. |
 | `pnpm typecheck` | Check root Vitest config, then all five packages, including tests and the web Vite config; emit nothing. |
 | `pnpm format` | Format the same supported source/configuration scope without rewriting project prose or prompt text. |
@@ -40,7 +40,9 @@ Use LF line endings. `.gitattributes` enforces this for detected text files even
 
 Headless packages export `version` from `src/index.ts`; core also exports the P2 model/snapshot API and depends on pinned Zod 4.6.7. Package exports resolve to `dist/index.js` and `dist/index.d.ts`; build before using them in plain Node. Production build configs exclude `*.test.ts`, while package check configs include the tests. No package depends on another until a later task actually needs that dependency. All manifests remain private; see D-009/D-012/D-014/D-015.
 
-P3 raster functions are organized behind `packages/core/src/raster/index.ts`; their tests consume that local barrel/modules without changing the package-root export contract. Use explicit standalone buffers in algorithm fixtures; application document edits must use the future P4 command boundary. See D-016 through D-018 and [[TESTING]] for signed extents, rounding, indexed behavior, work limits, and ASCII legends.
+P3 raster functions are organized behind `packages/core/src/raster/index.ts`; their tests consume that local barrel/modules without changing the package-root export contract. Use explicit standalone buffers in algorithm fixtures; application document edits must use the P4 command boundary. See D-016 through D-018 and [[TESTING]] for signed extents, rounding, indexed behavior, work limits, and ASCII legends.
+
+P4 commands/history use `packages/core/src/commands/index.ts`, also without changing package-root exports. Use plain `{type,params}` JSON descriptors or the frozen runtime objects returned by `createCommand`/registry factories; nested Batch children are descriptors. Omit optional JSON members rather than passing `undefined`. Existing image-cel targets use cel-local coordinates; source buffers use `serializeBuffer`. All layers sharing edited bytes and their ancestors must be unlocked. History callers supply explicit stroke merge keys and transaction labels, and must not mutate project state behind history. Generic structural patch paths refer to serialized snapshot JSON, not runtime typed arrays. See D-020/D-021 and [[ARCHITECTURE]] for locks, conflicts, identity guarantees, transactions, and retained-byte accounting.
 
 ## Documentation and commits
 

@@ -1,0 +1,167 @@
+import { cloneProject } from "../model/clone.js";
+import { type PixelBuffer, type Project, projectSchema } from "../model/schemas.js";
+import { blit } from "../raster/blend.js";
+import { fillRect, setPixel } from "../raster/buffer.js";
+import { floodFill } from "../raster/fill.js";
+import { equal, type PixelColor, read } from "../raster/internal.js";
+import { ellipse, rectangle } from "../raster/shapes.js";
+import { line } from "../raster/stroke.js";
+import { freezeJson, type JsonValue } from "./json.js";
+import { applyPatch, type Patch, type PixelChange } from "./patch.js";
+import {
+  type CelTarget,
+  type CommandData,
+  type CommandType,
+  decodeBuffer,
+  parseCommand,
+} from "./schemas.js";
+import { resolveTarget, targetKey } from "./target.js";
+
+export type Command = CommandData & { apply(project: Project): Patch };
+const dataByCommand = new WeakMap<Command, CommandData>();
+
+export function commandData(input: unknown): CommandData {
+  if (input !== null && typeof input === "object") {
+    const owned = dataByCommand.get(input as Command);
+    if (owned) return owned;
+  }
+  return parseCommand(input);
+}
+
+function applyCommand(project: Project, data: CommandData): Patch {
+  const working = cloneProject(project);
+  const touched = new Map<string, { target: CelTarget; indices: Set<number> }>();
+  const run = (command: CommandData): void => {
+    if (command.type === "Batch") {
+      for (const child of command.params.commands) run(child);
+      return;
+    }
+    const { sprite, buffer, target } = resolveTarget(working, command.params.target);
+    const palette = working.palettes.find((candidate) => candidate.id === sprite.paletteId);
+    const validateColor = (color: PixelColor) => {
+      if (
+        typeof color === "number"
+          ? buffer.colorMode !== "indexed" || !palette || color >= palette.colors.length
+          : buffer.colorMode !== "rgba"
+      )
+        throw new Error("Color does not match target mode or palette");
+    };
+    const sourceBuffer = (source: PixelBuffer) => {
+      if (source.colorMode !== buffer.colorMode)
+        throw new Error("Source buffer mode does not match");
+      if (source.colorMode === "indexed") for (const color of source.data) validateColor(color);
+      return source;
+    };
+    let changed: Set<number>;
+    switch (command.type) {
+      case "SetPixels": {
+        changed = new Set();
+        for (const pixel of command.params.pixels) {
+          validateColor(pixel.color);
+          for (const index of setPixel(buffer, pixel.x, pixel.y, pixel.color)) changed.add(index);
+        }
+        break;
+      }
+      case "DrawLine": {
+        const { from, to, color, options } = command.params;
+        validateColor(color);
+        const brush = options?.brush;
+        changed = line(buffer, from, to, color, {
+          mask: options?.mask,
+          brush:
+            brush?.kind === "custom"
+              ? { kind: "custom", buffer: sourceBuffer(decodeBuffer(brush.buffer)) }
+              : brush,
+        });
+        break;
+      }
+      case "DrawRect":
+      case "DrawEllipse": {
+        const { rect, color, options } = command.params;
+        validateColor(color);
+        changed = (command.type === "DrawRect" ? rectangle : ellipse)(buffer, rect, color, options);
+        break;
+      }
+      case "FloodFill": {
+        const { seed, color, options } = command.params;
+        validateColor(color);
+        changed = floodFill(buffer, seed, color, options);
+        break;
+      }
+      case "ClearRegion":
+        changed = fillRect(
+          buffer,
+          command.params.rect,
+          buffer.colorMode === "indexed" ? 0 : { r: 0, g: 0, b: 0, a: 0 },
+          command.params.mask,
+        );
+        break;
+      case "PasteBuffer": {
+        const { buffer: source, x, y, options } = command.params;
+        changed = blit(buffer, sourceBuffer(decodeBuffer(source)), x, y, options);
+        break;
+      }
+    }
+    const key = targetKey(target);
+    let changes = touched.get(key);
+    if (!changes) {
+      changes = { target, indices: new Set() };
+      touched.set(key, changes);
+    }
+    for (const index of changed) changes.indices.add(index);
+  };
+  run(data);
+  projectSchema.parse(working);
+  const patch: Patch = { version: 1, projectId: project.id, changes: [] };
+  for (const { target, indices } of touched.values()) {
+    const before = resolveTarget(project, target).buffer;
+    const after = resolveTarget(working, target).buffer;
+    const pixels: PixelChange["pixels"] = [];
+    for (const index of [...indices].sort((a, b) => a - b)) {
+      const old = read(before, index);
+      const current = read(after, index);
+      if (!equal(old, current)) pixels.push({ index, before: old, after: current });
+    }
+    if (pixels.length)
+      patch.changes.push({
+        kind: "pixels",
+        target,
+        colorMode: before.colorMode,
+        width: before.width,
+        height: before.height,
+        pixels,
+      });
+  }
+  if (patch.changes.length) applyPatch(project, patch);
+  return patch;
+}
+
+export function createCommand(input: unknown): Command {
+  const data = parseCommand(input);
+  freezeJson(data as unknown as JsonValue);
+  const command: Command = Object.freeze({
+    ...data,
+    apply: (project: Project) => applyCommand(project, data),
+  });
+  dataByCommand.set(command, data);
+  return command;
+}
+
+export function serializeCommand(input: unknown): string {
+  return JSON.stringify(commandData(input));
+}
+export function deserializeCommand(json: string): Command {
+  if (typeof json !== "string") throw new TypeError("Expected a command JSON string");
+  return createCommand(JSON.parse(json));
+}
+
+export const registry: Readonly<Record<CommandType, (params: unknown) => Command>> = Object.freeze({
+  SetPixels: (params: unknown) => createCommand({ type: "SetPixels", params }),
+  DrawLine: (params: unknown) => createCommand({ type: "DrawLine", params }),
+  DrawRect: (params: unknown) => createCommand({ type: "DrawRect", params }),
+  DrawEllipse: (params: unknown) => createCommand({ type: "DrawEllipse", params }),
+  FloodFill: (params: unknown) => createCommand({ type: "FloodFill", params }),
+  ClearRegion: (params: unknown) => createCommand({ type: "ClearRegion", params }),
+  PasteBuffer: (params: unknown) => createCommand({ type: "PasteBuffer", params }),
+  Batch: (params: unknown) => createCommand({ type: "Batch", params }),
+});
