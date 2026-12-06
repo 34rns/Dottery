@@ -6,6 +6,12 @@ updated: 2026-12-06
 ---
 # Session log
 
+## 2026-12-06: P4 publication verified
+
+- **Published:** reviewed P4 commit `4e6d8ed373f773e89d36aed47807d29129488d08` (`P4: serializable commands and bounded history`) was fast-forwarded into `main` and pushed to public `https://github.com/34rns/Dottery`. No PR/package release or hosted editor deployment was created.
+- **Verified:** integrated `pnpm test` passes 228/228; the merged tree exactly matches the reviewed commit. `git ls-remote` and GitHub's Git-ref API independently match the full local SHA. GitHub confirms public visibility/default `main`; the worktree is clean after push. Earlier lint/typecheck/build, replay/hash, production-boundary, and document checks remain applicable to unchanged code. This follow-up records publication and closes the plan.
+- **Memory/boundary:** canonical handoff/tasks/testing/plan and private local Brain are updated. Stop before P5; no new prompt is authorized. Large-document performance, future adapters, native persistence, and final licensing remain unverified/planned as recorded above and in [[KNOWN_ISSUES]].
+
 ## 2026-12-06: P4 commands and history completion (resumed)
 
 - **Authorization:** resume the named prior session and finish P4 only. Recovered its completed worker report; the worker made no commit/push. P5 remains gated.

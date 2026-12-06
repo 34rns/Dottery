@@ -82,6 +82,8 @@ These supplementary cases are separate from the Vitest count, not exhaustive fuz
 
 Large-document throughput/peak heap, other platforms/Node versions, UI input, daemon/MCP/CLI integration, native formats, and licensing remain unverified or assigned to later prompts. The history memory budget measures serialized retained entries, not total runtime heap.
 
+Reviewed code commit `4e6d8ed373f773e89d36aed47807d29129488d08` was fast-forwarded into `main`, retested (228/228), and pushed. The exact local SHA matches both the remote Git ref and GitHub Git-ref API; the post-push worktree was clean. The publication follow-up changes documentation only.
+
 ## Planned test layers
 
 1. **Core units (Vitest):** factories, validation, serialization round trips, deterministic algorithms, masks, palettes, timeline, and compositor.

@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P4 commands/history, authorized by “next prompt” and the explicit instruction to resume and finish P4. All 228 tests, lint, typecheck, builds, built replay/hash checks, and the independent review's lock-bypass regressions pass. Publication closeout is recorded in [[HANDOFF]] and [[SESSION_LOG]]. P5 and later await new explicit authorization.
+Current completed task: P4 commands/history (`4e6d8ed`), published on public `34rns/Dottery`/`main`. All 228 tests, lint, typecheck, builds, built replay/hash checks, and the independent review's lock-bypass regressions pass. Publication closeout is recorded in [[HANDOFF]] and [[SESSION_LOG]]. Stop here; P5 and later await new explicit authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].
