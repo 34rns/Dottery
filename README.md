@@ -2,7 +2,7 @@
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces will edit the same live document with precise integer pixels and undoable commands.
 
-**Status: P1, monorepo scaffold. The web app displays PixelForge; drawing tools, the data model, daemon, and MCP behavior are not implemented yet.**
+**Status: P2, headless data model. Core provides typed models, validation, factories, cloning, and JSON/base64 snapshots. The web app still displays PixelForge; drawing tools, commands, daemon, and MCP behavior are not implemented yet.**
 
 The implementation will proceed through the included [prompt pack](docs/PROMPT_PACK.md), one prompt at a time. Each prompt must finish and be verified before the project owner authorizes the next.
 
@@ -30,6 +30,6 @@ pnpm typecheck
 pnpm build
 ```
 
-The four headless packages export a version constant and build ESM/declaration files. The React/Vite app is deliberately minimal; the pixel editor is developed in later prompts. Core has no DOM libraries or ambient Node globals in its production TypeScript configuration.
+The four headless packages export a version constant and build ESM/declaration files. Core also exports the model/snapshot API; see [architecture](docs/ARCHITECTURE.md) for ownership, limits, and serialization. The React/Vite app is deliberately minimal; the pixel editor is developed in later prompts. Core has no DOM libraries or ambient Node globals in its production TypeScript configuration.
 
 Licensing is provisional: [LICENSE](LICENSE) is an explicitly non-operative MIT-intent placeholder under D-009. All packages remain private and no release is claimed. Final license text and attribution are planned for P23.

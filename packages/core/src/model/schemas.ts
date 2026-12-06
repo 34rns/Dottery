@@ -1,0 +1,312 @@
+import { z } from "zod";
+
+export const SCHEMA_VERSION = 1;
+export const MAX_DIMENSION = 2048;
+export const MAX_BUFFER_BYTES = MAX_DIMENSION * MAX_DIMENSION * 4;
+
+export const idSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .refine((value) => value.trim().length > 0);
+const nameSchema = z
+  .string()
+  .min(1)
+  .max(256)
+  .refine((value) => value.trim().length > 0);
+const integer = z.number().int();
+const nonnegative = integer.min(0);
+const positive = integer.min(1);
+export const dimensionSchema = positive.max(MAX_DIMENSION);
+const byte = integer.min(0).max(255);
+export const colorModeSchema = z.enum(["rgba", "indexed"]);
+export type ColorMode = z.infer<typeof colorModeSchema>;
+
+export const rgbaSchema = z.strictObject({ r: byte, g: byte, b: byte, a: byte });
+export type RGBA = z.infer<typeof rgbaSchema>;
+export const paletteColorSchema = rgbaSchema.extend({ name: nameSchema.optional() });
+export type PaletteColor = z.infer<typeof paletteColorSchema>;
+export const paletteSchema = z.strictObject({
+  id: idSchema,
+  name: nameSchema,
+  colors: z.array(paletteColorSchema).min(1).max(256),
+});
+export type Palette = z.infer<typeof paletteSchema>;
+
+export const rgbaBufferSchema = z
+  .strictObject({
+    colorMode: z.literal("rgba"),
+    width: dimensionSchema,
+    height: dimensionSchema,
+    data: z.custom<Uint8ClampedArray>(
+      (value) => value instanceof Uint8ClampedArray && value.buffer instanceof ArrayBuffer,
+      "Expected non-shared Uint8ClampedArray RGBA bytes",
+    ),
+  })
+  .superRefine((buffer, ctx) => {
+    if (buffer.data.length !== buffer.width * buffer.height * 4) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["data"],
+        message: "RGBA byte length must equal width * height * 4",
+      });
+    }
+  });
+export const indexedBufferSchema = z
+  .strictObject({
+    colorMode: z.literal("indexed"),
+    width: dimensionSchema,
+    height: dimensionSchema,
+    data: z.custom<Uint8Array>(
+      (value) => value instanceof Uint8Array && value.buffer instanceof ArrayBuffer,
+      "Expected non-shared Uint8Array indexed bytes",
+    ),
+  })
+  .superRefine((buffer, ctx) => {
+    if (buffer.data.length !== buffer.width * buffer.height) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["data"],
+        message: "Indexed byte length must equal width * height",
+      });
+    }
+  });
+export type RgbaBuffer = z.infer<typeof rgbaBufferSchema>;
+export type IndexedBuffer = z.infer<typeof indexedBufferSchema>;
+export const pixelBufferSchema = z.discriminatedUnion("colorMode", [
+  rgbaBufferSchema,
+  indexedBufferSchema,
+]);
+export type PixelBuffer = z.infer<typeof pixelBufferSchema>;
+
+export const blendModeSchema = z.enum([
+  "normal",
+  "multiply",
+  "screen",
+  "overlay",
+  "add",
+  "subtract",
+  "erase",
+]);
+export type BlendMode = z.infer<typeof blendModeSchema>;
+export const layerSchema = z.strictObject({
+  id: idSchema,
+  name: nameSchema,
+  type: z.enum(["image", "group", "tilemap"]),
+  visible: z.boolean(),
+  locked: z.boolean(),
+  opacity: byte,
+  blendMode: blendModeSchema,
+  parentId: idSchema.optional(),
+});
+export type Layer = z.infer<typeof layerSchema>;
+export const frameSchema = z.strictObject({ index: nonnegative, durationMs: positive });
+export type Frame = z.infer<typeof frameSchema>;
+export const celLinkSchema = z.strictObject({ layerId: idSchema, frameIndex: nonnegative });
+export type CelLink = z.infer<typeof celLinkSchema>;
+export const celFields = { layerId: idSchema, frameIndex: nonnegative, x: integer, y: integer };
+export const celSchema = z.strictObject({
+  ...celFields,
+  buffer: pixelBufferSchema,
+  linkedTo: celLinkSchema.optional(),
+});
+export type Cel = z.infer<typeof celSchema>;
+export const tagSchema = z
+  .strictObject({
+    name: nameSchema,
+    from: nonnegative,
+    to: nonnegative,
+    direction: z.enum(["forward", "reverse", "pingpong"]),
+    repeat: nonnegative,
+  })
+  .refine((tag) => tag.from <= tag.to, {
+    path: ["to"],
+    message: "Tag end must not precede its start",
+  });
+export type Tag = z.infer<typeof tagSchema>;
+
+export const spriteBaseSchema = z.strictObject({
+  id: idSchema,
+  name: nameSchema,
+  width: dimensionSchema,
+  height: dimensionSchema,
+  colorMode: colorModeSchema,
+  layers: z.array(layerSchema).min(1),
+  frames: z.array(frameSchema).min(1),
+  tags: z.array(tagSchema),
+  paletteId: idSchema,
+  pixelAspect: z.strictObject({ x: positive, y: positive }),
+  gridSettings: z.strictObject({
+    w: dimensionSchema,
+    h: dimensionSchema,
+    offsetX: integer,
+    offsetY: integer,
+  }),
+});
+const spriteShape = spriteBaseSchema.extend({ cels: z.array(celSchema) });
+export type Sprite = z.infer<typeof spriteShape>;
+
+export function celKey(cel: CelLink): string {
+  return JSON.stringify([cel.layerId, cel.frameIndex]);
+}
+
+function issue(ctx: z.RefinementCtx, path: (string | number)[], message: string) {
+  ctx.addIssue({ code: "custom", path, message });
+}
+
+type ByteRanges = Map<ArrayBufferLike, { start: number; end: number }[]>;
+
+function claimBytes(ranges: ByteRanges, data: Uint8Array | Uint8ClampedArray): boolean {
+  const start = data.byteOffset;
+  const end = start + data.byteLength;
+  const previous = ranges.get(data.buffer) ?? [];
+  const independent = previous.every((range) => end <= range.start || start >= range.end);
+  previous.push({ start, end });
+  ranges.set(data.buffer, previous);
+  return independent;
+}
+
+export const spriteSchema = spriteShape
+  .superRefine((sprite, ctx) => {
+    const layers = new Map(sprite.layers.map((layer) => [layer.id, layer]));
+    if (layers.size !== sprite.layers.length) issue(ctx, ["layers"], "Layer IDs must be unique");
+    for (const [index, layer] of sprite.layers.entries()) {
+      if (layer.parentId !== undefined && layers.get(layer.parentId)?.type !== "group") {
+        issue(ctx, ["layers", index, "parentId"], "Parent must reference a group in this sprite");
+      }
+      const seen = new Set<string>();
+      let current: Layer | undefined = layer;
+      while (current) {
+        if (seen.has(current.id)) {
+          issue(ctx, ["layers", index, "parentId"], "Layer parent cycle is not allowed");
+          break;
+        }
+        seen.add(current.id);
+        current = current.parentId === undefined ? undefined : layers.get(current.parentId);
+      }
+    }
+    for (const [index, frame] of sprite.frames.entries()) {
+      if (frame.index !== index)
+        issue(ctx, ["frames", index, "index"], "Frame indices must be dense and zero-based");
+    }
+    const tagNames = new Set<string>();
+    for (const [index, tag] of sprite.tags.entries()) {
+      if (tag.to >= sprite.frames.length)
+        issue(ctx, ["tags", index, "to"], "Tag range exceeds available frames");
+      if (tagNames.has(tag.name))
+        issue(ctx, ["tags", index, "name"], "Tag names must be unique within a sprite");
+      tagNames.add(tag.name);
+    }
+    const cels = new Map(sprite.cels.map((cel) => [celKey(cel), cel]));
+    if (cels.size !== sprite.cels.length)
+      issue(ctx, ["cels"], "Only one cel per layer/frame is allowed");
+    const ownedData: ByteRanges = new Map();
+    for (const [index, cel] of sprite.cels.entries()) {
+      const prefix = ["cels", index];
+      if (layers.get(cel.layerId)?.type !== "image")
+        issue(ctx, [...prefix, "layerId"], "Cel must reference an image layer in this sprite");
+      if (cel.frameIndex >= sprite.frames.length)
+        issue(ctx, [...prefix, "frameIndex"], "Cel frame does not exist");
+      if (cel.buffer.colorMode !== sprite.colorMode)
+        issue(ctx, [...prefix, "buffer"], "Cel buffer mode must match its sprite");
+      if (cel.linkedTo) {
+        const owner = cels.get(celKey(cel.linkedTo));
+        if (!owner || owner === cel || owner.linkedTo) {
+          issue(
+            ctx,
+            [...prefix, "linkedTo"],
+            "Linked cel must reference a different unlinked owner in this sprite",
+          );
+        } else if (
+          cel.buffer.data !== owner.buffer.data ||
+          cel.buffer.width !== owner.buffer.width ||
+          cel.buffer.height !== owner.buffer.height ||
+          cel.buffer.colorMode !== owner.buffer.colorMode
+        ) {
+          issue(
+            ctx,
+            [...prefix, "buffer"],
+            "Linked cel must share its owner's buffer, not a duplicate payload",
+          );
+        }
+      } else {
+        if (!claimBytes(ownedData, cel.buffer.data))
+          issue(ctx, [...prefix, "buffer"], "Unlinked cels cannot share mutable bytes");
+      }
+    }
+  })
+  .transform((sprite) => {
+    const cels = new Map(sprite.cels.map((cel) => [celKey(cel), cel]));
+    for (const cel of sprite.cels) {
+      if (cel.linkedTo) {
+        const owner = cels.get(celKey(cel.linkedTo));
+        if (owner) cel.buffer = owner.buffer;
+      }
+    }
+    return sprite;
+  });
+
+export const projectBaseSchema = z.strictObject({
+  schemaVersion: z.literal(SCHEMA_VERSION),
+  id: idSchema,
+  name: nameSchema,
+  palettes: z.array(paletteSchema),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+export const projectSchema = projectBaseSchema
+  .extend({ sprites: z.array(spriteSchema) })
+  .superRefine((project, ctx) => {
+    if (Date.parse(project.updatedAt) < Date.parse(project.createdAt))
+      issue(ctx, ["updatedAt"], "Update time must not precede creation time");
+    const ids = new Set<string>([project.id]);
+    const unique = (id: string, path: (string | number)[]) => {
+      if (ids.has(id))
+        issue(ctx, path, "Project, palette, sprite, and layer IDs must be globally unique");
+      ids.add(id);
+    };
+    for (const [index, palette] of project.palettes.entries())
+      unique(palette.id, ["palettes", index, "id"]);
+    const palettes = new Map(project.palettes.map((palette) => [palette.id, palette]));
+    const ownedData: ByteRanges = new Map();
+    for (const [index, sprite] of project.sprites.entries()) {
+      unique(sprite.id, ["sprites", index, "id"]);
+      for (const [layerIndex, layer] of sprite.layers.entries())
+        unique(layer.id, ["sprites", index, "layers", layerIndex, "id"]);
+      const palette = palettes.get(sprite.paletteId);
+      if (!palette) issue(ctx, ["sprites", index, "paletteId"], "Sprite palette does not exist");
+      if (sprite.colorMode === "indexed" && palette?.colors[0]?.a !== 0) {
+        issue(
+          ctx,
+          ["sprites", index, "paletteId"],
+          "Indexed palette entry zero must be transparent",
+        );
+      }
+      for (const [celIndex, cel] of sprite.cels.entries()) {
+        if (cel.linkedTo) continue;
+        if (!claimBytes(ownedData, cel.buffer.data))
+          issue(
+            ctx,
+            ["sprites", index, "cels", celIndex],
+            "Unlinked owners cannot share bytes across sprites",
+          );
+        if (cel.buffer.colorMode === "indexed" && palette) {
+          for (const color of cel.buffer.data) {
+            if (color >= palette.colors.length) {
+              issue(
+                ctx,
+                ["sprites", index, "cels", celIndex, "buffer", "data"],
+                "Pixel index exceeds palette size",
+              );
+              break;
+            }
+          }
+        }
+      }
+    }
+  });
+export type Project = z.infer<typeof projectSchema>;
+
+export function validateProject(value: unknown): Project {
+  return projectSchema.parse(value);
+}

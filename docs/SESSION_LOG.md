@@ -6,6 +6,17 @@ updated: 2026-12-06
 ---
 # Session log
 
+## 2026-12-06: P2 data model (resumed)
+
+- **Task:** recovered the named prior session and its uncommitted `p2/data-model` work. User explicitly authorized finishing P2 and then P3; P4 remains gated.
+- **Changed:** completed headless strict Zod schemas/types, validated model/buffer factories, IDs, independent clones preserving explicit links, and version-1 JSON/base64 snapshots. Added D-014/D-015 and updated architecture, conventions, testing, README, tasks, plan, and handoff. Dependency changes are limited to pinned Zod 4.6.7 and its lockfile resolution.
+- **Files touched:** `packages/core/package.json`, `src/index.ts`, `src/model/{schemas,factories,clone,base64,serialization}.ts`, model/serialization tests, `pnpm-lock.yaml`, README, and required project-memory docs/plan. No UI, daemon, MCP, commands, or raster implementation changed in P2.
+- **Resume baseline:** 73 tests passed, including the previous session's overlapping-view fix. Remaining initial lint failures were formatting/import order and were corrected without changing behavior.
+- **Independent review:** read-only peer review found one important issue: distinct shared backing objects can alias the same bytes and bypass identity-based ownership validation. Reproduced with two mode-specific tests (expected rejection received acceptance), then rejected shared-memory-backed arrays in both runtime schemas. No other important/critical findings were reported.
+- **Verified:** fresh `pnpm test` passes 75 tests in eight files; `pnpm lint`, `pnpm typecheck`, and all five `pnpm build` targets pass. Frozen-lockfile install, named built-package import/model snapshot smoke, production no-DOM/no-Node/no-tests file boundary, unchanged prompt pack, matching agent files, and Git whitespace checks pass. One initial inline Node smoke command failed because PowerShell stripped quotes; piping the same script through stdin passed.
+- **Not verified:** other OS/Node versions, performance or fuzzing, native file formats, UI integration, commands/history, raster drawing, daemon/MCP/CLI behavior, or finalized licensing. None are claimed by P2.
+- **Next:** commit P2, implement P3 as authorized, then publish the separately reviewed commits together. Stop before P4.
+
 ## 2026-12-06: P1 monorepo scaffold
 
 - **Task:** P1 only, explicitly authorized by "next prompt". P2 is not authorized.

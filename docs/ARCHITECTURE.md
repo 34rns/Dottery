@@ -6,7 +6,7 @@ updated: 2026-12-06
 ---
 # Architecture
 
-**Design status:** target architecture recorded in P0; P1 supplies the workspace/configuration and version-only package entries. The web runtime currently renders a PixelForge heading. Pixel editing, persistence, daemon, CLI, and MCP behavior remain planned. [[DECISIONS]] records the constraints; [[TASKS]] records when each part is implemented.
+**Design status:** P1 supplies the workspace; P2 adds the headless document model, validation, factories, cloning, and JSON snapshots. The web runtime currently renders a PixelForge heading. Raster drawing, commands, native file persistence, daemon, CLI, and MCP behavior remain planned. [[DECISIONS]] records the constraints; [[TASKS]] records when each part is implemented.
 
 ## Package layout
 
@@ -19,7 +19,7 @@ updated: 2026-12-06
 | `packages/cli` | Optional local export and batch entry points | Node; reuses core and daemon APIs as appropriate |
 | `docs` | Project memory, decisions, contracts, test procedures, handoffs | Markdown with frontmatter and wikilinks |
 
-These package directories now exist. Each headless package builds `dist/index.js` and `dist/index.d.ts` from a version export; no adapters or document engine have been implemented. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production headless configs exclude tests and expose no DOM libraries or ambient Node globals; check configs include smoke tests.
+These package directories now exist. Core builds its version and model API to ESM/declarations; the other headless packages still export only their versions. No editing adapters exist. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production headless configs exclude tests and expose no DOM libraries or ambient Node globals; check configs include unit tests.
 
 ## Shared live document flow
 
@@ -32,17 +32,21 @@ These package directories now exist. Each headless package builds `dist/index.js
 
 Offline standalone mode uses core directly behind the same DocumentStore interface. In daemon-connected mode the server owns history; do not maintain divergent authoritative copies. DocumentStore and wire schemas are specified and tested at P17, not assumed implemented now.
 
-## Planned document model
+## Document model (P2)
 
 - **Project:** schema version, stable ID/name, sprites, palettes, created/updated timestamps.
 - **Sprite:** integer dimensions, RGBA/indexed color mode, layers, frames, cels, tags, palette reference, pixel aspect, and guide grid settings.
-- **Layer:** ID/name/type, order, parent group, visibility, lock, byte opacity, blend mode. Tilemap data arrives at P14.
+- **Layer:** ID/name/type, array order, optional parent group, visibility, lock, byte opacity, blend mode. Tilemap data arrives at P14.
 - **Frame:** integer index and positive integer duration in milliseconds.
-- **Cel:** layer/frame association, integer offset, pixel buffer, optional linked source. Linked ownership and serialization must be explicit in P2/P7.
+- **Cel:** stored in `sprite.cels`, unique by layer/frame; signed integer offset, pixel buffer, optional linked source identified by layer/frame. A link references an unlinked owner in the same sprite and shares its exact runtime buffer. Chains, cycles, missing owners, and duplicate payloads are rejected.
 - **Pixel buffer:** RGBA `Uint8ClampedArray` with four bytes per pixel; indexed `Uint8Array` with palette index 0 transparent. Buffer lengths must match dimensions.
 - **Palette:** stable ID/name and RGBA entries with optional labels. **Tag:** inclusive frame interval, direction, and repeat behavior.
 
-P2 must supply factory functions, Zod validation, deep clone, and a JSON-safe serialization choice recorded as a new decision. This outline is not a published TypeScript or wire schema.
+`src/index.ts` exports the model types, strict Zod schemas, factories, clone helpers, and `serializeProject`/`deserializeProject`. Integer fields reject fractions, unsafe values, and invalid ranges. Buffer sides are 1..2048; exact byte lengths, dense frame indices, valid group parents, tag bounds, unique IDs, and palette references are checked. Indexed palettes require transparent entry zero and all stored indices in range. Group/tilemap layers are metadata only; P2 cels attach to image layers.
+
+Factories and deep clones own independent mutable data while retaining explicit sharing among linked cels inside the copy. Validation borrows typed arrays; it rejects shared-memory backing and overlapping bytes among unlinked owners, including different typed-array views and cross-sprite aliases. Disjoint non-shared views remain valid. See D-015.
+
+P2 snapshots are version-1 JSON with canonical base64 byte payloads for owning cels; linked records omit buffers and restore sharing in a second pass, including forward references. Decoding validates encoding, byte counts, and the entire reconstructed graph. This is an in-memory snapshot boundary, not the `.pforge` ZIP/PNG format or daemon wire protocol planned for P8/P17. See D-014.
 
 ## Coordinate and rendering boundary
 

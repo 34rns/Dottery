@@ -28,6 +28,12 @@ Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` from the root u
 
 These are scaffold checks on Windows with Node 26.12.1, not evidence of pixel/editor/daemon/MCP functionality. No persistent Playwright suite or CI is claimed yet; those arrive in their assigned prompts.
 
+## P2 verification
+
+P2 passes 75 tests in eight files. Model tests cover creation/defaults, strict integer/range/graph validation, indexed palettes, link ownership, cloning, distinct typed-array views, and cross-sprite byte aliases. Independent review found shared-memory aliasing could bypass ownership; both new mode-specific rejection tests failed before the fix and passed afterward. Snapshot tests cover exact RGBA/indexed round trips, signed offsets, forward links and sharing, malformed JSON/base64, invalid graphs, wrong lengths, and future schema versions.
+
+`pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm install --frozen-lockfile` pass. A plain Node smoke check imports the built ESM model functions and verifies a pixel-bearing project's snapshot round trip. The production TypeScript file list contains no DOM library, Node ambient types, or test source. This is model/snapshot evidence only; native files, commands, raster operations, and editor integration have not been tested or implemented at P2.
+
 ## Planned test layers
 
 1. **Core units (Vitest):** factories, validation, serialization round trips, deterministic algorithms, masks, palettes, timeline, and compositor.

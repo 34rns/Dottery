@@ -60,4 +60,14 @@ Accepted on 2026-12-06. Every headless package's `tsconfig.json` checks `src`, i
 
 Accepted on 2026-12-06. `.gitattributes` enforces `* text=auto eol=lf`, matching `.editorconfig` and Biome. A clean Git export under Windows `core.autocrlf=true` initially converted staged LF source to CRLF and failed formatting checks. The repository policy prevents checkout/archive differences without changing the user's global Git settings; binary files retain automatic detection.
 
+## D-014: Version-1 JSON/base64 snapshots
+
+Accepted on 2026-12-06 in P2. Serialize model snapshots as JSON with `schemaVersion: 1` and canonical base64 bytes, using ES-only encoding/decoding without Node `Buffer`, browser globals, or a new codec dependency. Owning cel records contain the discriminated buffer, dimensions, `encoding: "base64"`, and data; linked records contain only their source reference and position. Restore owners before links and validate the complete graph. Reject malformed/noncanonical base64, wrong lengths, unknown fields, unsupported versions, and invalid references. This implements D-007's separate snapshot boundary; native ZIP/PNG persistence remains P8 work.
+
+## D-015: Model ownership, limits, and graph validation
+
+Accepted on 2026-12-06 in P2. Pin Zod 4.6.7 for the requested runtime schemas and derive public model types from them. Buffers and sprite sides are 1..2048 (at most 16 MiB per RGBA buffer); palettes contain 1..256 colors. Store cels on each sprite, keyed by layer/frame. Require dense zero-based frames, valid group parents, unique project/palette/sprite/layer IDs, and valid palette/tag references. Indexed entry zero must be transparent and indices must exist in the selected palette. Off-canvas cels and signed grid/cel offsets are valid; pixel aspects are positive integers. Tags use inclusive bounds and repeat zero means unbounded playback when P7 implements it.
+
+Factories/clone copy caller-owned mutable values. Linked cels reference a different unlinked owner in the same sprite and share its exact buffer; no chains/cycles or independent duplicate payloads. Runtime validation deliberately borrows typed arrays and rejects overlapping bytes among unlinked owners (including separate views and cross-sprite aliases), while disjoint views are permitted. Shared-memory-backed arrays are rejected: different shared backing objects can alias the same bytes, defeating ownership checks based on object identity. These are model contracts; mutation commands and undo remain P4 work.
+
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].

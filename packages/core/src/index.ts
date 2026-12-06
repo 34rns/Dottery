@@ -1,1 +1,60 @@
 export const version = "0.0.0";
+
+export { cloneBuffer, cloneProject, cloneSprite } from "./model/clone.js";
+export {
+  createCel,
+  createFrame,
+  createIndexedBuffer,
+  createLayer,
+  createLinkedCel,
+  createPalette,
+  createProject,
+  createRgbaBuffer,
+  createSprite,
+  createTag,
+  generateId,
+} from "./model/factories.js";
+export type {
+  BlendMode,
+  Cel,
+  CelLink,
+  ColorMode,
+  Frame,
+  IndexedBuffer,
+  Layer,
+  Palette,
+  PaletteColor,
+  PixelBuffer,
+  Project,
+  RGBA,
+  RgbaBuffer,
+  Sprite,
+  Tag,
+} from "./model/schemas.js";
+export {
+  blendModeSchema,
+  celLinkSchema,
+  celSchema,
+  colorModeSchema,
+  frameSchema,
+  indexedBufferSchema,
+  layerSchema,
+  MAX_BUFFER_BYTES,
+  MAX_DIMENSION,
+  paletteColorSchema,
+  paletteSchema,
+  pixelBufferSchema,
+  projectSchema,
+  rgbaBufferSchema,
+  rgbaSchema,
+  SCHEMA_VERSION,
+  spriteSchema,
+  tagSchema,
+  validateProject,
+} from "./model/schemas.js";
+export type { ProjectSnapshot } from "./model/serialization.js";
+export {
+  deserializeProject,
+  projectSnapshotSchema,
+  serializeProject,
+} from "./model/serialization.js";
