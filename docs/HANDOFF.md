@@ -15,14 +15,14 @@ State: only docs exist. Next step: P1.
 - P0 creates root agent instructions, a matching Claude Code copy, a short public README, and the project memory documents.
 - The supplied prompt pack is retained as [[PROMPT_PACK]]; P1-P24 remain unchecked in [[TASKS]].
 - [[ARCHITECTURE]] and [[MCP_TOOLS]] describe planned behavior. No package scaffolding, application code, dependencies, or runtime is present.
-- Git was initialized on `main`; the requested P0 commit subject is `P0: memory system`.
+- P0 bootstrap commit `0507d17` (`P0: memory system`) was created on `main` and pushed to the public origin.
 - A concise local Brain overview/status/handoff is maintained outside this public repository.
 
 ## Verification and open problems
 
 - The P0 verifier passed for 12 docs, 24 future task rows, 10 decisions, local links, matching agent instructions, retained prompt text, and publication-content patterns; an independent reviewer found no P0 omissions. Results are recorded in [[SESSION_LOG]].
 - Lint, typecheck, tests, and build are unavailable until P1 (KI-001). Licensing remains provisional (D-009 / KI-002).
-- The public repository was created at `https://github.com/34rns/pixelforge` and verified through the GitHub API (`private: false`). The initial reviewed commit/push is the remaining publication action at this checkpoint; confirm it from the remote before reporting it complete.
+- Public repository: `https://github.com/34rns/pixelforge`. The GitHub API confirmed `private: false`, default branch `main`, and the remote bootstrap SHA matched the local commit exactly. This follow-up records that verified publication; the next implementation task remains user-gated P1.
 
 ## Exact next step when the user authorizes P1
 

@@ -12,6 +12,8 @@ The repository contains documentation only. No package manifest, linter, TypeScr
 
 P0 acceptance checks cover required file presence, frontmatter, local link targets, D-001 through D-010, all 24 unchecked task rows, identical `AGENTS.md`/`CLAUDE.md`, prompt-pack integrity, absence of application code and secrets, and clean Git whitespace/staging. Review the actual final files before committing.
 
+On 2026-12-06, the external P0 verifier passed all of those document checks (12 docs, 15 project files); the credential/path scan was pattern-based, not an exhaustive security audit. Independent read-only review reported no findings. `git diff --cached --check` passed, and the bootstrap push was verified against the public GitHub branch SHA. See [[SESSION_LOG]] for the exact bootstrap commit.
+
 ## Checks once P1 lands
 
 Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` from the root using the pinned package manager. Record exact outcomes in [[SESSION_LOG]]. A missing command is a failure or unavailable prerequisite, never a green check.
