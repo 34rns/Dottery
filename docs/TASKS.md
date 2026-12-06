@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P3, commit `49aa1ab` (145 tests and required checks pass; the independent review's malformed-options finding is fixed with 14 failing-then-passing regressions). P2 is committed as `d6bd51a`. The user's selected **Dottery** rename is applied to the app/packages/docs and public GitHub repository; D-019 maps preserved historical names. Commit/publish the verified rename and implementation commits, then stop. P4 and later await new authorization.
+Current completed task: P3 (`49aa1ab`), with 145 passing tests and required checks; the independent review's malformed-options finding is fixed with 14 failing-then-passing regressions. P2 (`d6bd51a`), P3, and the **Dottery** rename (`cc1d484`) are published on public `34rns/Dottery`/`main`; GitHub's SHA exactly matched the integrated local commit. D-019 maps preserved historical names. Stop here. P4 and later await new explicit authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

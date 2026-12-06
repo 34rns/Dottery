@@ -61,6 +61,8 @@ The existing app render test was updated to require Dottery and was observed fai
 
 Live browser inspection and a screenshot confirm the unchanged minimal page layout with a Dottery heading/browser title and no console errors. The original [[PROMPT_PACK]] is byte-unchanged; D-019 maps its old names. No model/snapshot data, schema version, or raster exports changed for the rename. An initial built-import verification mistakenly used CommonJS resolution for import-only packages; the corrected ESM verification passes without a package API change.
 
+The reviewed P2/P3/rename commits were fast-forwarded into `main`, retested (145/145), and pushed. GitHub confirms public `34rns/Dottery`, default branch `main`, and the exact local code SHA `cc1d48494c4198ff0e18a3142c8f5ccd411f0a94`. The publication-only documentation follow-up does not change application behavior.
+
 ## Planned test layers
 
 1. **Core units (Vitest):** factories, validation, serialization round trips, deterministic algorithms, masks, palettes, timeline, and compositor.
