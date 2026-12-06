@@ -16,7 +16,7 @@ State: P1 monorepo scaffold implemented and checked. Next step: P2.
 - pnpm workspace: `packages/{core,daemon,mcp,cli}` and `apps/web`, with exact dependency pins, lockfile, strict TS, Biome, Vitest, ignore/editor config, and a provisional license notice.
 - Each headless package exports only `version = "0.0.0"` and builds ESM/declarations. Web exports its version and renders a single PixelForge heading.
 - No document model, raster tools, history, actual daemon, CLI commands, or MCP behavior exists. [[ARCHITECTURE]] separates scaffold state from the target design.
-- P1 passed independent peer review with no findings on `p1/monorepo-scaffold`; final commit/publication is the remaining closeout action at this checkpoint. Public origin remains `https://github.com/34rns/pixelforge`.
+- P1 passed independent peer review with no findings, was committed as `4451553` (`P1: monorepo scaffold`), and was fast-forwarded into `main`. All six tests passed on the integrated result; GitHub confirmed the exact SHA and public visibility at `https://github.com/34rns/pixelforge`. This follow-up records that verified publication.
 
 ## Verification and open problems
 
