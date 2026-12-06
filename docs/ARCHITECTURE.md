@@ -6,7 +6,7 @@ updated: 2026-12-06
 ---
 # Architecture
 
-**Design status:** P1 supplies the workspace; P2 adds the headless document model, validation, factories, cloning, and JSON snapshots. The web runtime currently renders a PixelForge heading. Raster drawing, commands, native file persistence, daemon, CLI, and MCP behavior remain planned. [[DECISIONS]] records the constraints; [[TASKS]] records when each part is implemented.
+**Design status:** P1 supplies the workspace; P2 adds the headless document model and JSON snapshots; P3 implements standalone raster algorithms and ASCII fixtures. The web runtime currently renders a PixelForge heading. Commands, editor drawing integration, native file persistence, daemon, CLI, and MCP behavior remain planned. [[DECISIONS]] records the constraints; [[TASKS]] records when each part is implemented.
 
 ## Package layout
 
@@ -53,6 +53,18 @@ P2 snapshots are version-1 JSON with canonical base64 byte payloads for owning c
 Top-left is (0, 0), x grows right, y grows down. Dimensions, stored pixel coordinates, cel offsets, and raster indices are integers. Half-grid symmetry axes are encoded as doubled integers. Transient color/view/rotation calculations may be fractional; results are rounded by a documented deterministic rule before raster storage.
 
 Canvas composite buffers stay at 1:1 resolution. Browser rendering uses integer zoom, `imageSmoothingEnabled = false`, CSS `image-rendering: pixelated`, and device-pixel-ratio handling. P9 must test exact cell centers and borders, including odd viewport sizes. See [[TESTING]].
+
+## Standalone raster algorithms (P3)
+
+`packages/core/src/raster/index.ts` is the local raster barrel. It exports buffer primitives (`getPixel`, `setPixel`, `clear`, `fillRect`, `copyRegion`, `blit`, `composite`), strokes/brushes (`stamp`, `line`, `polyline`, `pixelPerfect`), shapes (`rectangle`, `ellipse`, `circle`), fills (`floodFill`, `gradientFill`), Bayer/checker/custom patterns, and exact ASCII conversion. Package-root model exports remain compatible with P2; later core modules can consume the local raster barrel.
+
+Operations mutate only the explicit standalone buffer and return net changed row-major indices (`y * width + x`) where useful. They do not edit project graphs or supply undo; P4 commands will own committed document edits. Colors are an RGBA byte object or an indexed byte matching the buffer. Inputs validate before writes; clipping preserves line raster phase, and overlapping blits/custom stamps snapshot their sources.
+
+Geometry uses `Point {x,y}` and `Rect {x,y,width,height}`. Signed extents count pixels: `x=3,width=-3` covers x=1..3. Zero extents draw nothing; radius-zero circles draw one pixel. `getPixel` outside the buffer returns `undefined`; out-of-bounds writes do nothing. `copyRegion` pads outside with zero, keeps requested dimensions in independent storage, and returns `undefined` for zero area. D-016 records bounds and work limits.
+
+Lines use Bresenham; ellipses/circles use midpoint stepping with symmetric even/odd bounds. Square/circle brushes stamp around `center - floor(size/2)`; custom brushes carry their own colors. Solid tools replace colors exactly. RGBA custom stamps/blits composite source-over with normal/multiply/screen/overlay/add/subtract or destination-out erase; byte opacity and exact final half-up rounding are specified in D-017. Indexed blits/stamps treat zero as transparent and support normal/full-opacity copying.
+
+Flood fill uses four-connected scanline traversal or global matching; tolerance is inclusive maximum RGBA-channel distance (including hidden RGB), or numeric index distance in indexed mode. Masks restrict writes while traversal follows connectivity. Bayer 2/4/8, checker, and custom rank matrices anchor to absolute canvas coordinates. Linear gradients dither between the exact two endpoint colors, including indexed endpoints; no intermediate palette conversion is implied. See D-018 and [[TESTING]] for pattern and fixture contracts.
 
 ## Commands, persistence, and safety
 

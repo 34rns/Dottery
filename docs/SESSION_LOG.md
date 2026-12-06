@@ -6,6 +6,16 @@ updated: 2026-12-06
 ---
 # Session log
 
+## 2026-12-06: P3 raster completion (resumed)
+
+- **Task:** finish P3 from the named interrupted session, then apply the user's selected name, Dottery. P4 remains gated.
+- **Changed:** completed standalone buffer primitives, seven-mode straight-alpha compositing, Bresenham lines/polylines, square/circle/custom stamps, rectangles, midpoint ellipses/circles, scanline/global flood fill, pixel-perfect filtering, Bayer/checker/custom masks, dithered linear gradients, and ASCII fixture helpers. Geometry, rounding, modes, work guards, and ownership are documented in D-016 through D-018.
+- **Review:** recovered the prior read-only peer review, which covered all 11 production raster files and four test files and reported one material defect: primitives/arrays supplied as options silently applied default drawing. Added a shared non-null/non-array object guard at the four option entry points. All 14 new operation/mode regressions failed because no exception was thrown before the fix; afterward they pass, including unchanged-byte checks and valid default options.
+- **Verified:** `pnpm test` passes 145 tests in 12 files. `pnpm lint`, `pnpm typecheck`, and all five `pnpm build` targets pass. An initial lint check identified import ordering in the new test; that was corrected and lint rerun successfully. Prior independent bounded probes and exact-alpha comparisons are summarized in [[TESTING]].
+- **Files touched:** `packages/core/src/raster/` (11 production and four test files), README, matching agent files, architecture/conventions/decisions/testing/tasks/handoff, and the P3 plan/session log. P2 model and package-root API remain unchanged in the P3 commit.
+- **Not verified:** other OS/Node versions, measured performance, exhaustive fuzzing, UI drawing/input, commands/history, native file export, actual daemon/CLI/MCP behavior, or final licensing. Those remain in later prompts.
+- **Next:** commit P3, complete the authorized Dottery rename in a separate commit, publish the reviewed P2/P3/rename result, verify GitHub, and stop before P4.
+
 ## 2026-12-06: P2 data model (resumed)
 
 - **Task:** recovered the named prior session and its uncommitted `p2/data-model` work. User explicitly authorized finishing P2 and then P3; P4 remains gated.

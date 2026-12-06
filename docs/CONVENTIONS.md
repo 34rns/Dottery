@@ -27,7 +27,7 @@ P1 supplies a pnpm workspace for `packages/*` and `apps/*`. Install the pinned m
 | --- | --- |
 | `pnpm dev` | Start only `@pixelforge/web` on `127.0.0.1:5173`; fail if that port is occupied. No daemon starts yet. |
 | `pnpm build` | Run all five workspace builds: four ESM/declaration outputs and the Vite production bundle. |
-| `pnpm test` | Run the root Vitest suite once: package/render smoke tests plus core model and snapshot tests. |
+| `pnpm test` | Run the root Vitest suite once: package/render smoke tests plus core model, snapshot, and ASCII raster tests. |
 | `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, and the generated lockfile. |
 | `pnpm typecheck` | Check root Vitest config, then all five packages, including tests and the web Vite config; emit nothing. |
 | `pnpm format` | Format the same supported source/configuration scope without rewriting project prose or prompt text. |
@@ -37,6 +37,8 @@ Exact pins: pnpm 12.26.0; TypeScript 7.0.2; Biome 2.6.10; Vitest 5.1.2; Vite 8.4
 Use LF line endings. `.gitattributes` enforces this for detected text files even when a contributor's Git has `core.autocrlf=true`; `.editorconfig` guides editors to the same result. Do not change a user's global Git settings to make project lint pass. See D-013.
 
 Headless packages export `version` from `src/index.ts`; core also exports the P2 model/snapshot API and depends on pinned Zod 4.6.7. Package exports resolve to `dist/index.js` and `dist/index.d.ts`; build before using them in plain Node. Production build configs exclude `*.test.ts`, while package check configs include the tests. No package depends on another until a later task actually needs that dependency. All manifests remain private; see D-009/D-012/D-014/D-015.
+
+P3 raster functions are organized behind `packages/core/src/raster/index.ts`; their tests consume that local barrel/modules without changing the package-root export contract. Use explicit standalone buffers in algorithm fixtures; application document edits must use the future P4 command boundary. See D-016 through D-018 and [[TESTING]] for signed extents, rounding, indexed behavior, work limits, and ASCII legends.
 
 ## Documentation and commits
 

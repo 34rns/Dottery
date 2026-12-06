@@ -2,7 +2,7 @@
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces will edit the same live document with precise integer pixels and undoable commands.
 
-**Status: P2, headless data model. Core provides typed models, validation, factories, cloning, and JSON/base64 snapshots. The web app still displays PixelForge; drawing tools, commands, daemon, and MCP behavior are not implemented yet.**
+**Status: P3 complete, with 145 passing tests. Core provides typed models, JSON/base64 snapshots, pixel primitives, shapes, strokes, fills, brushes, and dithering with ASCII golden tests. The web app still displays PixelForge; editor drawing integration, commands, daemon, and MCP behavior remain planned.**
 
 The implementation will proceed through the included [prompt pack](docs/PROMPT_PACK.md), one prompt at a time. Each prompt must finish and be verified before the project owner authorizes the next.
 

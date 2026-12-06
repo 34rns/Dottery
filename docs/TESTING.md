@@ -34,10 +34,31 @@ P2 passes 75 tests in eight files. Model tests cover creation/defaults, strict i
 
 `pnpm lint`, `pnpm typecheck`, `pnpm build`, and `pnpm install --frozen-lockfile` pass. A plain Node smoke check imports the built ESM model functions and verifies a pixel-bearing project's snapshot round trip. The production TypeScript file list contains no DOM library, Node ambient types, or test source. This is model/snapshot evidence only; native files, commands, raster operations, and editor integration have not been tested or implemented at P2.
 
+## P3 verification and ASCII helper
+
+The completed P3 suite passes 70 raster tests (145 repository tests across 12 files). Fresh workspace `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` all pass. Built raster-barrel imports and a real ASCII line smoke pass. An independent BigInt rational oracle matches all seven composite modes for partially transparent source/backdrop colors. Core's production file list still excludes DOM, Node ambient types, and test sources; P2 model/package exports and the original prompt pack remain unchanged during P3.
+
+Independent read-only review covered all 11 production raster files, four raster test files, the P3 acceptance requirements, and relevant P2 code. Its probes covered 3,500 exact alpha comparisons, 13,122 ellipse cases, 2,000 reference flood fills, 1,200 clipped/reversed thick strokes, 600 aliased custom paths, 600 overlapping blits, and 162 gradients. It found one defect: malformed options containers could silently draw with defaults. Four shared validation entry points now reject null, primitives, functions, and arrays before writes. All 14 new operation/mode regressions were observed failing before the fix and passing afterward; they also verify unchanged destination bytes and valid omitted/empty options. No other material finding was reported. These bounded probes are not exhaustive fuzzing or performance measurements.
+
+`src/raster/ascii.ts` provides `fromAscii(text, legend, mode = "indexed")` and `toAscii(buffer, legend)`. Each Unicode code point is one pixel; rows must be rectangular and no whitespace is trimmed. Legends map symbols to exact indexed bytes or RGBA objects, matching the mode. Unknown symbols/colors reject. By convention `.` is transparent, but the legend defines its exact value. For example, from a test in `core/src`:
+
+```ts
+import { fromAscii, line, toAscii } from "./raster/index.js";
+
+const legend = { ".": 0, "#": 1 };
+const buffer = fromAscii(".....\n.....\n.....", legend);
+line(buffer, { x: 0, y: 0 }, { x: 4, y: 2 }, 1);
+expect(toAscii(buffer, legend)).toBe("#....\n.##..\n...##");
+```
+
+Goldens cover primitive buffers/copies, every blend mode, brush stamps, all line octants, reverse drags, outline/filled shapes, even/odd and degenerate ellipses, contiguous/global flood fill, patterns/masks, gradients, and pixel-perfect corners. Edge cases include 1x1, zero extents, clipping, distant endpoints, overlapping storage, indexed transparency, malformed late options, exact tolerances, hidden RGB, and net changed-pixel reporting. Shape tests assert both reflection symmetries across a range of sizes. The worker observed behavioral failures before fixing blending/erase and later regressions; missing-module failures during initial setup are not counted as behavioral test-first evidence.
+
+Performance/fuzzing, UI rendering and input, command undo, and actual file exports remain unverified and assigned to later prompts.
+
 ## Planned test layers
 
 1. **Core units (Vitest):** factories, validation, serialization round trips, deterministic algorithms, masks, palettes, timeline, and compositor.
-2. **Pixel goldens:** every drawing operation uses small ASCII fixtures; `.` means transparent and a fixture-local legend maps symbols to RGBA/palette entries. Assert dimensions and exact bytes as well as the readable grid. The actual helper is implemented and documented in P3.
+2. **Pixel goldens:** P3 drawing operations use the ASCII helper documented above; continue the same fixture convention for later commands, transformations, compositing, and formats. Assert dimensions and exact bytes as well as the readable grid.
 3. **History/property checks:** apply/undo byte identity, redo, transaction grouping, memory bounds, replay/command serialization, shape symmetry, clipping, and fill containment.
 4. **Formats:** save/load document hashes; decode exported images and compare dimensions, pixels, alpha, frame timing, palette, and metadata. Prefer byte stability where the format allows it.
 5. **Renderer/input (Playwright):** exact 4x4 sprite cell centers and borders at integer zoom/device scales, coordinate round trips, coalesced fast-stroke interpolation, selections, timeline playback, and exported PNG equality.

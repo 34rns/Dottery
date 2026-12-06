@@ -18,7 +18,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | --- | --- | --- | --- | --- |
 | [x] | P1 | Monorepo scaffold | | Create strict pnpm packages, a minimal Vite/React shell, and passing root checks. |
 | [x] | P2 | Data model | | Implement headless typed models, factories, Zod validation, cloning, and serialization. |
-| [ ] | P3 | Pixel primitives and shape algorithms | | Implement deterministic integer raster tools with readable ASCII golden tests. |
+| [x] | P3 | Pixel primitives and shape algorithms | | Implement deterministic integer raster tools with readable ASCII golden tests. |
 | [ ] | P4 | Commands and undo/redo | | Add serializable commands, invertible patches, registry, transactions, and bounded history. |
 | [ ] | P5 | Selection and symmetry | | Add masks, selection-aware commands, transforms, symmetry, and wrap drawing. |
 | [ ] | P6 | Color, palettes, indexed mode | | Add color math, palettes, indexed conversion, quantization, dithering, and adjustments. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P2 (75 tests and required checks pass; independent review's shared-memory finding fixed with failing-then-passing regressions). The user explicitly authorized finishing P2 and then P3 in this session. P3 is next; P4 and later await new authorization.
+Current completed task: P3 (145 tests and required checks pass; the independent review's malformed-options finding is fixed with 14 failing-then-passing regressions). P2 is committed as `d6bd51a`. On 2026-12-06 the user explicitly authorized finishing P3 and selected **Dottery** as the replacement name. Complete that rename and publish the reviewed commits, then stop. P4 and later await new authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

@@ -6,7 +6,7 @@ PixelForge is a local, open-source pixel art editor for manual and AI-assisted w
 The headless TypeScript core owns pixel math, document edits, history, and formats.
 The React editor and MCP bridge work on the same live project through a local daemon.
 Precise integer grids, deterministic commands, and verifiable output are mandatory.
-Repository documents are the project memory; the current stage is the workspace scaffold.
+Repository documents are the project memory; P2's headless document model and P3 raster algorithms are complete. See docs/HANDOFF.md for verified status and authorization.
 
 Claude Code: read this entire file before working. `CLAUDE.md` is a copy of this file; keep them identical.
 
