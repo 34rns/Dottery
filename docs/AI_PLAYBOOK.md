@@ -1,7 +1,7 @@
 ---
-name: pixelforge-ai-playbook
+name: dottery-ai-playbook
 description: Planned AI drawing workflow and verification principles
-tags: [pixelforge, ai, pixel-art]
+tags: [dottery, ai, pixel-art]
 updated: 2026-12-06
 ---
 # AI playbook

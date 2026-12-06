@@ -5,7 +5,7 @@ import { App } from "./App.js";
 const container = document.getElementById("root");
 
 if (!container) {
-  throw new Error("PixelForge's root element is missing.");
+  throw new Error("Dottery's root element is missing.");
 }
 
 createRoot(container).render(

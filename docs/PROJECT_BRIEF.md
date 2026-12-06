@@ -1,16 +1,16 @@
 ---
-name: pixelforge-project-brief
-description: Product goals and planned feature scope for the PixelForge editor
-tags: [pixelforge, product, scope]
+name: dottery-project-brief
+description: Product goals and planned feature scope for the Dottery editor
+tags: [dottery, product, scope]
 updated: 2026-12-06
 ---
 # Project brief
 
-PixelForge is a local, open-source pixel art editor usable manually and through AI tools using MCP. A person and an AI work on the same live document, see each other's changes, and can undo a logical operation in one step. Precise, testable pixel output takes priority over visual effects or broad but incomplete features.
+Dottery is a local, open-source pixel art editor usable manually and through AI tools using MCP. A person and an AI work on the same live document, see each other's changes, and can undo a logical operation in one step. Precise, testable pixel output takes priority over visual effects or broad but incomplete features.
 
 ## Current status and boundaries
 
-P0 established documentation; P1 adds the workspace, version exports, smoke tests, and a minimal web page showing PixelForge. Every editor feature below remains **planned**, not implemented. See [[TASKS]] for the sequence and [[HANDOFF]] for the authorized stopping point. No remote AI service, paid dependency, cloud account, desktop wrapper, or hosted editor is required for this scaffold.
+P0 established documentation; P1 added the workspace, version exports, smoke tests, and a minimal web page now showing Dottery. P2 provides the headless model and snapshots; P3 provides standalone raster algorithms with 145 passing repository tests. The editor features below remain **planned**. See [[TASKS]] for the sequence and [[HANDOFF]] for the authorized stopping point. No remote AI service, paid dependency, cloud account, desktop wrapper, or hosted editor is required for this scaffold.
 
 ## Drawing
 
@@ -56,7 +56,7 @@ P0 established documentation; P1 adds the workspace, version exports, smoke test
 
 ## Import/Export
 
-- Versioned native `.pforge` ZIP with project metadata, per-cel PNGs, palettes, round-trip equality, and migration hooks.
+- Versioned native `.dottery` ZIP with project metadata, per-cel PNGs, palettes, round-trip equality, and migration hooks.
 - PNG import/export with integer scale, frame/layer selection, trim, padding, and extrusion; clipboard PNG where supported.
 - Horizontal/vertical/grid/packed/per-tag sprite sheets with Aseprite-shaped JSON metadata.
 - Animated GIF, APNG, image sequences, filename templates, and command-line batch export.

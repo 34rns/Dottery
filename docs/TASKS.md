@@ -1,7 +1,7 @@
 ---
-name: pixelforge-tasks
+name: dottery-tasks
 description: Ordered one-prompt task checklist and explicit advancement boundary
-tags: [pixelforge, tasks, progress]
+tags: [dottery, tasks, progress]
 updated: 2026-12-06
 ---
 # Tasks
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P3 (145 tests and required checks pass; the independent review's malformed-options finding is fixed with 14 failing-then-passing regressions). P2 is committed as `d6bd51a`. On 2026-12-06 the user explicitly authorized finishing P3 and selected **Dottery** as the replacement name. Complete that rename and publish the reviewed commits, then stop. P4 and later await new authorization.
+Current completed task: P3, commit `49aa1ab` (145 tests and required checks pass; the independent review's malformed-options finding is fixed with 14 failing-then-passing regressions). P2 is committed as `d6bd51a`. The user's selected **Dottery** rename is applied to the app/packages/docs and public GitHub repository; D-019 maps preserved historical names. Commit/publish the verified rename and implementation commits, then stop. P4 and later await new authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

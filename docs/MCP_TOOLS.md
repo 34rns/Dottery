@@ -1,7 +1,7 @@
 ---
-name: pixelforge-mcp-tools
+name: dottery-mcp-tools
 description: Planned MCP contract and staged validation requirements
-tags: [pixelforge, mcp, contract]
+tags: [dottery, mcp, contract]
 updated: 2026-12-06
 ---
 # MCP tools

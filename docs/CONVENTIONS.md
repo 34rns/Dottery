@@ -1,7 +1,7 @@
 ---
-name: pixelforge-conventions
+name: dottery-conventions
 description: Code, documentation, package, and contribution conventions
-tags: [pixelforge, conventions, workflow]
+tags: [dottery, conventions, workflow]
 updated: 2026-12-06
 ---
 # Conventions
@@ -9,6 +9,8 @@ updated: 2026-12-06
 ## Scope and source of truth
 
 Follow root `AGENTS.md`, [[HANDOFF]], [[TASKS]], and the active section of [[PROMPT_PACK]]. One prompt is authorized at a time; the user must explicitly advance to the next. Document a new decision before replacing an accepted one in [[DECISIONS]].
+
+The current name is Dottery and packages use `@dottery/*`. The preserved prompt pack and historical records use PixelForge; apply D-019's naming map when executing later prompts, including planned `.dottery` files and the `dottery` CLI.
 
 ## Code conventions
 
@@ -25,7 +27,7 @@ P1 supplies a pnpm workspace for `packages/*` and `apps/*`. Install the pinned m
 
 | Command | Actual behavior |
 | --- | --- |
-| `pnpm dev` | Start only `@pixelforge/web` on `127.0.0.1:5173`; fail if that port is occupied. No daemon starts yet. |
+| `pnpm dev` | Start only `@dottery/web` on `127.0.0.1:5173`; fail if that port is occupied. No daemon starts yet. |
 | `pnpm build` | Run all five workspace builds: four ESM/declaration outputs and the Vite production bundle. |
 | `pnpm test` | Run the root Vitest suite once: package/render smoke tests plus core model, snapshot, and ASCII raster tests. |
 | `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, and the generated lockfile. |

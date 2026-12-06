@@ -1,7 +1,7 @@
 ---
-name: pixelforge-testing
+name: dottery-testing
 description: Honest verification status and the planned pixel and integration test strategy
-tags: [pixelforge, testing, quality]
+tags: [dottery, testing, quality]
 updated: 2026-12-06
 ---
 # Testing
@@ -54,6 +54,12 @@ expect(toAscii(buffer, legend)).toBe("#....\n.##..\n...##");
 Goldens cover primitive buffers/copies, every blend mode, brush stamps, all line octants, reverse drags, outline/filled shapes, even/odd and degenerate ellipses, contiguous/global flood fill, patterns/masks, gradients, and pixel-perfect corners. Edge cases include 1x1, zero extents, clipping, distant endpoints, overlapping storage, indexed transparency, malformed late options, exact tolerances, hidden RGB, and net changed-pixel reporting. Shape tests assert both reflection symmetries across a range of sizes. The worker observed behavioral failures before fixing blending/erase and later regressions; missing-module failures during initial setup are not counted as behavioral test-first evidence.
 
 Performance/fuzzing, UI rendering and input, command undo, and actual file exports remain unverified and assigned to later prompts.
+
+## Dottery rename verification
+
+The existing app render test was updated to require Dottery and was observed failing against the PixelForge heading before the app change. After renaming, `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test` (145/145 in 12 files), and all five `pnpm build` targets pass. All six manifest names use `dottery`/`@dottery/*`; plain Node ESM package-name imports of all four built headless packages resolve, including core's model functions. Production HTML has the Dottery title.
+
+Live browser inspection and a screenshot confirm the unchanged minimal page layout with a Dottery heading/browser title and no console errors. The original [[PROMPT_PACK]] is byte-unchanged; D-019 maps its old names. No model/snapshot data, schema version, or raster exports changed for the rename. An initial built-import verification mistakenly used CommonJS resolution for import-only packages; the corrected ESM verification passes without a package API change.
 
 ## Planned test layers
 

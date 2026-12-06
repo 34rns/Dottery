@@ -1,7 +1,7 @@
 ---
-name: pixelforge-decisions
+name: dottery-decisions
 description: Numbered architectural decisions and explicit supersession rules
-tags: [pixelforge, decisions, architecture]
+tags: [dottery, decisions, architecture]
 updated: 2026-12-06
 ---
 # Decisions
@@ -83,5 +83,11 @@ Accepted on 2026-12-06 in P3. RGBA blits/custom brushes use straight-alpha sourc
 ## D-018: Raster masks, tolerance, and dithered gradients
 
 Accepted on 2026-12-06 in P3. Flood fill is four-connected scanline or global target matching. Tolerance is inclusive maximum RGBA-channel distance, including hidden RGB, or numeric index distance for indexed buffers; zero means exact matching. Write masks do not break traversal connectivity. Pattern coordinates are canvas-absolute, including negative coordinates; coverage includes equality at `(rank + 0.5) / levels`. Supply Bayer 2/4/8, checker, or custom rectangular integer rank matrices up to 64x64 covering ranks 0..max; repeated ranks are allowed. Gradients select exact endpoint colors using the projected linear position and a pattern (default Bayer 4); coincident direction endpoints select the start color. Both buffer modes work without intermediate color/index interpolation. ASCII fixtures use one Unicode code point per pixel and exact fixture-local color legends.
+
+## D-019: Dottery project name
+
+Accepted on 2026-12-06 from the user's explicit selection. The project is **Dottery**, root package `dottery`, workspace packages `@dottery/{core,daemon,mcp,cli,web}`, and GitHub repository `34rns/Dottery`. Apply the name to the visible app heading/title, error messages, maintained documentation metadata, and provisional license notice. The existing local checkout path can remain unchanged.
+
+This supersedes the working name PixelForge throughout current and future work, and supersedes only D-007's `.pforge` extension with planned `.dottery` files. In the unchanged original [[PROMPT_PACK]], interpret `PixelForge`/`pixelforge` as `Dottery`/`dottery`, `@pixelforge/*` as `@dottery/*`, the `pforge` CLI as `dottery`, `.pforge` as `.dottery`, and `npx pixelforge` as `npx dottery`. Historical logs/plans/verification remain as recorded. Native files, the executable CLI, package publication, and a runnable `npx dottery` remain unimplemented; this decision reserves their names without claiming those features exist. Snapshot schema/data and exported model/raster symbols do not change.
 
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].

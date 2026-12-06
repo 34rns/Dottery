@@ -1,10 +1,12 @@
-# PixelForge
+# Dottery
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces will edit the same live document with precise integer pixels and undoable commands.
 
-**Status: P3 complete, with 145 passing tests. Core provides typed models, JSON/base64 snapshots, pixel primitives, shapes, strokes, fills, brushes, and dithering with ASCII golden tests. The web app still displays PixelForge; editor drawing integration, commands, daemon, and MCP behavior remain planned.**
+**Status: P3 complete, with 145 passing tests. Core provides typed models, JSON/base64 snapshots, pixel primitives, shapes, strokes, fills, brushes, and dithering with ASCII golden tests. The web app displays Dottery; editor drawing integration, commands, daemon, and MCP behavior remain planned.**
 
 The implementation will proceed through the included [prompt pack](docs/PROMPT_PACK.md), one prompt at a time. Each prompt must finish and be verified before the project owner authorizes the next.
+
+Dottery was originally called PixelForge. The original prompt pack and historical verification records retain that working name; [D-019](docs/DECISIONS.md#d-019-dottery-project-name) maps its package and future CLI/file-format names to Dottery.
 
 - [Project brief and planned features](docs/PROJECT_BRIEF.md)
 - [Architecture](docs/ARCHITECTURE.md)

@@ -1,12 +1,12 @@
 ---
-name: pixelforge-known-issues
+name: dottery-known-issues
 description: Verified limitations, blockers, and explicitly tracked follow-up work
-tags: [pixelforge, issues, verification]
+tags: [dottery, issues, verification]
 updated: 2026-12-06
 ---
 # Known issues
 
-No known scaffold defect remains after the P1 checks. Planned editor features remain in [[TASKS]] rather than being presented as implemented. New TODOs must link to an entry here with scope, impact, next action, and verification.
+No known defect remains in the implemented P1–P3 scope after the recorded checks and review fixes. Planned editor features remain in [[TASKS]] rather than being presented as implemented. New TODOs must link to an entry here with scope, impact, next action, and verification.
 
 | ID | State | Limitation and impact | Next action / resolution evidence |
 | --- | --- | --- | --- |

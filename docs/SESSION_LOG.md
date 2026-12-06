@@ -1,10 +1,19 @@
 ---
-name: pixelforge-session-log
+name: dottery-session-log
 description: Newest-first session history with explicit verification boundaries
-tags: [pixelforge, sessions, continuity]
+tags: [dottery, sessions, continuity]
 updated: 2026-12-06
 ---
 # Session log
+
+## 2026-12-06: Dottery rename
+
+- **Task:** apply the user's selected name after finishing P3 (`49aa1ab`), without advancing to P4.
+- **Changed:** root package `dottery`; workspaces `@dottery/{core,daemon,mcp,cli,web}`; dev filter, visible heading, browser title, root error, provisional license notice, maintained docs/frontmatter, and matching agent instructions. D-019 maps old prompt-pack package/CLI/extension names to Dottery while preserving the original pack and historical records. No document schema, stored data, raster implementation, dependency version, or lockfile change.
+- **GitHub:** repository rename to `34rns/Dottery` succeeded; API confirms public visibility and default branch `main`. Local origin is `https://github.com/34rns/Dottery.git`; description now reports the completed P3 core and planned editor/daemon work. Implementation/rename publication is pending below.
+- **Verified:** existing render regression failed with expected Dottery/received PixelForge, then passes after rename. Frozen-lockfile install, lint, typecheck, all 145 tests, and all five builds pass. All four built `@dottery/*` ESM package-name imports resolve; all six manifests and production HTML title are correct. Live browser heading/title and screenshot show Dottery with no console errors. An initial import smoke used inappropriate CommonJS resolution; the ESM correction passes without code changes. A documentation-link verifier initially matched the literal inline-code `[[wikilinks]]` example; excluding code spans/fences verifies the actual links.
+- **Not verified:** the later editor/CLI/daemon/MCP implementations, native format, performance, other OS/Node versions, finalized license, or package-name/trademark availability. No package release is made or claimed.
+- **Next:** commit the rename, fast-forward/publish the reviewed work, verify remote SHA, finish the publication handoff, and stop before P4.
 
 ## 2026-12-06: P3 raster completion (resumed)
 

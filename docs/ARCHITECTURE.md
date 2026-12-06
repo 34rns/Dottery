@@ -1,12 +1,12 @@
 ---
-name: pixelforge-architecture
-description: Target packages, command flow, and document model for PixelForge
-tags: [pixelforge, architecture, commands]
+name: dottery-architecture
+description: Target packages, command flow, and document model for Dottery
+tags: [dottery, architecture, commands]
 updated: 2026-12-06
 ---
 # Architecture
 
-**Design status:** P1 supplies the workspace; P2 adds the headless document model and JSON snapshots; P3 implements standalone raster algorithms and ASCII fixtures. The web runtime currently renders a PixelForge heading. Commands, editor drawing integration, native file persistence, daemon, CLI, and MCP behavior remain planned. [[DECISIONS]] records the constraints; [[TASKS]] records when each part is implemented.
+**Design status:** P1 supplies the workspace; P2 adds the headless document model and JSON snapshots; P3 implements standalone raster algorithms and ASCII fixtures. The web runtime currently renders a Dottery heading. Commands, editor drawing integration, native file persistence, daemon, CLI, and MCP behavior remain planned. [[DECISIONS]] records the constraints; [[TASKS]] records when each part is implemented.
 
 ## Package layout
 
@@ -46,7 +46,7 @@ Offline standalone mode uses core directly behind the same DocumentStore interfa
 
 Factories and deep clones own independent mutable data while retaining explicit sharing among linked cels inside the copy. Validation borrows typed arrays; it rejects shared-memory backing and overlapping bytes among unlinked owners, including different typed-array views and cross-sprite aliases. Disjoint non-shared views remain valid. See D-015.
 
-P2 snapshots are version-1 JSON with canonical base64 byte payloads for owning cels; linked records omit buffers and restore sharing in a second pass, including forward references. Decoding validates encoding, byte counts, and the entire reconstructed graph. This is an in-memory snapshot boundary, not the `.pforge` ZIP/PNG format or daemon wire protocol planned for P8/P17. See D-014.
+P2 snapshots are version-1 JSON with canonical base64 byte payloads for owning cels; linked records omit buffers and restore sharing in a second pass, including forward references. Decoding validates encoding, byte counts, and the entire reconstructed graph. This is an in-memory snapshot boundary, not the `.dottery` ZIP/PNG format or daemon wire protocol planned for P8/P17. See D-014 and D-019.
 
 ## Coordinate and rendering boundary
 
@@ -69,7 +69,7 @@ Flood fill uses four-connected scanline traversal or global matching; tolerance 
 ## Commands, persistence, and safety
 
 - Every committed mutation uses commands; overlays remain transient until commit. P4 defines registry/history/patch schemas, inversion, grouping, merge policy, and memory limits.
-- Native persistence is a versioned project manifest plus PNG assets, stored in a folder or ZIP container; P8 implements `.pforge` ZIP round trips and migration hooks.
+- Native persistence is a versioned project manifest plus PNG assets, stored in a folder or ZIP container; P8 implements `.dottery` ZIP round trips and migration hooks.
 - Network schemas, unknown-command errors, and revision recovery are explicit P17-P19 deliverables. Core algorithms remain transport-independent.
 - The planned daemon binds to `127.0.0.1:7433`, checks browser origins, uses a random token for non-browser clients, and caps command sizes. No externally exposed service is part of P0.
 - File paths and imports cross trust boundaries: validate input, reject malformed dimensions/buffers, and avoid writing outside explicit user destinations.
