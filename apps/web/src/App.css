@@ -60,7 +60,7 @@ button:disabled {
   cursor: default;
 }
 :where(button:active:not(:disabled)) {
-  background: #42464f;
+  background: var(--pressed, #42464f);
 }
 :where(
   button:focus-visible,
@@ -179,7 +179,7 @@ h4 {
   left: 0;
   width: 246px;
   padding: 6px;
-  background: #2a2e35;
+  background: var(--popover, #2a2e35);
   border: 1px solid #484e59;
   border-radius: 4px;
   box-shadow: 0 8px 24px #0005;
@@ -296,7 +296,7 @@ h4 {
   display: flex;
   align-items: center;
   padding-left: 59px;
-  background: #202329;
+  background: var(--panel);
   border-bottom: 1px solid #111317;
   gap: 15px;
   min-width: 0;
@@ -1296,6 +1296,12 @@ h4 {
   }
 }
 @media (max-width: 520px) {
+  .menu-bar {
+    gap: 6px;
+  }
+  .view-only {
+    display: none;
+  }
   .future-menu {
     display: none;
   }

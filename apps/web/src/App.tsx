@@ -15,6 +15,9 @@ import { usePlayback } from "./animation/usePlayback.js";
 import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/CanvasView.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
+import { ExportDialog } from "./export/ExportDialog.js";
+import { downloadNativeProject, newSpriteAction } from "./files/actions.js";
+import { NewSpriteDialog } from "./files/NewSpriteDialog.js";
 import { Icon } from "./Icon.js";
 import { IntegerField } from "./IntegerField.js";
 import { SpriteSheetImport } from "./import/SpriteSheetImport.js";
@@ -33,11 +36,20 @@ import {
 } from "./selection/SelectionControls.js";
 import { createSelectionTool } from "./selection/tools.js";
 import type { SelectionToolName } from "./selection/types.js";
+import {
+  defaultPreferences,
+  loadPreferences,
+  matchesShortcut,
+  type ShortcutAction,
+  savePreferences,
+} from "./settings/model.js";
+import { SettingsDialog } from "./settings/SettingsDialog.js";
 import { ToolControls } from "./ToolControls.js";
 import { createTileStampTool } from "./tilemap/stamp.js";
 import { TilesetPanel } from "./tilemap/TilesetPanel.js";
 import { createDrawingTool } from "./tools/drawing.js";
 import type { Tool, ToolSettings } from "./tools/types.js";
+import "./settings-theme.css";
 
 type AppProps = { project?: Project; initialZoom?: number };
 const GUIDE: GuideGrid = { enabled: false, spacingX: 8, spacingY: 8, offsetX: 0, offsetY: 0 };
@@ -52,6 +64,32 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   );
   const [history] = useState(() => new History(project));
   const [revision, setRevision] = useState(0);
+  const [loadedPreferences] = useState(() => loadPreferences());
+  const [preferences, setPreferences] = useState(loadedPreferences.preferences);
+  const canvasColors = useMemo(
+    () => ({
+      pixelGridColor: preferences.pixelGridColor,
+      guideColor: preferences.guideColor,
+      checkerLight: preferences.checkerLight,
+      checkerDark: preferences.checkerDark,
+    }),
+    [
+      preferences.pixelGridColor,
+      preferences.guideColor,
+      preferences.checkerLight,
+      preferences.checkerDark,
+    ],
+  );
+  const [preferenceError, setPreferenceError] = useState(loadedPreferences.error);
+  const [fileDialog, setFileDialog] = useState<"export" | "settings" | "new" | null>(null);
+  const [systemLight, setSystemLight] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const update = () => setSystemLight(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [importOpen, setImportOpen] = useState(false);
   const [stampMode, setStampMode] = useState(false);
   const [tileSelection, setTileSelection] = useState<TileRef>({
@@ -474,25 +512,6 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     },
     [tool, history, editor],
   );
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        !(event.ctrlKey || event.metaKey) ||
-        event.altKey ||
-        (event.target instanceof Element &&
-          event.target.closest("input,select,textarea,[contenteditable=true],dialog"))
-      )
-        return;
-      const key = event.key.toLowerCase();
-      if (key !== "z" && key !== "y") return;
-      event.preventDefault();
-      navigateHistory(key === "y" || event.shiftKey);
-    }
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, [navigateHistory]);
   const rendered = useMemo(() => {
     // History mutates through core commands; its revision invalidates this owned composite.
     void revision;
@@ -687,44 +706,82 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     },
     [editor, sprite, selectionTool],
   );
+  const openFileDialog = useCallback(
+    (dialog: "export" | "settings" | "new") => {
+      pausePlayback.current();
+      toolRef.current?.cancel();
+      editor.cancel();
+      actionVersion.current++;
+      setFileDialog(dialog);
+    },
+    [editor],
+  );
+  const saveNative = useCallback(() => {
+    pausePlayback.current();
+    toolRef.current?.cancel();
+    editor.cancel();
+    actionVersion.current++;
+    try {
+      downloadNativeProject(project);
+      setEditError(null);
+    } catch (cause) {
+      setEditError(cause instanceof Error ? cause.message : "Could not save project.");
+    }
+  }, [project, editor]);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
         event.isComposing ||
-        event.altKey ||
-        !(event.ctrlKey || event.metaKey) ||
         (event.target instanceof Element &&
-          event.target.closest("input,select,textarea,[contenteditable=true],dialog"))
+          event.target.closest("a[href],input,select,textarea,[contenteditable=true],dialog"))
       )
         return;
-      const key = event.key.toLowerCase();
-      const action: EditAction | undefined =
-        key === "c"
-          ? "copy"
-          : key === "x"
-            ? "cut"
-            : key === "v"
-              ? "paste"
-              : key === "a"
-                ? "all"
-                : key === "d"
-                  ? "none"
-                  : key === "i" && event.shiftKey
-                    ? "invert"
-                    : undefined;
-      if (action) {
-        event.preventDefault();
-        void editAction(action);
+      const action = (Object.keys(preferences.shortcuts) as ShortcutAction[]).find((name) =>
+        matchesShortcut(event, preferences.shortcuts[name]),
+      );
+      const legacyRedo =
+        !action &&
+        preferences.shortcuts.redo === defaultPreferences().shortcuts.redo &&
+        matchesShortcut(event, "Ctrl+Y");
+      if (!action && !legacyRedo) return;
+      event.preventDefault();
+      switch (legacyRedo ? "redo" : action) {
+        case "undo":
+          navigateHistory(false);
+          break;
+        case "redo":
+          navigateHistory(true);
+          break;
+        case "export":
+          if (sprite) openFileDialog("export");
+          break;
+        case "settings":
+          openFileDialog("settings");
+          break;
+        case "save":
+          saveNative();
+          break;
+        case "copy":
+        case "cut":
+        case "paste":
+        case "all":
+        case "none":
+        case "invert":
+          if (action) void editAction(action as EditAction);
+          break;
       }
     };
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [editAction]);
+  }, [preferences.shortcuts, navigateHistory, editAction, openFileDialog, saveNative, sprite]);
 
   return (
     <div
       className="editor-shell"
+      data-theme={
+        preferences.theme === "system" ? (systemLight ? "light" : "dark") : preferences.theme
+      }
       data-dock={dockSide}
       style={
         {
@@ -750,6 +807,35 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           <details className="menu-popover">
             <summary>File</summary>
             <div className="menu-content">
+              <button
+                type="button"
+                disabled={!palette}
+                onClick={(event) => {
+                  openFileDialog("new");
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                New sprite
+              </button>
+              <button
+                type="button"
+                disabled={!sprite}
+                onClick={(event) => {
+                  openFileDialog("export");
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                Export artwork <kbd>{preferences.shortcuts.export}</kbd>
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  saveNative();
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                Save as .dottery <kbd>{preferences.shortcuts.save}</kbd>
+              </button>
               <button
                 type="button"
                 disabled={!sprite}
@@ -787,6 +873,9 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             internal={editor.hasClipboard}
             busy={clipboardBusy}
           />
+          <button type="button" onClick={() => openFileDialog("settings")}>
+            Settings
+          </button>
           <button
             type="button"
             disabled
@@ -1066,6 +1155,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         tabIndex={-1}
       >
         <CanvasView
+          colors={canvasColors}
           ref={canvasApi}
           image={rendered.image}
           displayImage={onionImage.image}
@@ -1091,13 +1181,16 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             </p>
           </div>
         ) : null}
-        {editError ? (
+        {editError || preferenceError ? (
           <div className="drawing-error" role="alert">
-            <span>{editError}</span>
+            <span>{editError ?? preferenceError}</span>
             <button
               type="button"
               aria-label="Dismiss drawing error"
-              onClick={() => setEditError(null)}
+              onClick={() => {
+                setEditError(null);
+                setPreferenceError(null);
+              }}
             >
               ×
             </button>
@@ -1460,6 +1553,42 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           ]}
         />
       </aside>
+
+      {fileDialog === "settings" ? (
+        <SettingsDialog
+          preferences={preferences}
+          onSave={(next) => {
+            savePreferences(next);
+            setPreferences(next);
+            setPreferenceError(null);
+          }}
+          onClose={() => setFileDialog(null)}
+        />
+      ) : null}
+      {fileDialog === "export" && sprite ? (
+        <ExportDialog
+          project={project}
+          spriteId={sprite.id}
+          frameIndex={frameIndex}
+          revision={revision}
+          onClose={() => setFileDialog(null)}
+        />
+      ) : null}
+      {fileDialog === "new" && palette ? (
+        <NewSpriteDialog
+          preferences={preferences}
+          onCreate={(options) => {
+            const result = newSpriteAction(project, palette.id, options);
+            commit(result.command, "New sprite");
+            editor.select(null);
+            setActiveTarget(result.target);
+            setSelectedFrame(0);
+            setStampMode(false);
+            setSelectionTool(null);
+          }}
+          onClose={() => setFileDialog(null)}
+        />
+      ) : null}
 
       {importOpen && sprite ? (
         <SpriteSheetImport

@@ -6,6 +6,26 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P15 review repair and final checks complete
+
+- **Authorization/recovery:** resumed named P15 parent and recovered its terminal source review. User explicitly authorizes finish P15 then start P16, stopping before P17. No implementation was duplicated and all source workers are finished.
+- **Changed:** reject accepted-but-unmatchable Shift+punctuation/digit bindings in the shared settings parser (KI-043). Three model and one Chromium regression observed failing before repair, then passing. Updated README/agent parity/current architecture/conventions/tasks/testing/plan and private continuity notes.
+- **Verified:** fresh1,696tests/68files,lint225,native root/all-package typechecks,fivebuilds,frozenignore-scriptsinstall,97Chromiumcases and27doc/built45factory/222ES-onlyinput124output probesPASS. Main inspected desktop/375pxrenders. First full browser playback interval was0.7mslate during concurrent unit/build checks; isolated and complete browser reruns pass without oracle/timing changes. Vite711.78kBwarning; hardware/other engines/max-document latency/heap unverified.
+- **Next:** final documentation acceptance, explicitly reviewed staging/commit/publication and exact remoteSHA/clean boundary; then begin authorized P16. No P15 publication is claimed yet.
+
+## 2026-12-07: P15 resumed and integration regressions repaired
+
+- **Recovery:** restored the named Dottery15session after its provider turn limit. Both implementation workers had finished; existing files/branch were preserved. Startup1693tests/68filesPASS. P15 remains the sole authorized prompt; P16 is gated.
+- **Changed:** corrected integration tests to actual native combobox/Save names; repaired App's CanvasColors boundary and compact header overflow after observing their browser regressions fail. Added every-layout/metadata/sequence/tag/GIF/APNG download acceptance and updated current user/architecture/convention/verification notes.
+- **Verified:** final root1693tests/68files, lint225, native root/all-package typecheck, five builds, frozen install and96ChromiumcasesPASS. Exported PNG matches the core golden; nativeSave round-trip and every format/layout/tag/timing/settings workflow pass. Main inspected fresh desktop/375pxrenders. Reused document/built/ES-only probes pass; independent source review and final documentation audit remain pending. Vite711.70kBwarning, physical hardware/other engines/maximum speed/heap remain unverified. No P15 publication is claimed.
+- **Next:** accept/repair source findings, audit final docs, record canonical/private closeout, review staged task files, commit/publish and verify exact remoteSHA/clean. Stop before P16.
+
+## 2026-12-07: P15 explicitly authorized and started
+
+- **Startup:** user said “next prompt”; read canonical handoff/tasks/decisions/conventions and P15 requirements. Clean main at `cf09547`; fresh `pnpm test` passes 1,605 tests/63 files. Created `p15/export-settings`; stop before P16.
+- **Plan:** D-044 and [[2026-12-07-p15-export-settings]] reuse P8 encoders and versioned localStorage preferences. Two bounded workers own export and preference/dialog files; parent owns App/canvas/File actions/end-to-end tests/docs. No dependency or headless change is planned.
+- **Evidence so far:** new canvas preference-color test observed failing before renderer changes; 62 focused renderer/lifecycle/File-action tests pass. New-sprite preferences apply through AddSprite/History; export/settings integration and full acceptance remain unverified. No P15 completion or publication claim.
+
 ## 2026-12-07: P14 publication verified
 
 - **Published:** reviewed code `6454ba13b3b28240ae385cb456577cf408cd11f2` was committed, fast-forwarded to main and pushed. Local Git, remote main and GitHub's Git-ref API match exactly at a clean publication boundary; all 50 files match the audited candidate.

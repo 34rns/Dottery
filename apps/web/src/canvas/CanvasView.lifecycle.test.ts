@@ -182,6 +182,26 @@ test.each([
   expect(hooks.dispose).toHaveBeenCalledTimes(1);
 });
 
+test("saved canvas colors reach the renderer after a preference-only update", () => {
+  const mounted = mount(800, 600, {
+    image: { width: 1, height: 1, data: new Uint8ClampedArray(4) },
+  });
+  try {
+    const colors = {
+      pixelGridColor: "#112233",
+      guideColor: "#334455",
+      checkerLight: "#ddeeff",
+      checkerDark: "#667788",
+    };
+    mounted.update({ colors });
+    mounted.flush();
+    expect(hooks.paint.mock.lastCall?.[1]).toMatchObject({ colors });
+    expect(hooks.setImage).toHaveBeenCalledTimes(1);
+  } finally {
+    mounted.dispose();
+  }
+});
+
 function tool() {
   let drawing = false;
   let preview: CanvasViewProps["image"] = null;

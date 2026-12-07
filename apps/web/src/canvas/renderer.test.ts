@@ -450,6 +450,47 @@ describe("integer native drawing and content clipping", () => {
     ]);
   });
 
+  test("preference colors repaint guides and rebuild only the checker while preserving its grid", () => {
+    const { renderer, context, offscreens } = setup();
+    const source = image();
+    renderer.setImage(source);
+    renderer.paint(view, options);
+    const oldChecker = offscreens[1] as FakeCanvas;
+    context.calls.length = 0;
+    const colors = {
+      pixelGridColor: "#112233",
+      guideColor: "#445566",
+      checkerLight: "#aabbcc",
+      checkerDark: "#778899",
+    };
+    renderer.paint(view, {
+      ...options,
+      pixelGrid: true,
+      guide: { ...options.guide, enabled: true },
+      colors,
+    });
+    expect(fills(context, colors.pixelGridColor)).toHaveLength(8);
+    expect(fills(context, colors.guideColor)).toHaveLength(4);
+    expect([oldChecker.width, oldChecker.height]).toEqual([0, 0]);
+    const pattern = context.calls.find(
+      (call) => call.kind === "fill" && typeof call.style === "object",
+    )?.style as { source: FakeCanvas };
+    expect([pattern.source.width, pattern.source.height]).toEqual([16, 16]);
+    expect(
+      pattern.source.context?.calls
+        .filter((call) => call.kind === "fill")
+        .map((call) => [call.style, call.args]),
+    ).toEqual([
+      [colors.checkerDark, [0, 0, 16, 16]],
+      [colors.checkerLight, [0, 0, 8, 8]],
+      [colors.checkerLight, [8, 8, 8, 8]],
+    ]);
+    const allocated = offscreens.length;
+    renderer.paint(view, { ...options, colors: { ...colors } });
+    expect(offscreens).toHaveLength(allocated);
+    expect(Array.from(source.data)).toEqual(Array(64).fill(0));
+  });
+
   test("guides honor independent signed offsets and hover borders clip without a false viewport edge", () => {
     const { renderer, context } = setup(42, 42);
     renderer.setImage(image());

@@ -1,24 +1,23 @@
 ---
 name: dottery-handoff
-description: P14 complete, reviewed and published; P15 awaits explicit advancement
+description: P15 implemented and verified; documentation acceptance/publication next, P16 explicitly authorized afterward
 tags: [dottery, handoff, continuity]
 updated: 2026-12-07
 ---
 # Handoff
 
-P14 is complete and published on main as `6454ba13b3b28240ae385cb456577cf408cd11f2`. Local Git, remote main and GitHub's Git-ref API matched exactly at the clean publication boundary. All 50 published files match the accepted candidate. This follow-up records audit acceptance and publication only; product, tests and build inputs are unchanged.
+P15 is implemented and verified on `p15/export-settings`, based on published P14 `cf0954740335c52de87dea03ca0994a448cbe309`. The user explicitly authorized finishing P15 then starting P16; finish the P15 publication boundary first. P17 remains gated. No P15 publication is claimed yet.
 
-## Verified state
+## P15 verification
 
-- Optional static tilemaps, 45 registry factories, exact deduplication/transforms/exports, native/snapshot/compositor/color integration, the tileset panel/stamp Tool and PNG slice-preview import are implemented. No dependency was added. See D-043 and [[2026-12-07-p14-tilemap-import]].
-- Fresh main checks passed: `pnpm test` (1,605 tests/63 files), `pnpm --filter @dottery/web test:e2e` (88 Chromium cases), `pnpm lint` (207 files), native `pnpm typecheck`, all five `pnpm build` targets and frozen ignore-scripts installation. Built 45-factory/tile/native/PNG/Tiled probes, 26 document checks, parity/prompt checks, changed-file scans and the 222-input/124-output ES-only production boundary passed.
-- All implementers and reviewers are finished. The import lifecycle timeout was a concurrent Vite-cache collision, repaired with a private temporary cache. Pending-read numeric fields and fractional-DPR preview regressions pass. The original source review plus a narrow final repair review found no remaining material issue.
-- Final documentation re-audit accepts all 13 changed Markdown files after six factual corrections; all 50 candidate hashes match. Main inspected saved desktop/375px import screenshots; earlier in-app tileset/modal inspection and console checks passed. [[TESTING]] distinguishes reused evidence from independent checks.
+Plan [[2026-12-07-p15-export-settings]] and D-044 define read-only web export/native Save, prepared-pixel previews, validated version1 localStorage preferences, available shortcut remapping, theme/colors and command-backed File New sprite. No daemon/config-file write exists. Automatic recovery and the full shortcut registry remain P16.
+
+All implementation/source-review workers are finished. The only recovered review finding, KI-043 (unmatchable shifted punctuation/digit bindings), is repaired with three model plus one Chromium regression observed RED then GREEN. All other reviewed product inputs remain unchanged. No finding is deferred.
+
+Fresh `pnpm test` passes1,696tests/68files; `pnpm lint` checks225files; native root/all-package typechecks, five builds, frozen ignore-scripts install,97Chromiumcases and reusable27doc/45builtfactory/222ES-onlyinput124output probes pass. Main inspected fresh desktop/375pxrenders. A concurrent full browser run's playback interval was0.7mslate; isolated playback and a complete browser rerun pass unchanged without competing unit/build work. Vite reports711.78kB; hardware/other browser engines/max-document speed/heap remain unverified.
 
 ## Exact next step
 
-Stop and wait for explicit authorization for P15, Export dialog and settings. A new chat or resume request does not authorize advancement. Do not repeat P14 implementation or publication. No package release or hosted deployment occurred.
+Complete final read-only documentation acceptance, review/stage explicit P15 files, commit and publish under established public-GitHub authorization. Verify exact local/remote/GitHub SHA and clean tree. Then begin the explicitly authorized P16 prompt, with its own startup baseline, scoped plan and recorded decisions. Do not begin P17.
 
-Physical hardware, other browser engines and maximum-document latency/heap remain unverified. Vite reports a 670.23 kB minified chunk warning. Saving/autosave are later prompts; reload discards unsaved edits. Tilemaps share a static grid across frames; resize/scale/trim/flatten reject tilemap payloads explicitly.
-
-Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[TESTING]], [[SESSION_LOG]], [[KNOWN_ISSUES]].
+Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[TESTING]], [[KNOWN_ISSUES]].

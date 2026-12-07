@@ -5,11 +5,24 @@ import { selectionOutline } from "../selection/outline.js";
 import { type GuideGrid, type Point, pixelScale, RULER_SIZE, type View } from "./view.js";
 
 export type CanvasOverlay = { selection?: SelectionMask | null; symmetry?: Symmetry };
+export type CanvasColors = {
+  pixelGridColor: string;
+  guideColor: string;
+  checkerLight: string;
+  checkerDark: string;
+};
+const DEFAULT_COLORS: CanvasColors = {
+  pixelGridColor: "rgba(227, 230, 237, 0.18)",
+  guideColor: "#d7a477",
+  checkerLight: "#3c414a",
+  checkerDark: "#30343c",
+};
 export type RenderOptions = CanvasOverlay & {
   pixelGrid: boolean;
   guide: GuideGrid;
   hover: Point | null;
   antsPhase?: number;
+  colors?: CanvasColors;
 };
 type Box = { left: number; top: number; right: number; bottom: number };
 type Source = { canvas: HTMLCanvasElement; width: number; height: number; image: RasterImage };
@@ -70,6 +83,15 @@ function validateOptions(options: RenderOptions): void {
         !Number.isSafeInteger(options.hover.y)))
   )
     throw new RangeError("Expected integer guide spacing/offsets and a pixel hover coordinate");
+  if (
+    options.colors &&
+    Object.values(options.colors).some(
+      (color) =>
+        typeof color !== "string" ||
+        (!/^#[\da-f]{6}(?:[\da-f]{2})?$/iu.test(color) && color !== DEFAULT_COLORS.pixelGridColor),
+    )
+  )
+    throw new RangeError("Expected hexadecimal canvas colors");
 }
 
 function clip(context: CanvasRenderingContext2D, box: Box): void {
@@ -185,6 +207,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
   let preview: Source | null = null;
   let checkerCanvas: HTMLCanvasElement | null = null;
   let checker: CanvasPattern | null = null;
+  let checkerColors = "";
   let disposed = false;
   const outlines = new WeakMap<SelectionMask, ReturnType<typeof selectionOutline>>();
 
@@ -203,7 +226,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
           : "axisY2" in symmetry
             ? symmetry.axisY2
             : undefined;
-      context.fillStyle = "#d7a477";
+      context.fillStyle = (options.colors ?? DEFAULT_COLORS).guideColor;
       // Core axes pass through pixel centers; convert to pixel-edge display units, then round once.
       if (x2 !== undefined)
         fillClipped(
@@ -271,23 +294,26 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
     if (disposed) throw new Error("Canvas renderer has been disposed");
   }
 
-  function screenChecker(): CanvasPattern {
-    if (checker) return checker;
+  function screenChecker(colors: CanvasColors): CanvasPattern {
+    const key = `${colors.checkerDark}/${colors.checkerLight}`;
+    if (checker && checkerColors === key) return checker;
     const tile = canvas.ownerDocument.createElement("canvas");
     try {
       tile.width = 16;
       tile.height = 16;
       const tileContext = context2d(tile);
       tileContext.imageSmoothingEnabled = false;
-      tileContext.fillStyle = "#30343c";
+      tileContext.fillStyle = colors.checkerDark;
       tileContext.fillRect(0, 0, 16, 16);
-      tileContext.fillStyle = "#3c414a";
+      tileContext.fillStyle = colors.checkerLight;
       tileContext.fillRect(0, 0, 8, 8);
       tileContext.fillRect(8, 8, 8, 8);
       const pattern = context.createPattern(tile, "repeat");
       if (!pattern) throw new Error("Could not allocate canvas checker; try a smaller viewport");
+      if (checkerCanvas) release(checkerCanvas);
       checkerCanvas = tile;
       checker = pattern;
+      checkerColors = key;
       return pattern;
     } catch (error) {
       release(tile);
@@ -355,6 +381,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
       assertActive();
       const scale = pixelScale(view);
       validateOptions(options);
+      const colors = options.colors ?? DEFAULT_COLORS;
       const { width, height } = canvas;
       const inset = Math.round(RULER_SIZE * view.devicePixelRatio);
       if (
@@ -398,7 +425,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
         context.save();
         try {
           clip(context, box);
-          context.fillStyle = screenChecker();
+          context.fillStyle = screenChecker(colors);
           context.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
           const sx = Math.max(0, Math.floor((box.left - view.panX) / scale));
           const sy = Math.max(0, Math.floor((box.top - view.panY) / scale));
@@ -416,13 +443,13 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
             sh * scale,
           );
           if (options.pixelGrid && view.zoom >= 6) {
-            context.fillStyle = "rgba(227, 230, 237, 0.18)";
+            context.fillStyle = colors.pixelGridColor;
             lines(context, box, view.panX, scale, source.width, 1, 0, true);
             lines(context, box, view.panY, scale, source.height, 1, 0, false);
           }
           const guide = options.guide;
           if (guide.enabled) {
-            context.fillStyle = "#d7a477";
+            context.fillStyle = colors.guideColor;
             lines(
               context,
               box,

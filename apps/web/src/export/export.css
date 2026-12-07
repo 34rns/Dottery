@@ -1,0 +1,178 @@
+.export-dialog {
+  box-sizing: border-box;
+  width: min(680px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  height: min(760px, calc(100dvh - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  background: var(--panel);
+  font-family: "Segoe UI", sans-serif;
+}
+.export-dialog::backdrop {
+  background: #0009;
+}
+.export-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-width: 0;
+}
+.export-dialog form > * {
+  flex-shrink: 0;
+}
+.export-dialog h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.export-dialog p {
+  margin: 0;
+}
+.export-dialog .export-settings {
+  flex: 1 1 auto;
+  min-height: 64px;
+  min-width: 0;
+  border: 0;
+  padding: 3px;
+  margin: -3px;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+.export-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.export-wide {
+  grid-column: 1 / -1;
+}
+.export-dialog label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.export-dialog input,
+.export-dialog select {
+  min-width: 0;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 7px;
+}
+.export-dialog .export-check {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 8px;
+}
+.export-check input[type="checkbox"] {
+  width: 16px;
+  min-height: 16px;
+  padding: 0;
+}
+.export-hint,
+.export-feedback {
+  color: var(--muted);
+  line-height: 1.4;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.export-error {
+  color: #ffb3a6;
+  overflow-wrap: anywhere;
+}
+.export-feedback {
+  max-height: 70px;
+  overflow: auto;
+}
+.export-preview {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+}
+.export-dialog .export-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.export-zoom select {
+  width: 66px;
+}
+.export-zoom span {
+  margin-left: auto;
+}
+.export-preview-surface {
+  height: clamp(80px, 20dvh, 160px);
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background-color: var(--workspace);
+  background-image: conic-gradient(#33373f 25%, #292d34 0 50%, #33373f 0 75%, #292d34 0);
+  background-size: 16px 16px;
+}
+.export-preview-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.export-preview-viewport:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.export-preview-surface canvas {
+  display: block;
+  position: absolute;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.export-preview-empty {
+  padding: 12px;
+  color: var(--muted);
+}
+.export-downloads {
+  max-height: 72px;
+  overflow: auto;
+  padding: 0 0 0 20px;
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.export-downloads a {
+  color: var(--accent);
+}
+.export-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.export-actions button {
+  min-height: 34px;
+  background: var(--chrome);
+  border-color: var(--border);
+}
+.export-actions button[type="submit"] {
+  background: var(--accent);
+  color: var(--workspace);
+}
+@media (max-width: 400px) {
+  .export-dialog {
+    padding: 12px;
+  }
+  .export-fields {
+    gap: 10px;
+  }
+  .export-actions {
+    gap: 6px;
+  }
+  .export-actions button {
+    padding-inline: 8px;
+  }
+}

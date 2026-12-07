@@ -30,7 +30,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P12 | Color, layers, palette panels | | Build editable color/palette/layer/properties panels with command-backed state. |
 | [x] | P13 | Timeline and animation playback | | Build cel timeline, tags, frame editing, onion skins, playback, and previews. |
 | [x] | P14 | Tilemap and sprite-sheet import | | Add tilesets/tilemaps, deduplication/export, and a slice-preview import dialog. |
-| [ ] | P15 | Export dialog and settings | | Expose encoders, export previews, native save, clipboard, and persistent settings. |
+| [x] | P15 | Export dialog and settings | | Expose encoders, export previews, native save, clipboard, and persistent settings. |
 | [ ] | P16 | Shortcuts, autosave, performance | | Add remappable shortcuts, crash recovery, dirty updates, and measured benchmarks. |
 | [ ] | P17 | Daemon and live sync | | Implement localhost project ownership, HTTP/WebSocket commands, revisions, and resync. |
 | [ ] | P18 | MCP server core tools | | Implement validated stdio tools, batching, SDK integration, and real client setup. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P14, published on main as `6454ba13b3b28240ae385cb456577cf408cd11f2` with exact local/remote/GitHub SHA equality verified. All 1,605 tests, 88 Chromium cases and workspace checks pass; final documentation audit accepts the reviewed candidate. This publication-status follow-up changes no product/test/build inputs. P15 is gated. See [[2026-12-07-p14-tilemap-import]] and [[HANDOFF]]; a resume request does not authorize P15.
+Current implemented/verified task: P15 on `p15/export-settings`, based on published P14 `cf0954740335c52de87dea03ca0994a448cbe309`. Final documentation acceptance and commit/publication are pending. The user explicitly authorized finishing P15 then starting P16; advance only after P15's publication boundary. P17 remains gated. See [[2026-12-07-p15-export-settings]] and [[HANDOFF]].
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

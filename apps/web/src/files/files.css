@@ -1,0 +1,53 @@
+.new-sprite-dialog {
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 16px;
+}
+.new-sprite-dialog::backdrop {
+  background: #0009;
+}
+.new-sprite-dialog form,
+.new-sprite-dialog label {
+  display: grid;
+  gap: 8px;
+}
+.new-sprite-dialog form {
+  gap: 14px;
+}
+.new-sprite-dialog h2 {
+  font-size: 16px;
+}
+.new-sprite-dialog input,
+.new-sprite-dialog select {
+  width: 100%;
+  min-width: 0;
+  padding: 7px;
+}
+.new-sprite-dimensions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.new-sprite-actions {
+  display: flex;
+  justify-content: end;
+  gap: 8px;
+}
+.new-sprite-actions button {
+  border-color: var(--border);
+  padding: 7px 12px;
+}
+.new-sprite-actions button[type="submit"] {
+  background: var(--accent);
+  color: #17191d;
+}
+.new-sprite-dialog [role="alert"] {
+  color: var(--text);
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+}

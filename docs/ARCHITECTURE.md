@@ -6,7 +6,11 @@ updated: 2026-12-07
 ---
 # Architecture
 
-**Design status:** P1–P14 are complete, including tilemaps and PNG sprite-sheet import. Daemon, MCP and later editor workflows remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
+**Design status:** P1–P15 are implemented and verified, including tilemaps, PNG sprite-sheet import, web export/native Save and local preferences. Automatic recovery, daemon, MCP and later editor workflows remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
+
+P15 adds a read-only web adapter over P8 formats and a native Export dialog. PNG/sheets/sequences encode the same owned prepared images that the exact integer preview displays. GIF/APNG reuse core encoders; a background-filled animation uses an isolated factory-created project to carry the prepared pixels and original tag timing. That carrier retains the model's2048-side limit, disclosed to users; transparent animation exports retain P8's raster limits. Preparation caps4096frames and16,777,216source pixels, and returned encoded files cap128MiB in aggregate; these checks do not promise a process-heap bound. Sheets carry the real output PNG name in metadata. Download object URLs are revoked, settings changes invalidate prepared links, and closed/stale target/revision work cannot update the dialog. Multi-file output uses individual download links.
+
+Native Save downloads encodeNative's complete project without a history entry. File New sprite uses AddSprite through App History. Validated version1 localStorage preferences are separate from document snapshots/history, using key `dottery.preferences.v1`; storage failure leaves the current preferences intact. App passes only the four color fields to the renderer, preserving default screenshot bytes and8physical-pixel checker cells. Settings drafts apply on Save only; themes follow dark/light/system, and exact-modifier keyboard matching dispatches the available existing editing/file actions outside forms/dialogs/links. The recovery interval is a saved preference with explicit unavailable-recovery guidance; the P16 loop/central full registry and P17 daemon/config-file persistence remain planned. See D-044 and [[2026-12-07-p15-export-settings]].
 
 ## Package layout
 
@@ -88,7 +92,7 @@ Brush sizes are1..64; opt-in pressure uses `1 + round(pressure * (size - 1))`, i
 
 Final Shift state selects a single constrained Pencil/Eraser segment or the raw freehand samples; earlier pointer directions cannot leave extra arms in a straight preview. Pressure-enabled Line, Pencil and Eraser validate the original release sample, then retain the last contact pressure when release reports zero while accepting release position/modifiers. Freehand samples remain raw. Escape cancels even while Ctrl/Alt/Meta is held. Tool color capture copies only validated RGBA channels from selected entries, preserving optional palette names in the document.
 
-Input paths cap65,536samples; pressure/pixel-perfect processing also caps interpolated centers at65,536. Ordinary strokes use core polyline's input-point and16,777,216-visit guards; document bounds still apply. Full preview reconstruction, command validation and history staging can clone project data; maximum-size latency/peak memory are unmeasured. Editing is in-memory only; reload discards changes until later save/autosave prompts.
+Input paths cap65,536samples; pressure/pixel-perfect processing also caps interpolated centers at65,536. Ordinary strokes use core polyline's input-point and16,777,216-visit guards; document bounds still apply. Full preview reconstruction, command validation and history staging can clone project data; maximum-size latency/peak memory are unmeasured. Editing remains in memory; P15 adds explicit complete-project downloads, while reload discards unsaved artwork and automatic recovery remains P16.
 
 ## Selection and transform UI (P11)
 
@@ -98,7 +102,7 @@ Clipboard PNG uses the existing codec and native browser Clipboard API. An owned
 
 Flip/rotate/scale/Rotsprite/shift previews reuse core transforms; selected content clips within the existing cel while whole-sprite integer scale uses ScaleSprite. Its resized preview remains cropped to the committed canvas dimensions, a limit explicitly disclosed in the dialog. Crop composes MoveCel with ResizeCanvas and trim uses TrimSprite. Rotsprite resource bounds remain unchanged. Native dialogs manage focus, validate input and discard canceled previews through explicit close, avoiding Strict Mode effect-replay cancellation. Idle floating edits survive focus moves within the editor; active pointer gestures and all pending previews cancel on actual window blur. Selection masks, axis settings and tiled mode are not persisted. Every drawing command captures selection/symmetry/tile context; mapped source stamps reach symmetry/wrapping before destination masking, including off-canvas samples.
 
-The painter caches boundary edge bits by mask identity and renders one-physical-pixel black/white dashes plus doubled-coordinate symmetry guides. CanvasView advances the dash phase only with a selection and without reduced motion. Visible controls provide integer axis values and nudges alongside dragging; Pan and Zoom remain view state. Maximum-size preview latency, total process heap, other browser engines and physical input devices remain unverified; saving remains a later prompt.
+The painter caches boundary edge bits by mask identity and renders one-physical-pixel black/white dashes plus doubled-coordinate symmetry guides. CanvasView advances the dash phase only with a selection and without reduced motion. Visible controls provide integer axis values and nudges alongside dragging; Pan and Zoom remain view state. Maximum-size preview latency, total process heap, other browser engines and physical input devices remain unverified. Explicit native Save and artwork export exist; automatic recovery and native-project Open remain planned.
 
 ## Standalone raster algorithms (P3)
 

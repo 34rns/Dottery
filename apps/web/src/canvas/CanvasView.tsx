@@ -8,7 +8,7 @@ import {
   NavigationDeltas,
   PointerNavigation,
 } from "./navigation.js";
-import { type CanvasOverlay, createCanvasRenderer } from "./renderer.js";
+import { type CanvasColors, type CanvasOverlay, createCanvasRenderer } from "./renderer.js";
 import {
   fitView,
   type GuideGrid,
@@ -44,6 +44,7 @@ export type CanvasViewProps = {
   displayImage?: RasterImage | null;
   initialZoom?: number;
   pixelGrid: boolean;
+  colors?: CanvasColors;
   guide: GuideGrid;
   tool?: Tool | null;
   overlay?: () => CanvasOverlay;
@@ -69,7 +70,8 @@ function sameStatus(a: CanvasStatus | null, b: CanvasStatus): boolean {
 }
 
 export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
-  const { image, displayImage, initialZoom, pixelGrid, guide, tool, overlay, onStatus } = props;
+  const { image, displayImage, initialZoom, pixelGrid, colors, guide, tool, overlay, onStatus } =
+    props;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<Controller | null>(null);
@@ -329,6 +331,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
           const reducedMotion = host.matchMedia("(prefers-reduced-motion: reduce)").matches;
           renderer.paint(view, {
             pixelGrid: current.current.pixelGrid,
+            ...(current.current.colors ? { colors: current.current.colors } : {}),
             guide: current.current.guide,
             hover,
             ...overlay,
@@ -700,13 +703,14 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       displayImage,
       initialZoom,
       pixelGrid,
+      colors,
       guide,
       tool,
       overlay,
       onStatus,
     };
     controllerRef.current?.refresh();
-  }, [image, displayImage, initialZoom, pixelGrid, guide, tool, overlay, onStatus]);
+  }, [image, displayImage, initialZoom, pixelGrid, colors, guide, tool, overlay, onStatus]);
 
   return (
     <div ref={wrapperRef} className="canvas-view">

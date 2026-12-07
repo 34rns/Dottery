@@ -1,0 +1,36 @@
+.editor-shell {
+  color: var(--text);
+  color-scheme: dark;
+}
+.editor-shell[data-theme="light"] {
+  color-scheme: light;
+  --workspace: #f4f5f7;
+  --chrome: #e4e7ec;
+  --panel: #f9fafb;
+  --border: #abb3c0;
+  --text: #252a33;
+  --muted: #555e6b;
+  --accent: #885329;
+  --popover: #ffffff;
+  --pressed: #c5ccd6;
+}
+.editor-shell[data-theme="light"] .menu-content,
+.editor-shell[data-theme="light"] .view-inspector,
+.editor-shell[data-theme="light"] .tool-rail,
+.editor-shell[data-theme="light"] .timeline-area,
+.editor-shell[data-theme="light"] .status-bar {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--border);
+}
+.editor-shell[data-theme="light"] .tool-button.selected,
+.editor-shell[data-theme="light"] button[aria-pressed="true"],
+.editor-shell[data-theme="light"] .frame-selected,
+.editor-shell[data-theme="light"] .frame-heading[aria-selected="true"] {
+  color: #663a18;
+  background: #f3dfce;
+  border-color: #b88b64;
+}
+.editor-shell[data-theme="light"] :is(.document-meta, .canvas-status, .panel-hint, .sheet-hint) {
+  color: var(--muted);
+}
