@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Handoff
 
-State: P6 is complete and verified on `p6/color-palettes`, based on published P5 `1b4309456b7f555405a4e5a17094208ae88c1fb4`. Fresh final checks pass 559 tests in 25 files, lint, typecheck and all five builds. Both independent review findings are fixed with observed regressions; commit/publication closeout is next under [[2026-12-07-p6-color-palettes]].
+State: P6 is complete, reviewed and published as `fda3b45ea3557465585b121ea254f900fd80acfa` on public `34rns/Dottery`/`main`, based on published P5 `1b43094`. Local Git, remote Git ref and GitHub Git-ref API match that exact code SHA; the publication boundary was clean. Final lint/typecheck/builds and 559 tests pass, including the integrated `main` rerun. This documentation follow-up records the verified publication.
 
 **Authorization:** the user explicitly requested finishing P5 and then P6 in this session. Stop before P7. Reviewed project publication remains authorized.
 
@@ -20,9 +20,8 @@ State: P6 is complete and verified on `p6/color-palettes`, based on published P5
 
 ## Exact next step
 
-1. Review/stage only P6 implementation/tests/dependencies/docs, then commit with `P6:` subject and publish reviewed result under existing authorization. No P6 push is claimed yet.
-2. Verify exact local/remote/GitHub SHA and clean tree; record publication in canonical/private handoffs.
-3. Stop before P7. Advancement awaits the user's explicit instruction; a resume/new chat alone does not authorize it.
+1. Wait for the user's explicit instruction before P7; a resume/new chat alone does not authorize advancement. P5 and P6 are finished and must not be redispatched.
+2. Once explicitly authorized, follow the session-start protocol and P7 in [[PROMPT_PACK]]: layers/frames/cels/tags, compositor and playback timing. No P7 code or implementation plan has been started.
 
 Commands: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. No preview server was needed for headless P6.
 

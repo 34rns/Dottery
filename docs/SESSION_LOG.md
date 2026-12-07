@@ -6,6 +6,12 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P6 publication verified
+
+- **Published:** reviewed code `fda3b45ea3557465585b121ea254f900fd80acfa` (`P6: color palettes and indexed image tools`) was fast-forwarded into `main`, retested with `pnpm test` (559/559 in 25 files), and pushed to public `https://github.com/34rns/Dottery`. Local Git, remote Git ref and GitHub Git-ref API exactly match; the code publication boundary was clean. This follow-up records publication in handoff/tasks/testing/plan/log only.
+- **Scope/evidence:** all P6 helpers/formats/commands and both review repairs are complete; full checks and independent references are recorded below and in [[TESTING]]. No UI, hosted deployment, package release, PR or P7 implementation is claimed.
+- **Next:** stop and wait for explicit P7 authorization. Canonical/private memory reflects P6 completion; no agent remains active.
+
 ## 2026-12-07: P6 complete after review repairs
 
 - **Changed:** color/palette/image helpers and tests; six commands plus schema/registry, palette-aware replay locks and mixed history; exact fast-png/fflate pins; README/agent parity and canonical P6 status/contracts/testing/decisions/plan. New behavior is headless core only; P7 is not started.

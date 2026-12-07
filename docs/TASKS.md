@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P6 color/palettes/indexed tools under [[2026-12-07-p6-color-palettes]], with 559 passing tests, lint/typecheck/builds and independent references. Both findings from fresh review were reproduced and fixed with 35 regressions; no finding remains open. The user authorized P5 completion then P6; P7 and later await new explicit authorization.
+Current completed task: P6 color/palettes/indexed tools, published as `fda3b45` under [[2026-12-07-p6-color-palettes]], with 559 passing tests, lint/typecheck/builds and independent references. Both findings from fresh review were reproduced and fixed with 35 regressions; no finding remains open. The user authorized P5 completion then P6; P7 and later await new explicit authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

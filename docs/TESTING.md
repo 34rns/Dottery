@@ -121,6 +121,8 @@ Fresh whole-P6 read-only review found two defects: the decoder manufactured pixe
 
 These supplementary cases are separate from the Vitest count and do not establish exhaustive fuzzing or performance. Production checks inspect 197 TypeScript inputs with no DOM/Node ambient/test sources and 78 emitted files without tests; source platform-global/import scans and four built package-version imports pass. Model/package-root/tooling/app boundaries remain unchanged; the intentional dependency additions are pinned fast-png 8.0.0 and fflate 0.8.3. Frozen-lockfile install, docs metadata/links, prompt byte integrity, agent parity and path/credential-pattern scans pass.
 
+Reviewed P6 code `fda3b45ea3557465585b121ea254f900fd80acfa` was fast-forwarded into `main`, retested (559/559) and published. Local Git, remote Git ref and GitHub Git-ref API exactly match; the code publication boundary was clean. The publication-record follow-up changes documentation only.
+
 Limitations: GPL/JASC are opaque RGB only; PNG import accepts noninterlaced 8-bit 1..256-pixel strips with 64 KiB input/8192 IDAT-byte bounds. Conversion/quantization allow at most 65,536 unique visible colors and 16,777,216 nearest comparisons; dither uses at most 131,200 bytes for error rows. Limits bound work/scratch, not aggregate heap. Maximum-size throughput/peak heap, adversarial inflate peak memory, other platforms/Node versions, UI, daemon/MCP/CLI/native formats and final licensing remain unverified/later scope.
 
 ## Planned test layers

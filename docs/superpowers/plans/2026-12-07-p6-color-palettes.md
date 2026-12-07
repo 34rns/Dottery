@@ -73,7 +73,7 @@ Modify `commands/{schemas,registry,patch,history}.ts`, add `commands/color.ts` a
 - [x] Main inspects actual diff/APIs; runs `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, production ES-only/no-test boundary and docs integrity checks.
 - [x] Independently check built color values, file fixtures, palette/index remaps, snapshot hashes, JSON replay and exact undo/redo; run a fresh bounded whole-P6 review and fix material findings with regressions.
 - [x] Record actual contracts/dependency choice in [[DECISIONS]], [[ARCHITECTURE]], [[CONVENTIONS]], [[TESTING]], README and project memory. Tick only verified work; update private Brain.
-- [ ] Review/stage/commit only P6 files; publish reviewed result under standing authorization, verify exact remote SHA and clean tree, update canonical/private handoffs, stop before P7.
+- [x] Review/stage/commit only P6 files; publish reviewed result under standing authorization, verify exact remote SHA and clean tree, update canonical/private handoffs, stop before P7.
 
 ## Execution ledger
 
@@ -84,5 +84,6 @@ Modify `commands/{schemas,registry,patch,history}.ts`, add `commands/color.ts` a
 - Main independent built probes pass 2,259 color/command checks, 80 all-filter PNG strips plus CRCs/86 truncations, standard text fixtures/five owned starter sets, 640 nearest/dither/count cases and 6,144 exhaustive 3×3 effect cases. ES-only production boundary and docs integrity pass. Whole-P6 review and publication closeout remain pending.
 - Final review found incomplete/extra inflated PNG layouts accepted by the codec and a false lock rejection for transparent zero's hidden RGB. Main reproduced 30 PNG and five command/root/field/history regressions RED, fixed both root causes, and verified GREEN. Promote existing fflate 0.8.3 to a direct pin for exact filtered-length validation (D-028); canonical zero expansion governs both command and replay lock comparisons. No finding remains open or deferred.
 - Final main checks pass 559 tests/25 files, lint92, full typecheck, all five builds and frozen install. Rebuilt independent probes pass 2,261 color/command checks (fixed timestamp digest in [[TESTING]]), 80 PNG strips/86 truncations/30 malformed layouts, text fixtures, 640 indexed/dither/count cases, 6,144 effects and unchanged ES-only boundary. Reviewed commit/publication closeout is next, then stop before P7.
+- Published reviewed code `fda3b45ea3557465585b121ea254f900fd80acfa` after fast-forward into `main`; integrated tests pass 559/559. Local Git, remote Git and GitHub API match exactly, with a clean code publication boundary. Canonical/private memory records completion; P7 remains gated and unstarted.
 
 Related: [[HANDOFF]], [[TASKS]], [[PROMPT_PACK]], [[TESTING]].
