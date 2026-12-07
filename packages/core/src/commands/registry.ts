@@ -229,6 +229,7 @@ export const registry: Readonly<Record<CommandType, (params: unknown) => Command
   AdjustColors: (params: unknown) => createCommand({ type: "AdjustColors", params }),
   Batch: (params: unknown) => createCommand({ type: "Batch", params }),
   AddLayer: (params: unknown) => createCommand({ type: "AddLayer", params }),
+  AddSprite: (params: unknown) => createCommand({ type: "AddSprite", params }),
   RemoveLayer: (params: unknown) => createCommand({ type: "RemoveLayer", params }),
   DuplicateLayer: (params: unknown) => createCommand({ type: "DuplicateLayer", params }),
   RenameLayer: (params: unknown) => createCommand({ type: "RenameLayer", params }),

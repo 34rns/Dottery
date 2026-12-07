@@ -15,11 +15,21 @@ test("the editor exposes its workspace, navigation, view settings and status", (
   expect(html).toContain("Guide grid");
 });
 
-test("drawing tools and settings are available while selection remains planned", () => {
+test("drawing, selection and transform controls are available", () => {
   const html = renderToStaticMarkup(createElement(App));
   expect(html).toMatch(/<button(?=[^>]*aria-label="Pencil")(?![^>]*disabled="")[^>]*>/);
   expect(html).toMatch(/<button(?=[^>]*aria-label="Pan")(?=[^>]*aria-pressed="true")[^>]*>/);
-  expect(html).toMatch(/<button(?=[^>]*aria-label="Selection")(?=[^>]*disabled="")[^>]*>/);
+  expect(html).toMatch(/<button(?=[^>]*aria-label="Rectangle select")(?![^>]*disabled="")[^>]*>/);
+  for (const label of [
+    "Ellipse select",
+    "Lasso",
+    "Magic wand",
+    "Move",
+    "Zoom tool",
+    "Symmetry mode",
+    "Tiled drawing",
+  ])
+    expect(html).toContain(`aria-label="${label}"`);
   for (const name of [
     "Brush size",
     "Brush shape",

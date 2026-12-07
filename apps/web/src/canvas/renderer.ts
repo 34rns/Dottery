@@ -1,7 +1,16 @@
 import type { RasterImage } from "@dottery/core/formats";
+import type { SelectionMask } from "@dottery/core/selection";
+import { type Symmetry, validateSymmetry } from "@dottery/core/symmetry";
+import { selectionOutline } from "../selection/outline.js";
 import { type GuideGrid, type Point, pixelScale, RULER_SIZE, type View } from "./view.js";
 
-export type RenderOptions = { pixelGrid: boolean; guide: GuideGrid; hover: Point | null };
+export type CanvasOverlay = { selection?: SelectionMask | null; symmetry?: Symmetry };
+export type RenderOptions = CanvasOverlay & {
+  pixelGrid: boolean;
+  guide: GuideGrid;
+  hover: Point | null;
+  antsPhase?: number;
+};
 type Box = { left: number; top: number; right: number; bottom: number };
 type Source = { canvas: HTMLCanvasElement; width: number; height: number; image: RasterImage };
 const MAX_SIDE = 16384;
@@ -44,6 +53,7 @@ function validateOptions(options: RenderOptions): void {
   const guide = options?.guide;
   if (
     typeof options?.pixelGrid !== "boolean" ||
+    (options.antsPhase !== undefined && !Number.isSafeInteger(options.antsPhase)) ||
     !guide ||
     typeof guide.enabled !== "boolean" ||
     !Number.isInteger(guide.spacingX) ||
@@ -176,6 +186,86 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
   let checkerCanvas: HTMLCanvasElement | null = null;
   let checker: CanvasPattern | null = null;
   let disposed = false;
+  const outlines = new WeakMap<SelectionMask, ReturnType<typeof selectionOutline>>();
+
+  function paintOverlay(view: View, options: RenderOptions, box: Box, scale: number): void {
+    const symmetry = options.symmetry && validateSymmetry(options.symmetry);
+    if (symmetry && symmetry.mode !== "none") {
+      const x2 =
+        symmetry.mode === "radial"
+          ? symmetry.centerX2
+          : "axisX2" in symmetry
+            ? symmetry.axisX2
+            : undefined;
+      const y2 =
+        symmetry.mode === "radial"
+          ? symmetry.centerY2
+          : "axisY2" in symmetry
+            ? symmetry.axisY2
+            : undefined;
+      context.fillStyle = "#d7a477";
+      // Core axes pass through pixel centers; convert to pixel-edge display units, then round once.
+      if (x2 !== undefined)
+        fillClipped(
+          context,
+          box,
+          Math.floor(view.panX + ((x2 + 1) * scale) / 2 + 0.5),
+          box.top,
+          1,
+          box.bottom - box.top,
+        );
+      if (y2 !== undefined)
+        fillClipped(
+          context,
+          box,
+          box.left,
+          Math.floor(view.panY + ((y2 + 1) * scale) / 2 + 0.5),
+          box.right - box.left,
+          1,
+        );
+    }
+    const mask = options.selection;
+    if (!mask) return;
+    let outline = outlines.get(mask);
+    if (!outline) {
+      outline = selectionOutline(mask);
+      outlines.set(mask, outline);
+    }
+    if (mask.width !== source?.width || mask.height !== source.height) return;
+    const phase = Math.floor(options.antsPhase ?? 0) % 8;
+    const dash = (x: number, y: number, length: number, vertical: boolean) => {
+      const start = Math.max(vertical ? box.top : box.left, vertical ? y : x);
+      const end = Math.min(vertical ? box.bottom : box.right, (vertical ? y : x) + length);
+      for (let at = start; at < end; ) {
+        const position = (((at + phase) % 8) + 8) % 8;
+        const count = Math.min(end - at, (position < 4 ? 4 : 8) - position);
+        context.fillStyle = position < 4 ? "#ffffff" : "#000000";
+        fillClipped(
+          context,
+          box,
+          vertical ? x : at,
+          vertical ? at : y,
+          vertical ? 1 : count,
+          vertical ? count : 1,
+        );
+        at += count;
+      }
+    };
+    const left = Math.max(0, Math.floor((box.left - view.panX) / scale));
+    const top = Math.max(0, Math.floor((box.top - view.panY) / scale));
+    const right = Math.min(mask.width, Math.ceil((box.right - view.panX) / scale));
+    const bottom = Math.min(mask.height, Math.ceil((box.bottom - view.panY) / scale));
+    for (let y = top; y < bottom; y++)
+      for (let x = left; x < right; x++) {
+        const edges = outline.data[y * mask.width + x] as number;
+        const dx = view.panX + x * scale,
+          dy = view.panY + y * scale;
+        if (edges & 1) dash(dx, dy, scale, false);
+        if (edges & 2) dash(dx + scale - 1, dy, scale, true);
+        if (edges & 4) dash(dx, dy + scale - 1, scale, false);
+        if (edges & 8) dash(dx, dy, scale, true);
+      }
+  }
 
   function assertActive(): void {
     if (disposed) throw new Error("Canvas renderer has been disposed");
@@ -355,6 +445,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
             );
           }
           const hover = options.hover;
+          paintOverlay(view, options, box, scale);
           if (
             hover &&
             hover.x >= 0 &&

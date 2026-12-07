@@ -183,6 +183,80 @@ h4 {
   width: 100%;
   padding: 7px 9px;
 }
+.edit-menu {
+  max-height: min(76dvh, 660px);
+  overflow-y: auto;
+}
+.edit-menu hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 5px 2px;
+}
+.selection-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  padding: 0;
+  border: 0;
+}
+.selection-actions button {
+  border-color: var(--border);
+}
+.transform-dialog {
+  width: min(390px, calc(100vw - 28px));
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 20px;
+}
+.transform-dialog::backdrop {
+  background: #0009;
+}
+.transform-dialog form {
+  display: grid;
+  gap: 14px;
+}
+.transform-dialog h2 {
+  font-size: 16px;
+}
+.transform-dialog label {
+  display: grid;
+  gap: 5px;
+}
+.transform-dialog input[type="number"] {
+  width: 100%;
+  padding: 7px;
+}
+:where(.transform-dialog) .toggle-row {
+  display: flex;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dialog-actions button {
+  border-color: var(--border);
+}
+.dialog-actions button[type="submit"] {
+  background: #604f3d;
+}
+.document-bar > select {
+  max-width: 140px;
+  min-width: 40px;
+}
+@media (max-width: 600px) {
+  .document-bar > select {
+    max-width: 75px;
+  }
+  .document-meta {
+    display: none;
+  }
+}
 .menu-content kbd {
   color: var(--muted);
   font: inherit;

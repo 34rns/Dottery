@@ -1,15 +1,27 @@
 import { cloneProject, type Project, type RGBA } from "@dottery/core";
-import { type CommandData, History } from "@dottery/core/commands";
-import { renderFrames } from "@dottery/core/formats";
+import { type CelTarget, type CommandData, History } from "@dottery/core/commands";
+import { type RasterImage, renderFrames } from "@dottery/core/formats";
+import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
+import type { TileMode } from "@dottery/core/symmetry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/CanvasView.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
 import { Icon } from "./Icon.js";
 import { IntegerField } from "./IntegerField.js";
+import { readClipboardPng, writeClipboardPng } from "./selection/clipboard.js";
+import { type EditAction, EditActions } from "./selection/EditActions.js";
+import { createSelectionEditor } from "./selection/editor.js";
+import {
+  SelectionControls,
+  type SymmetrySettings,
+  symmetryValue,
+} from "./selection/SelectionControls.js";
+import { createSelectionTool } from "./selection/tools.js";
+import type { SelectionToolName } from "./selection/types.js";
 import { ToolControls } from "./ToolControls.js";
 import { createDrawingTool } from "./tools/drawing.js";
-import type { ToolSettings } from "./tools/types.js";
+import type { Tool, ToolSettings } from "./tools/types.js";
 
 type AppProps = { project?: Project; initialZoom?: number };
 const GUIDE: GuideGrid = { enabled: false, spacingX: 8, spacingY: 8, offsetX: 0, offsetY: 0 };
@@ -25,6 +37,29 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const [history] = useState(() => new History(project));
   const [revision, setRevision] = useState(0);
   const [editError, setEditError] = useState<string | null>(null);
+  const [activeTarget, setActiveTarget] = useState<CelTarget | null>(null);
+  const [selectionRevision, setSelectionRevision] = useState(0);
+  const [selectionTool, setSelectionTool] = useState<SelectionToolName | "axis" | "zoom" | null>(
+    null,
+  );
+  const [tolerance, setTolerance] = useState(0);
+  const [contiguous, setContiguous] = useState(true);
+  const [clipboardBusy, setClipboardBusy] = useState(false);
+  const [symmetry, setSymmetry] = useState<SymmetrySettings>({
+    mode: "none",
+    x2: (project.sprites[0]?.width ?? 1) - 1,
+    y2: (project.sprites[0]?.height ?? 1) - 1,
+    count: 4,
+  });
+  const [tile, setTile] = useState<TileMode>("none");
+  const targetRef = useRef<CelTarget | null>(null);
+  const symmetryRef = useRef(symmetry);
+  const tileRef = useRef(tile);
+  symmetryRef.current = symmetry;
+  tileRef.current = tile;
+  const actionVersion = useRef(0);
+  const toolRef = useRef<Tool | null>(null);
+  const keepFloating = useRef(false);
   const [settings, setSettings] = useState<ToolSettings>(() => {
     const palette = project.palettes.find((item) => item.id === project.sprites[0]?.paletteId);
     return {
@@ -51,24 +86,54 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   });
   const canvasApi = useRef<CanvasViewHandle | null>(null);
   const panelsButton = useRef<HTMLButtonElement | null>(null);
-  const sprite = project.sprites[0];
+  const sprite =
+    project.sprites.find((item) => item.id === activeTarget?.spriteId) ?? project.sprites[0];
   const cel = sprite?.cels.find(
     (item) =>
       item.frameIndex === 0 &&
+      (!activeTarget ||
+        activeTarget.spriteId !== sprite.id ||
+        !sprite.cels.some(
+          (candidate) => candidate.layerId === activeTarget.layerId && candidate.frameIndex === 0,
+        ) ||
+        item.layerId === activeTarget.layerId) &&
       sprite.layers.some((layer) => layer.id === item.layerId && layer.type === "image"),
   );
+  targetRef.current =
+    sprite && cel ? { spriteId: sprite.id, layerId: cel.layerId, frameIndex: 0 } : null;
+  const getTarget = useCallback(() => {
+    if (!targetRef.current) throw new Error("Choose an image cel before editing");
+    return { ...targetRef.current };
+  }, []);
   const commit = useCallback(
     (command: CommandData, label: string) => {
       history.execute(command, { label });
+      actionVersion.current++;
       setEditError(null);
       setRevision((value) => value + 1);
     },
     [history],
   );
+  const changed = useCallback(() => {
+    actionVersion.current++;
+    setSelectionRevision((value) => value + 1);
+  }, []);
+  const editor = useMemo(
+    () =>
+      createSelectionEditor({
+        project,
+        getTarget,
+        commit,
+        changed,
+        error: setEditError,
+        activate: setActiveTarget,
+      }),
+    [project, getTarget, commit, changed],
+  );
   const pick = useCallback((color: RGBA, secondary: boolean) => {
     setSettings((previous) => ({ ...previous, [secondary ? "secondary" : "primary"]: color }));
   }, []);
-  const tool = useMemo(
+  const drawingTool = useMemo(
     () =>
       sprite && cel
         ? createDrawingTool({
@@ -78,23 +143,196 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             commit,
             pick,
             error: setEditError,
+            getContext: () => ({
+              ...(editor.selection ? { selection: serializeSelection(editor.selection) } : {}),
+              symmetry: symmetryValue(symmetryRef.current),
+              tile: tileRef.current,
+            }),
           })
         : null,
-    [project, sprite, cel, settings, commit, pick],
+    [project, sprite, cel, settings, commit, pick, editor],
   );
+  const selecting = useMemo(
+    () =>
+      selectionTool && selectionTool !== "axis" && selectionTool !== "zoom"
+        ? createSelectionTool({
+            editor,
+            project,
+            getTarget,
+            getSettings: () => ({ name: selectionTool, tolerance, contiguous }),
+            error: setEditError,
+          })
+        : null,
+    [editor, project, getTarget, selectionTool, tolerance, contiguous],
+  );
+  const axisTool = useMemo<Tool>(() => {
+    let start: { x: number; y: number; settings: SymmetrySettings; horizontal: boolean } | null =
+      null;
+    return {
+      active: true,
+      get drawing() {
+        return start !== null;
+      },
+      onPointerDown(sample) {
+        if (sample.button !== 0 || symmetryRef.current.mode === "none") return false;
+        start = {
+          x: sample.x,
+          y: sample.y,
+          settings: { ...symmetryRef.current },
+          horizontal: symmetryRef.current.mode !== "vertical",
+        };
+        return true;
+      },
+      onPointerMove(sample) {
+        if (!start) return;
+        const dx = (sample.x - start.x) * 2,
+          dy = (sample.y - start.y) * 2;
+        setSymmetry({
+          ...start.settings,
+          x2: Math.max(
+            -2000000,
+            Math.min(2000000, start.settings.x2 + (start.horizontal ? dx : 0)),
+          ),
+          y2: Math.max(
+            -2000000,
+            Math.min(
+              2000000,
+              start.settings.y2 +
+                (start.settings.mode === "both" ||
+                start.settings.mode === "radial" ||
+                !start.horizontal
+                  ? dy
+                  : 0),
+            ),
+          ),
+        });
+      },
+      onPointerUp(sample) {
+        this.onPointerMove(sample);
+        start = null;
+      },
+      onKey(key) {
+        const delta: Record<string, [number, number]> = {
+          ArrowLeft: [-1, 0],
+          ArrowRight: [1, 0],
+          ArrowUp: [0, -1],
+          ArrowDown: [0, 1],
+        };
+        if (delta[key]) {
+          const [dx, dy] = delta[key];
+          setSymmetry((old) => ({
+            ...old,
+            x2: Math.max(-2000000, Math.min(2000000, old.x2 + dx)),
+            y2: Math.max(-2000000, Math.min(2000000, old.y2 + dy)),
+          }));
+          return true;
+        }
+        if (key === "Escape") {
+          this.cancel();
+          return true;
+        }
+        return false;
+      },
+      drawOverlay: () => null,
+      cancel() {
+        if (start) setSymmetry(start.settings);
+        start = null;
+      },
+    };
+  }, []);
+  const zoomTool = useMemo<Tool>(
+    () => ({
+      active: true,
+      drawing: false,
+      onPointerDown(sample) {
+        if (sample.button === 2) canvasApi.current?.zoomOut();
+        else canvasApi.current?.zoomIn();
+        return false;
+      },
+      onPointerMove() {},
+      onPointerUp() {},
+      onKey: () => false,
+      drawOverlay: () => null,
+      cancel() {},
+    }),
+    [],
+  );
+  const baseTool =
+    selectionTool === "axis"
+      ? axisTool
+      : selectionTool === "zoom"
+        ? zoomTool
+        : (selecting ?? drawingTool);
+  const tool = useMemo<Tool | null>(
+    () =>
+      baseTool
+        ? {
+            get active() {
+              return baseTool.active;
+            },
+            get drawing() {
+              return baseTool.drawing || editor.preview !== null;
+            },
+            onPointerDown: (sample) => baseTool.onPointerDown(sample),
+            onPointerMove: (sample) => baseTool.onPointerMove(sample),
+            onPointerUp: (sample) => baseTool.onPointerUp(sample),
+            onKey(key) {
+              if (baseTool.onKey(key)) return true;
+              if (key === "Enter" && editor.floating) {
+                editor.commit();
+                return true;
+              }
+              return false;
+            },
+            drawOverlay: () => editor.preview ?? baseTool.drawOverlay(),
+            cancel() {
+              if (keepFloating.current) {
+                keepFloating.current = false;
+                return;
+              }
+              baseTool.cancel();
+              editor.cancel();
+            },
+          }
+        : null,
+    [baseTool, editor],
+  );
+  toolRef.current = tool;
+  const overlay = useCallback(() => {
+    void selectionRevision;
+    return {
+      selection: targetRef.current ? editor.selection : null,
+      symmetry: symmetryValue(symmetry),
+    };
+  }, [editor, symmetry, selectionRevision]);
+  const chooseSelectionTool = (name: SelectionToolName | "axis" | "zoom" | null) => {
+    if (name === "move" && editor.floating) {
+      if (selectionTool !== "move") {
+        keepFloating.current = true;
+        setSelectionTool("move");
+      }
+      return;
+    }
+    tool?.cancel();
+    actionVersion.current++;
+    setSelectionTool(name);
+  };
   const navigateHistory = useCallback(
     (redo: boolean) => {
       tool?.cancel();
+      editor.cancel();
       try {
         if (redo) history.redo();
         else history.undo();
+        actionVersion.current++;
+        editor.select(null);
         setRevision((value) => value + 1);
         setEditError(null);
       } catch (error) {
         setEditError(error instanceof Error ? error.message : "Could not change history");
       }
     },
-    [tool, history],
+    [tool, history, editor],
   );
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -104,7 +342,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         !(event.ctrlKey || event.metaKey) ||
         event.altKey ||
         (event.target instanceof Element &&
-          event.target.closest("input,select,textarea,[contenteditable=true]"))
+          event.target.closest("input,select,textarea,[contenteditable=true],dialog"))
       )
         return;
       const key = event.key.toLowerCase();
@@ -118,7 +356,6 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const rendered = useMemo(() => {
     // History mutates through core commands; its revision invalidates this owned composite.
     void revision;
-    const sprite = project.sprites[0];
     if (!sprite) return { image: null, error: null };
     try {
       return {
@@ -128,7 +365,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     } catch (error) {
       return { image: null, error: error instanceof Error ? error.message : "Invalid sprite" };
     }
-  }, [project, revision]);
+  }, [project, revision, sprite]);
   const onStatus = useCallback((next: CanvasStatus) => {
     setStatus((previous) =>
       previous.x === next.x &&
@@ -155,6 +392,147 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     : [...ZOOM_LEVELS, status.zoom].sort((a, b) => a - b);
   const updateGuide = <K extends keyof GuideGrid>(key: K, value: GuideGrid[K]) =>
     setGuide((previous) => ({ ...previous, [key]: value }));
+  const perform = useCallback((operation: () => void) => {
+    try {
+      setEditError(null);
+      operation();
+    } catch (error) {
+      setEditError(error instanceof Error ? error.message : "Could not edit the selection");
+    }
+  }, []);
+  const editAction = useCallback(
+    async (action: EditAction) => {
+      toolRef.current?.cancel();
+      setEditError(null);
+      try {
+        if (!sprite) return;
+        switch (action) {
+          case "all":
+            editor.select(createSelection(sprite.width, sprite.height, true));
+            return;
+          case "none":
+            editor.select(null);
+            return;
+          case "invert":
+            editor.select(
+              invertSelection(
+                editor.selection ?? createSelection(sprite.width, sprite.height, true),
+              ),
+            );
+            return;
+          case "crop":
+            editor.crop();
+            return;
+          case "trim":
+            editor.trim();
+            return;
+          case "paste-internal":
+            editor.paste();
+            if (selectionTool !== "move" && editor.floating) {
+              keepFloating.current = true;
+              setSelectionTool("move");
+            }
+            return;
+          case "copy":
+          case "cut": {
+            const image = action === "cut" ? editor.cut() : editor.copy();
+            if (image) {
+              try {
+                await writeClipboardPng(image);
+              } catch (error) {
+                setEditError(
+                  `Copied internally. ${error instanceof Error ? error.message : "System clipboard write failed"}. Use Paste internal.`,
+                );
+              }
+            }
+            return;
+          }
+          default: {
+            const token = actionVersion.current;
+            const target = JSON.stringify(targetRef.current);
+            setClipboardBusy(true);
+            let image: RasterImage | undefined;
+            try {
+              image = await readClipboardPng();
+            } catch (error) {
+              const unavailable =
+                error instanceof Error &&
+                (error.name === "NotAllowedError" ||
+                  error.name === "NotFoundError" ||
+                  error.message.startsWith("PNG clipboard access is unavailable") ||
+                  error.message.startsWith("Copy a PNG image"));
+              if (!editor.hasClipboard || !unavailable) throw error;
+            }
+            if (
+              token !== actionVersion.current ||
+              target !== JSON.stringify(targetRef.current) ||
+              toolRef.current?.drawing
+            )
+              throw new Error(
+                "Paste canceled because editing changed while the clipboard was loading. Paste again to continue.",
+              );
+            editor.paste(
+              image,
+              action === "paste-layer"
+                ? "layer"
+                : action === "paste-sprite"
+                  ? "sprite"
+                  : "floating",
+            );
+            if (
+              action !== "paste-layer" &&
+              action !== "paste-sprite" &&
+              selectionTool !== "move" &&
+              editor.floating
+            ) {
+              keepFloating.current = true;
+              setSelectionTool("move");
+            }
+            return;
+          }
+        }
+      } catch (error) {
+        setEditError(error instanceof Error ? error.message : "Could not access the clipboard");
+      } finally {
+        setClipboardBusy(false);
+      }
+    },
+    [editor, sprite, selectionTool],
+  );
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        !(event.ctrlKey || event.metaKey) ||
+        (event.target instanceof Element &&
+          event.target.closest("input,select,textarea,[contenteditable=true],dialog"))
+      )
+        return;
+      const key = event.key.toLowerCase();
+      const action: EditAction | undefined =
+        key === "c"
+          ? "copy"
+          : key === "x"
+            ? "cut"
+            : key === "v"
+              ? "paste"
+              : key === "a"
+                ? "all"
+                : key === "d"
+                  ? "none"
+                  : key === "i" && event.shiftKey
+                    ? "invert"
+                    : undefined;
+      if (action) {
+        event.preventDefault();
+        void editAction(action);
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [editAction]);
 
   return (
     <div className="editor-shell">
@@ -180,25 +558,21 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           >
             File
           </button>
-          <details className="menu-popover">
-            <summary>Edit</summary>
-            <div className="menu-content">
-              <button
-                type="button"
-                disabled={history.undoCount === 0}
-                onClick={() => navigateHistory(false)}
-              >
-                Undo <kbd>Ctrl Z</kbd>
-              </button>
-              <button
-                type="button"
-                disabled={history.redoCount === 0}
-                onClick={() => navigateHistory(true)}
-              >
-                Redo <kbd>Ctrl Shift Z</kbd>
-              </button>
-            </div>
-          </details>
+          <EditActions
+            enabled={!!cel}
+            undo={history.undoCount > 0}
+            redo={history.redoCount > 0}
+            onUndo={() => navigateHistory(false)}
+            onRedo={() => navigateHistory(true)}
+            onAction={(action) => void editAction(action)}
+            onTransform={(operation) => perform(() => editor.transform(operation))}
+            onPreview={(operation) => perform(() => editor.previewTransform(operation))}
+            onCancel={() => {
+              if (!editor.floating) tool?.cancel();
+            }}
+            internal={editor.hasClipboard}
+            busy={clipboardBusy}
+          />
           <button
             type="button"
             disabled
@@ -271,6 +645,48 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         <span className="document-meta">
           {sprite ? `${sprite.width} × ${sprite.height} px` : ""}
         </span>
+        {project.sprites.length > 1 ? (
+          <select
+            aria-label="Active sprite"
+            value={sprite?.id ?? ""}
+            onChange={(event) => {
+              tool?.cancel();
+              editor.select(null);
+              actionVersion.current++;
+              setActiveTarget({ spriteId: event.currentTarget.value, layerId: "", frameIndex: 0 });
+            }}
+          >
+            {project.sprites.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {sprite && sprite.layers.filter((layer) => layer.type === "image").length > 1 ? (
+          <select
+            aria-label="Active layer"
+            value={cel?.layerId ?? ""}
+            onChange={(event) => {
+              tool?.cancel();
+              editor.select(null);
+              actionVersion.current++;
+              setActiveTarget({
+                spriteId: sprite.id,
+                layerId: event.currentTarget.value,
+                frameIndex: 0,
+              });
+            }}
+          >
+            {sprite.layers
+              .filter((layer) => layer.type === "image")
+              .map((layer) => (
+                <option key={layer.id} value={layer.id}>
+                  {layer.name}
+                </option>
+              ))}
+          </select>
+        ) : null}
         <div className="canvas-actions">
           <button
             type="button"
@@ -358,14 +774,16 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         ).map(([icon, label]) => (
           <button
             key={label}
-            className={`tool-button${settings.name === icon ? " selected" : ""}`}
+            className={`tool-button${!selectionTool && settings.name === icon ? " selected" : ""}`}
             type="button"
             aria-label={label}
-            aria-pressed={settings.name === icon}
+            aria-pressed={!selectionTool && settings.name === icon}
             disabled={!cel}
             title={label}
             onClick={() => {
               tool?.cancel();
+              actionVersion.current++;
+              setSelectionTool(null);
               setSettings((previous) => ({ ...previous, name: icon }));
             }}
           >
@@ -373,15 +791,29 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           </button>
         ))}
         <span className="tool-divider" />
-        <button
-          type="button"
-          className="tool-button"
-          aria-label="Selection"
-          disabled
-          title="Selection tools coming soon"
-        >
-          <Icon name="selection" />
-        </button>
+        {(
+          [
+            ["select-rect", "Rectangle select", "selection"],
+            ["select-ellipse", "Ellipse select", "ellipse"],
+            ["lasso", "Lasso", "lasso"],
+            ["wand", "Magic wand", "wand"],
+            ["move", "Move", "move"],
+            ["zoom", "Zoom tool", "zoom"],
+          ] as const
+        ).map(([name, label, icon]) => (
+          <button
+            key={name}
+            type="button"
+            className={`tool-button${selectionTool === name ? " selected" : ""}`}
+            aria-label={label}
+            aria-pressed={selectionTool === name}
+            title={label}
+            disabled={!cel}
+            onClick={() => chooseSelectionTool(name)}
+          >
+            <Icon name={icon} />
+          </button>
+        ))}
         <span className="rail-spacer" />
         <button
           className="tool-button"
@@ -408,6 +840,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           guide={guide}
           onStatus={onStatus}
           tool={tool}
+          overlay={overlay}
           {...(initialZoom === undefined ? {} : { initialZoom })}
         />
         {!sprite || rendered.error ? (
@@ -463,6 +896,42 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           }}
           colors={palette?.colors ?? []}
           indexed={sprite?.colorMode === "indexed"}
+        />
+        <SelectionControls
+          tolerance={tolerance}
+          contiguous={contiguous}
+          onWandChange={(next, connected) => {
+            tool?.cancel();
+            setTolerance(next);
+            setContiguous(connected);
+          }}
+          symmetry={symmetry}
+          onSymmetryChange={(next) => {
+            tool?.cancel();
+            actionVersion.current++;
+            setSymmetry(next);
+          }}
+          tile={tile}
+          onTileChange={(next) => {
+            tool?.cancel();
+            actionVersion.current++;
+            setTile(next);
+          }}
+          onDragAxis={() => chooseSelectionTool("axis")}
+          floating={editor.floating}
+          onCommit={() => perform(() => editor.commit())}
+          onCancel={() =>
+            perform(() => {
+              editor.cancel();
+              changed();
+            })
+          }
+          onNudge={(dx, dy) =>
+            perform(() => {
+              tool?.cancel();
+              editor.move(dx, dy, true);
+            })
+          }
         />
         <section className="panel-section">
           <h3>Display</h3>

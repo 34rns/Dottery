@@ -1,6 +1,7 @@
 import {
   cloneBuffer,
   cloneProject,
+  createIndexedBuffer,
   type PixelBuffer,
   type Project,
   type RGBA,
@@ -10,6 +11,7 @@ import {
   type CelTarget,
   type CommandData,
   createCommand,
+  type DrawingContext,
   MAX_COMMANDS,
 } from "@dottery/core/commands";
 import { type RasterImage, renderFrames } from "@dottery/core/formats";
@@ -26,6 +28,7 @@ import {
   polyline,
   type Rect,
   rectangle,
+  stamp,
 } from "@dottery/core/raster";
 import type { Tool, ToolSample, ToolSettings } from "./types.js";
 
@@ -47,6 +50,8 @@ type SetPixels = Extract<CommandData, { type: "SetPixels" }>;
 type Center = Point & { size: number };
 type Gesture = {
   settings: ToolSettings;
+  context: DrawingContext | undefined;
+  contextKey: string;
   target: CelTarget;
   buffer: PixelBuffer;
   offset: Point;
@@ -146,7 +151,11 @@ function shapeRect(from: Point, to: ToolSample): Rect {
 /** Center ordering uses the core's canonical major-axis half-tie rule, then core owns stamping.
  * Pressure interpolates between samples; only the final brush size is rounded to an integer.
  */
-function interpolatedCenters(points: readonly ToolSample[], settings: ToolSettings): Center[] {
+function interpolatedCenters(
+  points: readonly ToolSample[],
+  settings: ToolSettings,
+  limit = MAX_SAMPLES,
+): Center[] {
   const centers: Center[] = [];
   const add = (x: number, y: number, pressure: number) => {
     const size = settings.pressure ? 1 + Math.round(pressure * (settings.size - 1)) : settings.size;
@@ -155,8 +164,8 @@ function interpolatedCenters(points: readonly ToolSample[], settings: ToolSettin
       previous.size = Math.max(previous.size, size);
       return;
     }
-    if (centers.length >= MAX_SAMPLES)
-      throw new RangeError("Interpolated stroke exceeds 65536 samples");
+    if (centers.length >= limit)
+      throw new RangeError(`Interpolated stroke exceeds ${limit} samples`);
     centers.push({ x, y, size });
   };
   const first = points[0];
@@ -171,8 +180,8 @@ function interpolatedCenters(points: readonly ToolSample[], settings: ToolSettin
     const end = reversed ? a : b;
     const major = horizontal ? end.x - start.x : end.y - start.y;
     const delta = horizontal ? end.y - start.y : end.x - start.x;
-    if (major + centers.length > MAX_SAMPLES)
-      throw new RangeError("Interpolated stroke exceeds 65536 samples");
+    if (major + centers.length > limit)
+      throw new RangeError(`Interpolated stroke exceeds ${limit} samples`);
     if (major === 0) {
       add(b.x, b.y, b.pressure);
       continue;
@@ -290,10 +299,141 @@ function diffCommand(gesture: Gesture, buffer: PixelBuffer): CommandData | null 
     : { type: "Batch", params: { commands } };
 }
 
+function batch(commands: CommandData[]): CommandData {
+  if (commands.length >= MAX_COMMANDS)
+    throw new RangeError("Drawing Batch exceeds the command limit");
+  return commands.length === 1
+    ? (commands[0] as CommandData)
+    : { type: "Batch", params: { commands } };
+}
+
+function mappedCommand(gesture: Gesture, color: PixelColor, other: PixelColor): CommandData {
+  const { settings, target } = gesture;
+  const context = gesture.context as DrawingContext;
+  const params = { target, context };
+  const points = gesture.samples.map((sample) => ({
+    ...sample,
+    x: sample.x - gesture.offset.x,
+    y: sample.y - gesture.offset.y,
+  }));
+  const first = points[0] as ToolSample;
+  const last = points.at(-1) as ToolSample;
+  const symmetry = context.symmetry;
+  const orbit =
+    symmetry?.mode === "radial"
+      ? symmetry.count
+      : symmetry?.mode === "both"
+        ? 4
+        : symmetry && symmetry.mode !== "none"
+          ? 2
+          : 1;
+  const reserve = (work: number) => {
+    if (work * orbit > MAX_WORK)
+      throw new RangeError("Drawing exceeds 16777216 mapped sample visits");
+  };
+  const drawLine = (from: Point, to: Point, size: number): CommandData => ({
+    type: "DrawLine",
+    params: {
+      ...params,
+      from: { x: from.x, y: from.y },
+      to: { x: to.x, y: to.y },
+      color,
+      options: { brush: { kind: settings.shape, size } },
+    },
+  });
+  switch (settings.name) {
+    case "line":
+      return drawLine(
+        first,
+        last.shiftKey ? constrain(first, last) : last,
+        settings.pressure ? 1 + Math.round(last.pressure * (settings.size - 1)) : settings.size,
+      );
+    case "rectangle":
+    case "ellipse":
+      return {
+        type: settings.name === "rectangle" ? "DrawRect" : "DrawEllipse",
+        params: {
+          ...params,
+          rect: shapeRect(first, last),
+          color,
+          options: { filled: settings.filled },
+        },
+      };
+    case "fill":
+      return { type: "FloodFill", params: { ...params, seed: { x: first.x, y: first.y }, color } };
+  }
+  const commands: CommandData[] = [];
+  let pixels: SetPixels["params"]["pixels"] = [];
+  const flush = () => {
+    if (!pixels.length) return;
+    commands.push({ type: "SetPixels", params: { ...params, pixels } });
+    pixels = [];
+  };
+  const add = (x: number, y: number, value: PixelColor) => {
+    coordinate(x);
+    coordinate(y);
+    pixels.push({ x, y, color: value });
+    if (pixels.length === MAX_SAMPLES) flush();
+  };
+  if (settings.name === "gradient") {
+    const buffer = gesture.buffer;
+    reserve(buffer.width * buffer.height);
+    const gradient = rasterize(gesture, color, other);
+    // Full coverage preserves dither phase and same-color sources at mapped destinations.
+    for (let y = 0; y < buffer.height; y++)
+      for (let x = 0; x < buffer.width; x++) add(x, y, getPixel(gradient, x, y) as PixelColor);
+  } else {
+    const path = last.shiftKey ? [first, { ...last, ...constrain(first, last) }] : points;
+    if (!settings.pressure && !settings.pixelPerfect && path.length <= 2)
+      return drawLine(first, path.at(-1) as Point, settings.size);
+    const centers = interpolatedCenters(
+      path,
+      settings,
+      settings.pressure || settings.pixelPerfect
+        ? MAX_SAMPLES
+        : Math.floor(MAX_WORK / orbit / settings.size ** 2),
+    );
+    reserve(centers.reduce((work, center) => work + center.size ** 2, 0));
+    const footprints = new Map<number, Point[]>();
+    const covered = new Set<number>();
+    const stride = 2 * MAX_COORDINATE + 1;
+    for (const center of centers) {
+      let footprint = footprints.get(center.size);
+      if (!footprint) {
+        const mask = createIndexedBuffer(center.size, center.size);
+        const half = Math.floor(center.size / 2);
+        const indices = stamp(mask, { x: half, y: half }, 1, {
+          kind: settings.shape,
+          size: center.size,
+        });
+        footprint = [...indices].map((index) => ({
+          x: (index % center.size) - half,
+          y: Math.floor(index / center.size) - half,
+        }));
+        footprints.set(center.size, footprint);
+      }
+      // Stamp only detached coverage; core commands map original, unclipped source coordinates.
+      for (const point of footprint) {
+        const x = center.x + point.x;
+        const y = center.y + point.y;
+        coordinate(x);
+        coordinate(y);
+        const key = (y + MAX_COORDINATE) * stride + x + MAX_COORDINATE;
+        if (covered.has(key)) continue;
+        covered.add(key);
+        add(x, y, color);
+      }
+    }
+  }
+  flush();
+  return batch(commands);
+}
+
 export function createDrawingTool(options: {
   project: Project;
   target: CelTarget;
   getSettings: () => ToolSettings;
+  getContext?: () => DrawingContext;
   commit: (command: CommandData, label: string) => void;
   pick: (color: RGBA, secondary: boolean) => void;
   error: (message: string) => void;
@@ -306,8 +446,54 @@ export function createDrawingTool(options: {
     cancel();
     options.error(error instanceof Error ? error.message : "Drawing failed");
   };
+  const captureContext = (target: CelTarget): DrawingContext | undefined => {
+    if (!options.getContext) return undefined;
+    const command = createCommand({
+      type: "SetPixels",
+      params: {
+        target,
+        pixels: [],
+        context: options.getContext(),
+      },
+    });
+    if (command.type !== "SetPixels") throw new Error("Invalid drawing context");
+    const captured = command.params.context as DrawingContext;
+    const sprite = options.project.sprites.find((sprite) => sprite.id === target.spriteId);
+    if (
+      captured.selection &&
+      (captured.selection.width !== sprite?.width || captured.selection.height !== sprite?.height)
+    )
+      throw new RangeError("Selection dimensions must match the sprite");
+    const selection = captured.selection;
+    const context: DrawingContext = {
+      ...(selection === undefined
+        ? {}
+        : {
+            selection: {
+              width: selection.width,
+              height: selection.height,
+              encoding: selection.encoding,
+              data: selection.data,
+            },
+          }),
+      ...(captured.symmetry === undefined || captured.symmetry.mode === "none"
+        ? {}
+        : { symmetry: captured.symmetry }),
+      ...(captured.tile === undefined || captured.tile === "none" ? {} : { tile: captured.tile }),
+    };
+    return Object.keys(context).length ? context : undefined;
+  };
   const current = () => {
-    if (gesture && !sameSettings(gesture.settings, options.getSettings())) cancel();
+    try {
+      if (
+        gesture &&
+        (!sameSettings(gesture.settings, options.getSettings()) ||
+          (JSON.stringify(captureContext(gesture.target)) ?? "") !== gesture.contextKey)
+      )
+        cancel();
+    } catch (error) {
+      fail(error);
+    }
     return gesture;
   };
   const paletteFor = (target: CelTarget) => {
@@ -390,14 +576,15 @@ export function createDrawingTool(options: {
           : CLEAR
         : colorFor(active, primary);
     const other = settings.name === "gradient" ? colorFor(active, secondary) : color;
-    const buffer = rasterize(active, color, other);
-    const command = diffCommand(active, buffer);
+    const command = active.context
+      ? mappedCommand(active, color, other)
+      : diffCommand(active, rasterize(active, color, other));
     const preview = cloneProject(options.project);
-    createCommand(
+    const patch = createCommand(
       command ?? { type: "SetPixels", params: { target: active.target, pixels: [] } },
     ).apply(preview);
-    active.command = command;
-    active.overlay = command
+    active.command = patch.changes.length ? command : null;
+    active.overlay = active.command
       ? (renderFrames(preview, active.target.spriteId, { frames: [active.target.frameIndex] })[0]
           ?.image ?? null)
       : null;
@@ -434,8 +621,11 @@ export function createDrawingTool(options: {
           throw new Error("Drawing requires an existing image cel");
         coordinate(sample.x - cel.x);
         coordinate(sample.y - cel.y);
+        const context = captureContext(target);
         gesture = {
           settings,
+          context,
+          contextKey: JSON.stringify(context) ?? "",
           target,
           buffer: cloneBuffer(cel.buffer),
           offset: { x: cel.x, y: cel.y },

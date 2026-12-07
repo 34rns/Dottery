@@ -6,10 +6,14 @@ updated: 2026-12-07
 ---
 # Known issues
 
-No known defect remains in the completed P1–P10 scope after the recorded checks, repairs and final review. P10's recorded repairs appear below. Planned editor features remain in [[TASKS]] rather than being presented as implemented. New TODOs must link to an entry here with scope, impact, next action, and verification.
+No known defect remains in the completed P1–P11 scope after the recorded checks, repairs and review. Recorded repairs and explicit limitations appear below. Planned editor features remain in [[TASKS]] rather than being presented as implemented. New TODOs must link to an entry here with scope, impact, next action, and verification.
 
 | ID | State | Limitation and impact | Next action / resolution evidence |
 | --- | --- | --- | --- |
+| KI-025 | Resolved in P11 | A clipboard-sized pasted layer clipped its pixels when Move translated them within the larger sprite. | Independent review reproduced the data loss. New-layer paste now pads/clips content to a sprite-sized cel through core copyRegion and SetCel. The new move/undo regression failed with an erased pixel before the fix and passes afterward. |
+| KI-026 | Resolved in P11 | Transforming a floating paste discarded its preview when opening the dialog. | Native browser regression failed with a blank result. Tracing established React Strict Mode effect cleanup canceled the preexisting paste. Explicit close now owns preview cancellation; idle canvas focus changes and Edit transforms preserve floating data. The same transform/apply/one-undo browser golden passes. |
+| KI-027 | Resolved in P11 | Transform-dialog previews were excluded from tool drawing state and survived window blur. | Independent probe and main browser regression reproduced the stale preview. Any pending editor preview now participates in cancellation; the same window-blur pixel/history regression passes. Active pointer blur cancellation remains covered by existing lifecycle tests. |
+| KI-028 | Documented P11 preview limit | Whole-sprite integer-scale preview is cropped to the current canvas dimensions; Apply reveals the resized sprite. | The dialog explicitly describes this limit. Commit/undo dimensions are unit-tested; selected transforms retain existing fixed-cel clipping and core resource limits. No full resized-preview claim is made. |
 | KI-001 | Resolved in P1 | P0 lacked executable lint, typecheck, tests, and build. | P1 supplies and passes all required root checks; see [[TESTING]] and [[SESSION_LOG]]. |
 | KI-002 | Open until P23 | MIT remains provisional; `LICENSE` is explicitly a non-operative intent placeholder. | Follow D-009 in [[DECISIONS]]; keep packages private/UNLICENSED until valid final text and attribution are chosen at P23. |
 | KI-003 | Resolved in P1 | Windows Git CRLF conversion made lint fail in a fresh exported copy despite a green LF worktree. | `.gitattributes` enforces LF; a new clean export preserves LF and passes frozen install, lint, typecheck, 6 tests, and all five builds with `core.autocrlf=true`. See D-013. |

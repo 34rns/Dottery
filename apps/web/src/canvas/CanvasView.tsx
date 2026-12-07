@@ -8,7 +8,7 @@ import {
   NavigationDeltas,
   PointerNavigation,
 } from "./navigation.js";
-import { createCanvasRenderer } from "./renderer.js";
+import { type CanvasOverlay, createCanvasRenderer } from "./renderer.js";
 import {
   fitView,
   type GuideGrid,
@@ -45,6 +45,7 @@ export type CanvasViewProps = {
   pixelGrid: boolean;
   guide: GuideGrid;
   tool?: Tool | null;
+  overlay?: () => CanvasOverlay;
   onStatus?: (status: CanvasStatus) => void;
   ref?: Ref<CanvasViewHandle>;
 };
@@ -67,7 +68,7 @@ function sameStatus(a: CanvasStatus | null, b: CanvasStatus): boolean {
 }
 
 export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
-  const { image, initialZoom, pixelGrid, guide, tool, onStatus } = props;
+  const { image, initialZoom, pixelGrid, guide, tool, overlay, onStatus } = props;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<Controller | null>(null);
@@ -100,6 +101,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     const pointerIds = new Set<number>();
     const touches = new Map<number, Point>();
     let activeTool = current.current.tool ?? null;
+    let antsTimer: number | null = null;
     let toolPointer: { id: number; button: number } | null = null;
     let space = false;
     let renderer: ReturnType<typeof createCanvasRenderer> | null = null;
@@ -310,7 +312,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       }
     }
 
-    function paint(): void {
+    function paint(timestamp = 0): void {
       frame = null;
       if (disposed) return;
       try {
@@ -322,11 +324,25 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
             renderer.setPreview(preview);
             loadedPreview = preview;
           }
+          const overlay = current.current.overlay?.();
+          const reducedMotion = host.matchMedia("(prefers-reduced-motion: reduce)").matches;
           renderer.paint(view, {
             pixelGrid: current.current.pixelGrid,
             guide: current.current.guide,
             hover,
+            ...overlay,
+            antsPhase: reducedMotion ? 0 : Math.floor(timestamp / 120) % 8,
           });
+          if (
+            overlay?.selection &&
+            !reducedMotion &&
+            document.visibilityState !== "hidden" &&
+            antsTimer === null
+          )
+            antsTimer = host.setTimeout(() => {
+              antsTimer = null;
+              schedule();
+            }, 120);
           canvas.dataset.zoom = String(view.zoom);
           canvas.dataset.pixelScale = String(pixelScale(view));
           canvas.dataset.originX = String(view.panX);
@@ -552,6 +568,16 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       schedule();
     }
 
+    function canvasBlur(): void {
+      if (toolPointer || gesture.size > 0) cancel();
+      else {
+        // Idle floating edits must survive focus moving to editor menus and dialogs.
+        space = false;
+        pointer = null;
+        schedule();
+      }
+    }
+
     function keyUp(event: KeyboardEvent): void {
       if (event.key !== " ") return;
       space = false;
@@ -628,7 +654,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     canvas.addEventListener("wheel", wheel, { passive: false });
     canvas.addEventListener("keydown", keyDown);
     canvas.addEventListener("contextmenu", contextMenu);
-    canvas.addEventListener("blur", cancel);
+    canvas.addEventListener("blur", canvasBlur);
     host.addEventListener("pointerup", pointerEnd);
     host.addEventListener("pointercancel", pointerEnd);
     host.addEventListener("blur", cancel);
@@ -641,6 +667,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     return () => {
       disposed = true;
       if (frame !== null) host.cancelAnimationFrame(frame);
+      if (antsTimer !== null) host.clearTimeout(antsTimer);
       observer.disconnect();
       resolution?.removeEventListener("change", resolutionChanged);
       canvas.removeEventListener("pointerdown", pointerDown);
@@ -652,7 +679,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       canvas.removeEventListener("wheel", wheel);
       canvas.removeEventListener("keydown", keyDown);
       canvas.removeEventListener("contextmenu", contextMenu);
-      canvas.removeEventListener("blur", cancel);
+      canvas.removeEventListener("blur", canvasBlur);
       host.removeEventListener("pointerup", pointerEnd);
       host.removeEventListener("pointercancel", pointerEnd);
       host.removeEventListener("blur", cancel);
@@ -667,9 +694,9 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
   }, []);
 
   useEffect(() => {
-    current.current = { image, initialZoom, pixelGrid, guide, tool, onStatus };
+    current.current = { image, initialZoom, pixelGrid, guide, tool, overlay, onStatus };
     controllerRef.current?.refresh();
-  }, [image, initialZoom, pixelGrid, guide, tool, onStatus]);
+  }, [image, initialZoom, pixelGrid, guide, tool, overlay, onStatus]);
 
   return (
     <div ref={wrapperRef} className="canvas-view">

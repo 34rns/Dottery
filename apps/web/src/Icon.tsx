@@ -3,6 +3,10 @@ type IconName =
   | "pencil"
   | "eraser"
   | "selection"
+  | "lasso"
+  | "wand"
+  | "move"
+  | "zoom"
   | "line"
   | "rectangle"
   | "ellipse"
@@ -21,6 +25,10 @@ const paths: Record<IconName, string> = {
   pencil: "m4 16 11-11 4 4L8 20H4v-4Zm9-9 4 4M4 16l4 4",
   eraser: "m4 14 9-9 7 7-9 9H9l-5-5v-2Zm5-5 7 7M11 21h10",
   selection: "M5 9V5h4m6 0h4v4m0 6v4h-4m-6 0H5v-4",
+  lasso: "M6 16c-5-4-1-12 7-12s12 9 3 13H8c-5 0-5 5-1 5 3 0 4-4 1-5",
+  wand: "m4 20 12-12m-3-3 6 6M6 3v4M4 5h4m12-3v4m-2-2h4M18 17v4m-2-2h4",
+  move: "M12 2v20M2 12h20M8 6l4-4 4 4m-8 12 4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4",
+  zoom: "M16 16l6 6M10 5v10M5 10h10M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z",
   line: "m5 19 14-14M4 18h2v2H4v-2Zm14-14h2v2h-2V4Z",
   rectangle: "M4 5h16v14H4V5Z",
   ellipse: "M21 12a9 7 0 1 1-18 0 9 7 0 0 1 18 0Z",

@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Architecture
 
-**Design status:** P1–P10 are complete, reviewed and published. Daemon, MCP and later editor workflows remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
+**Design status:** P1–P11 are complete and reviewed; P11 publication is the remaining closeout step. Daemon, MCP and later editor workflows remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
 
 ## Package layout
 
@@ -19,7 +19,7 @@ updated: 2026-12-07
 | `packages/cli` | Optional local export and batch entry points | Node; reuses core and daemon APIs as appropriate |
 | `docs` | Project memory, decisions, contracts, test procedures, handoffs | Markdown with frontmatter and wikilinks |
 
-These package directories now exist. Core builds ESM/declarations with the root model API and `./commands`, `./raster` and `./formats` subpaths. CLI's Node executable consumes formats; daemon/MCP expose only their versions. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production core excludes tests and DOM/Node ambient globals; CLI has Node types for filesystem/process access. Check configs include unit tests.
+These package directories now exist. Core builds ESM/declarations with the root model API and `./commands`, `./raster`, `./formats`, `./selection`, `./symmetry`, `./transform` and `./color` subpaths. CLI's Node executable consumes formats; daemon/MCP expose only their versions. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production core excludes tests and DOM/Node ambient globals; CLI has Node types for filesystem/process access. Check configs include unit tests.
 
 ## Shared live document flow
 
@@ -64,7 +64,7 @@ CanvasView aligns origins and extents to both whole CSS and device grids under D
 
 ## Manual drawing input (P10)
 
-App owns a cloned project and core History; the first sprite's existing image cel at frame0 is the active drawing target. Layer/frame selection belongs to later prompts. React stores tool settings and increments a revision after command/history changes; the rendered composite memo uses that revision. Tools expose pointer down/move/up, key handling, cancellation and `drawOverlay`. Transient samples and cached previews stay outside React.
+App owns a cloned project and core History; P10 initially targets the first sprite's existing image cel at frame0. P11 permits switching sprites/image layers created by clipboard operations; timeline/frame controls remain later work. React stores tool settings and increments a revision after command/history changes; the rendered composite memo uses that revision. Tools expose pointer down/move/up, key handling, cancellation and `drawOverlay`. Transient samples and cached previews stay outside React.
 
 Tools rasterize owned standalone cel buffers with core algorithms, convert net changes into SetPixels chunks of at most65,536 samples (Batch when needed), and validate/apply that same command to an isolated project for preview. Pointer-up calls live History once; canceled/no-op gestures add no entry. Core commands enforce indexed colors and linked/ancestor locks at preview and commit. There is no direct live pixel mutation path. Coordinate mapping subtracts the addressed cel's sprite offset, preserving linked ownership. Gradient uses core Bayer4 endpoint colors over the entire cel; it introduces no new command type.
 
@@ -75,6 +75,16 @@ Brush sizes are1..64; opt-in pressure uses `1 + round(pressure * (size - 1))`, i
 Final Shift state selects a single constrained Pencil/Eraser segment or the raw freehand samples; earlier pointer directions cannot leave extra arms in a straight preview. Pressure-enabled Line, Pencil and Eraser validate the original release sample, then retain the last contact pressure when release reports zero while accepting release position/modifiers. Freehand samples remain raw. Escape cancels even while Ctrl/Alt/Meta is held. Tool color capture copies only validated RGBA channels from selected entries, preserving optional palette names in the document.
 
 Input paths cap65,536samples; pressure/pixel-perfect processing also caps interpolated centers at65,536. Ordinary strokes use core polyline's input-point and16,777,216-visit guards; document bounds still apply. Full preview reconstruction, command validation and history staging can clone project data; maximum-size latency/peak memory are unmeasured. Editing is in-memory only; reload discards changes until later save/autosave prompts.
+
+## Selection and transform UI (P11)
+
+`selection/editor.ts` owns transient sprite-space masks, copied clipboard content/membership and isolated command previews. Null selection is unrestricted; an empty mask blocks drawing. Rectangle/ellipse/lasso/wand tools reuse core helpers and bounded integer coordinates. Move deltas are absolute from the gesture origin; release/Enter commits once, cancellation restores the prior selection without document/history changes. Previews retain committed canvas dimensions. Indexed matching, fixed-cel clipping, linked ownership and locks follow existing core rules.
+
+Clipboard PNG uses the existing codec and native browser Clipboard API. An owned internal copy preserves holes, hidden RGBA and selected transparency; external PNG has no independent membership plane. Clipboard reads reject over 128 MiB input or sides above 2048, and App rejects completion after changed target/history/edit state or an active gesture. Permission/unavailable failures permit internal fallback. New-layer paste pads/clips clipboard pixels to a sprite-sized cel at origin through core copyRegion, then uses AddLayer plus SetCel so later fixed-cel moves can cross the sprite. New-sprite paste uses factory41 `AddSprite`, whose complete canonical snapshot sprite passes the existing snapshot decoder and whole-project validation before command replay. Both remain atomic and undoable.
+
+Flip/rotate/scale/Rotsprite/shift previews reuse core transforms; selected content clips within the existing cel while whole-sprite integer scale uses ScaleSprite. Its resized preview remains cropped to the committed canvas dimensions, a limit explicitly disclosed in the dialog. Crop composes MoveCel with ResizeCanvas and trim uses TrimSprite. Rotsprite resource bounds remain unchanged. Native dialogs manage focus, validate input and discard canceled previews through explicit close, avoiding Strict Mode effect-replay cancellation. Idle floating edits survive focus moves within the editor; active pointer gestures and all pending previews cancel on actual window blur. Selection masks, axis settings and tiled mode are not persisted. Every drawing command captures selection/symmetry/tile context; mapped source stamps reach symmetry/wrapping before destination masking, including off-canvas samples.
+
+The painter caches boundary edge bits by mask identity and renders one-physical-pixel black/white dashes plus doubled-coordinate symmetry guides. CanvasView advances the dash phase only with a selection and without reduced motion. Visible controls provide integer axis values and nudges alongside dragging; Pan and Zoom remain view state. Maximum-size preview latency, total process heap, other browser engines and physical input devices remain unverified; saving/timeline/panel expansion remain later prompts.
 
 ## Standalone raster algorithms (P3)
 

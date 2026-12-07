@@ -1,4 +1,5 @@
 import type { RasterImage } from "@dottery/core/formats";
+import { rectangleSelection } from "@dottery/core/selection";
 import { describe, expect, test } from "vitest";
 import { createCanvasRenderer, type RenderOptions } from "./renderer.js";
 import type { View } from "./view.js";
@@ -343,6 +344,32 @@ describe("native source ownership and lifecycle", () => {
 });
 
 describe("integer native drawing and content clipping", () => {
+  test.each([1, 1.25, 1.5, 1.75, 2])(
+    "selection ants and symmetry guides keep whole physical geometry at DPR %s",
+    (dpr) => {
+      const { renderer, context } = setup(180, 180);
+      renderer.setImage(image(8, 8));
+      renderer.paint(
+        { ...view, zoom: 8, panX: 45, panY: 47, devicePixelRatio: dpr },
+        {
+          ...options,
+          selection: rectangleSelection(8, 8, { x: 1, y: 1, width: 3, height: 3 }),
+          symmetry: { mode: "both", axisX2: 7, axisY2: 7 },
+          antsPhase: 3,
+        },
+      );
+      const ants = context.calls.filter(
+        (call) => call.kind === "fill" && (call.style === "#ffffff" || call.style === "#000000"),
+      );
+      expect(ants.length).toBeGreaterThan(4);
+      for (const call of ants) {
+        expect(call.args.every(Number.isSafeInteger)).toBe(true);
+        expect(call.args[2] === 1 || call.args[3] === 1).toBe(true);
+        expect(call.smoothing).toBe(false);
+      }
+      expect(() => renderer.paint(view, { ...options, antsPhase: Number.NaN })).toThrow();
+    },
+  );
   test.each([1, 1.25, 1.5, 2, 3])(
     "keeps native geometry integral and resets smoothing at DPR %s",
     (dpr) => {

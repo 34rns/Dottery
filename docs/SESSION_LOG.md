@@ -6,6 +6,29 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P11 documentation accepted and completion recorded
+
+- **Audit:** independent read-only documentation audit accepts after correcting two stale handoff claims: selection workflows are implemented and AddSprite is the sole core behavior extension. It verifies 40 candidate hashes, 23 document metadata records, 223 actual wikilinks, local Markdown links, agent parity, unchanged prompt and 26 public Markdown path/credential scans. Main checks the subsequent status/ledger-only delta; no product bytes changed.
+- **Completion:** P11 is checked complete with 1443 unit tests/51 files, 55 Chromium tests and all recorded workspace/build/import/boundary checks passing. KI-025–027 repairs are verified by main's observed regressions; KI-028's cropped resize preview is explicitly disclosed. No independent post-repair source acceptance is invented.
+- **Next:** stage/review/commit and publish the verified files, verify exact local/remote/GitHub SHA and clean boundary, then record publication. P12 remains gated; no worker remains active.
+
+## 2026-12-07: P11 review findings repaired and final suites pass
+
+- **Review/repairs:** independent review reproduced a small pasted layer losing pixels during Move and transform previews surviving window blur. Main's browser regression found floating paste lost on opening a transform dialog; after a partial focus repair, cancellation tracing established Strict Mode effect cleanup as the remaining cause. All three regressions were observed failing before their final repairs and now pass. Scale-preview cropping is explicitly disclosed. See KI-025–028.
+- **Final evidence:** 1443 tests/51 files, lint166 files, native root/all-package typecheck, all five builds and 55 Chromium tests pass. Frozen install, built public imports/41 factories, production220-input/120-output boundary and 23-document checks pass. Remote/main/current HEAD still equal the P10 publication record, so integration adds no unseen base changes. Main verified repaired source; independent source review predates the final repairs.
+- **Next:** final documentation audit, private closeout and reviewed commit/publication; stop before P12. No source reviewer remains active. Current status is not yet a publication claim.
+
+## 2026-12-07: P11 resumed and current checks pass
+
+- **Recovery:** resumed the named parent after its provider100-turn limit. Its actual user message authorizes finishing repairs then P11; no P12 work is authorized. Recovered the completed adapter worker's pasted-shift and clipboard notification fixes without duplicating implementation.
+- **Verified:** fresh 1442 unit tests/51 files, lint166 files, native root/all-package typecheck, all five builds, frozen ignore-scripts install, 41 built registry factories/new public imports and 53 Chromium browser tests pass. Fixed four test-only tuple inference errors after reproducing them. Actual desktop/narrow renders, dialog bounds/focus and console checks pass. Vite's chunk warning and unverified physical hardware/other engines/peak heap remain disclosed.
+- **Review/next:** the reviewer role failed authentication before starting; a replacement bounded read-only source reviewer is active. Update canonical/private closeout, accept/fix review findings, review staged files and publish P11; then stop before P12. No P11 completion/publication is yet claimed.
+
+## 2026-12-07: P11 authorized and planned
+
+- **Authorization/startup:** user explicitly requested finishing repairs and starting the next prompt. P10 remains complete at published code072fe0e/publicationc0aea44; clean main and fresh1266tests/47files pass. Read canonical handoff/tasks/decisions/conventions; no remaining P10 defect is known. Created `p11/selection-transform`; stop before P12.
+- **Plan:** [[2026-12-07-p11-selection-transform]] and D-040 define transient masks, isolated floating/transform previews, command-backed clipboard/structural edits and destination-mapped symmetry/tile drawing. A minimal AddSprite core command is required for undoable new-sprite paste. Reuse all other core algorithms. Existing UI/interaction guidance favors native focusable controls and numeric keyboard alternatives to dragging. Implementation/verification are pending.
+
 ## 2026-12-07: P10 publication verified
 
 - **Published:** reviewed P10 code `072fe0ea55161fb84a2def5f292129d106c9b71e` was committed, fast-forwarded into main and pushed to public `34rns/Dottery`. Local Git, remote main and GitHub's Git-ref API match exactly; the publication boundary is clean. All 33 committed files match the verified candidate; source/test bytes match final review and fresh checks.

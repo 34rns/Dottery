@@ -9,6 +9,7 @@ import {
   MAX_BUFFER_BYTES,
   tagSchema,
 } from "../model/schemas.js";
+import { projectSnapshotSchema } from "../model/serialization.js";
 
 const index = z.number().int().min(0);
 const coordinate = z.number().int().min(-1_000_000).max(1_000_000);
@@ -40,6 +41,7 @@ const buffer = z
   });
 
 export const structureParamSchemas = {
+  AddSprite: z.strictObject({ sprite: projectSnapshotSchema.shape.sprites.element }),
   AddLayer: z.strictObject({ ...sprite, layer: layerSchema, index: index.optional() }),
   RemoveLayer: z.strictObject(layer),
   DuplicateLayer: z.strictObject({

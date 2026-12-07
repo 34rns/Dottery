@@ -6,6 +6,18 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      "@dottery/core/selection": fileURLToPath(
+        new URL("../../packages/core/src/selection/index.ts", import.meta.url),
+      ),
+      "@dottery/core/symmetry": fileURLToPath(
+        new URL("../../packages/core/src/symmetry/index.ts", import.meta.url),
+      ),
+      "@dottery/core/transform": fileURLToPath(
+        new URL("../../packages/core/src/transform/index.ts", import.meta.url),
+      ),
+      "@dottery/core/color": fileURLToPath(
+        new URL("../../packages/core/src/color/index.ts", import.meta.url),
+      ),
       "@dottery/core/commands": fileURLToPath(
         new URL("../../packages/core/src/commands/index.ts", import.meta.url),
       ),

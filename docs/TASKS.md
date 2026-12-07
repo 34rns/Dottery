@@ -26,7 +26,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P8 | File formats and export | | Add native/PNG/sheet/GIF/APNG formats, round trips, slicing, and CLI export. |
 | [x] | P9 | Web app shell and canvas renderer | | Build the editor shell and exact integer-zoom Canvas 2D renderer. |
 | [x] | P10 | Drawing tools input | | Wire pointer tools and previews through core commands with gap-free strokes. |
-| [ ] | P11 | Selection and transform tools UI | | Add selection/move/clipboard/transform tools, symmetry controls, and tiled drawing. |
+| [x] | P11 | Selection and transform tools UI | | Add selection/move/clipboard/transform tools, symmetry controls, and tiled drawing. |
 | [ ] | P12 | Color, layers, palette panels | | Build editable color/palette/layer/properties panels with command-backed state. |
 | [ ] | P13 | Timeline and animation playback | | Build cel timeline, tags, frame editing, onion skins, playback, and previews. |
 | [ ] | P14 | Tilemap and sprite-sheet import | | Add tilesets/tilemaps, deduplication/export, and a slice-preview import dialog. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P10, published at `072fe0ea55161fb84a2def5f292129d106c9b71e` with exact local/remote/GitHub SHA equality and a clean publication boundary. Fresh 1266 unit tests/47 files, 41 Chromium tests, all workspace checks and final source/repair review pass under [[2026-12-07-p10-drawing-input]]. All five review findings are repaired and accepted. Stop before P11; P11 and later require new authorization.
+Current completed task: P11, reviewed with reproduced findings repaired and final 1443 unit tests/51 files, 55 Chromium tests and all workspace checks passing. The documentation audit is accepted after correcting stale handoff claims. Commit and reviewed publication remain under [[2026-12-07-p11-selection-transform]]. Stop before P12; no P12 work is authorized.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

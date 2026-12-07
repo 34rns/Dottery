@@ -182,6 +182,17 @@ describe("commands and deterministic sparse patches", () => {
       },
       { type: "Batch", params: { commands: [pixels(), pixels(1, 2, 2)] } },
       { type: "AddLayer", params: { spriteId: "sprite", layer: createLayer({ id: "new" }) } },
+      {
+        type: "AddSprite",
+        params: {
+          sprite: {
+            ...JSON.parse(serializeProject(sample())).sprites[0],
+            id: "added-sprite",
+            layers: [createLayer({ id: "added-ink" })],
+            cels: [],
+          },
+        },
+      },
       { type: "RemoveLayer", params: { spriteId: "sprite", layerId: "owner" } },
       {
         type: "DuplicateLayer",

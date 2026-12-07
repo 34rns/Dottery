@@ -12,7 +12,12 @@ import {
   type RGBA,
   serializeProject,
 } from "@dottery/core";
-import { type CommandData, createCommand, History } from "@dottery/core/commands";
+import {
+  type CommandData,
+  createCommand,
+  type DrawingContext,
+  History,
+} from "@dottery/core/commands";
 import { renderFrames } from "@dottery/core/formats";
 import {
   ellipse,
@@ -24,6 +29,7 @@ import {
   rectangle,
   toAscii,
 } from "@dottery/core/raster";
+import { createSelection, rectangleSelection, serializeSelection } from "@dottery/core/selection";
 import { describe, expect, it } from "vitest";
 import { createDrawingTool } from "./drawing.js";
 import type { ToolSample, ToolSettings } from "./types.js";
@@ -64,6 +70,7 @@ function setup(
   buffer: PixelBuffer = createRgbaBuffer(8, 8),
   offset = { x: 0, y: 0 },
   spriteSize = { width: buffer.width, height: buffer.height },
+  context?: DrawingContext,
 ) {
   const palette = createPalette({ colors: [CLEAR, RED, BLUE] });
   const layer = createLayer({ id: "ink" });
@@ -82,10 +89,12 @@ function setup(
   const errors: string[] = [];
   const picks: { color: RGBA; secondary: boolean }[] = [];
   let currentSettings = { ...settings, ...options };
+  let currentContext = context;
   const tool = createDrawingTool({
     project,
     target,
     getSettings: () => currentSettings,
+    ...(context === undefined ? {} : { getContext: () => currentContext as DrawingContext }),
     commit: (command, label) => {
       history.execute(command, { label });
       commands.push(command);
@@ -105,6 +114,9 @@ function setup(
     setSettings: (next: Partial<ToolSettings>) => {
       currentSettings = { ...currentSettings, ...next };
     },
+    setContext: (next: DrawingContext) => {
+      currentContext = next;
+    },
     image: () => renderFrames(project, sprite.id, { frames: [0] })[0]?.image,
   };
 }
@@ -121,6 +133,382 @@ function gesture(harness: ReturnType<typeof setup>, from: ToolSample, to = from)
   harness.tool.onPointerUp(to);
   expect(harness.errors).toEqual([]);
 }
+
+describe("captured drawing context", () => {
+  it.each([
+    [{ mode: "horizontal", axisX2: 4 }, ".....\n.R.R.\n.....\n.....\n....."],
+    [{ mode: "vertical", axisY2: 4 }, ".....\n.R...\n.....\n.R...\n....."],
+    [{ mode: "both", axisX2: 4, axisY2: 4 }, ".....\n.R.R.\n.....\n.R.R.\n....."],
+    [{ mode: "radial", centerX2: 4, centerY2: 4, count: 4 }, ".....\n.R.R.\n.....\n.R.R.\n....."],
+  ] satisfies [NonNullable<DrawingContext["symmetry"]>, string][])(
+    "maps %j before destination clipping and keeps preview/commit/undo exact",
+    (symmetry, expected) => {
+      const h = setup({}, createRgbaBuffer(5, 5), undefined, undefined, { symmetry });
+      const before = serializeProject(h.project);
+      h.tool.onPointerDown(sample(1, 1));
+      const preview = h.tool.drawOverlay();
+      expect(serializeProject(h.project)).toEqual(before);
+      h.tool.onPointerUp(sample(1, 1));
+      expect(ascii(h.buffer)).toBe(expected);
+      expect(h.image()).toEqual(preview);
+      expect(h.history.undoCount).toBe(1);
+      h.history.undo();
+      expect(serializeProject(h.project)).toEqual(before);
+      h.history.redo();
+      expect(h.image()).toEqual(preview);
+      expect(h.errors).toEqual([]);
+    },
+  );
+
+  it("tests selection at reflected destinations even when the source color already matches", () => {
+    const source = createRgbaBuffer(5, 1);
+    line(source, { x: 1, y: 0 }, { x: 1, y: 0 }, RED);
+    const h = setup({}, source, undefined, undefined, {
+      selection: serializeSelection(rectangleSelection(5, 1, { x: 3, y: 0, width: 1, height: 1 })),
+      symmetry: { mode: "horizontal", axisX2: 4 },
+    });
+    gesture(h, sample(1, 0));
+    expect(ascii(h.buffer)).toBe(".R.R.");
+    expect(h.commands).toHaveLength(1);
+    h.history.undo();
+    expect(ascii(h.buffer)).toBe(".R...");
+  });
+
+  it.each([
+    [{ symmetry: { mode: "horizontal", axisX2: 3 } }, "RRRRR\nRRRRR\nRRRRR"],
+    [{ tile: "x" }, "RR..R\nRR..R\nRR..R"],
+  ] satisfies [DrawingContext, string][])(
+    "maps the complete off-canvas brush footprint with %j",
+    (context, expected) => {
+      const h = setup({ size: 3 }, createRgbaBuffer(5, 3), undefined, undefined, context);
+      gesture(h, sample(0, 1));
+      expect(ascii(h.buffer)).toBe(expected);
+    },
+  );
+
+  it.each(["pencil", "line"] as const)("wraps an entirely off-canvas %s center", (name) => {
+    const h = setup({ name, size: 3 }, createRgbaBuffer(5, 3), undefined, undefined, { tile: "x" });
+    gesture(h, sample(-2, 1));
+    expect(ascii(h.buffer)).toBe("..RRR\n..RRR\n..RRR");
+  });
+
+  it.each(["rectangle", "ellipse"] as const)("maps an off-canvas filled %s", (name) => {
+    const h = setup({ name, filled: true }, createRgbaBuffer(5, 3), undefined, undefined, {
+      tile: "x",
+    });
+    gesture(h, sample(-2, 0), sample(-1, 2));
+    expect(ascii(h.buffer)).toBe(
+      name === "ellipse" ? ".....\n...RR\n....." : "...RR\n...RR\n...RR",
+    );
+  });
+
+  it("maps eraser coverage even when the source is already transparent", () => {
+    const source = createRgbaBuffer(5, 1);
+    line(source, { x: 3, y: 0 }, { x: 3, y: 0 }, BLUE);
+    const h = setup({ name: "eraser" }, source, undefined, undefined, {
+      symmetry: { mode: "horizontal", axisX2: 4 },
+    });
+    gesture(h, sample(1, 0));
+    expect(ascii(h.buffer)).toBe(".....");
+    expect(h.history.undoCount).toBe(1);
+  });
+
+  it("maps every gradient source pixel including unchanged colors in deterministic row order", () => {
+    const source = createRgbaBuffer(5, 1);
+    gradientFill(
+      source,
+      { x: 0, y: 0, width: 5, height: 1 },
+      { x: 0, y: 0 },
+      { x: 4, y: 0 },
+      RED,
+      BLUE,
+    );
+    const h = setup({ name: "gradient" }, source, undefined, undefined, {
+      symmetry: { mode: "horizontal", axisX2: 4 },
+    });
+    gesture(h, sample(0, 0), sample(4, 0));
+    expect(ascii(h.buffer)).toBe("BBBBB");
+    expect(h.history.undoCount).toBe(1);
+  });
+
+  it("uses toroidal flood connectivity and destination selection", () => {
+    const source = createRgbaBuffer(5, 1);
+    line(source, { x: 2, y: 0 }, { x: 2, y: 0 }, BLUE);
+    const h = setup({ name: "fill" }, source, undefined, undefined, {
+      tile: "x",
+      selection: serializeSelection(rectangleSelection(5, 1, { x: 4, y: 0, width: 1, height: 1 })),
+    });
+    gesture(h, sample(0, 0));
+    expect(ascii(h.buffer)).toBe("..B.R");
+  });
+
+  it.each(["selection", "symmetry", "tile"] as const)("cancels when captured %s changes", (key) => {
+    const context: DrawingContext = {
+      selection: serializeSelection(createSelection(5, 5, true)),
+      symmetry: { mode: "horizontal", axisX2: 4 },
+      tile: "x",
+    };
+    const h = setup({}, createRgbaBuffer(5, 5), undefined, undefined, context);
+    h.tool.onPointerDown(sample(1, 1));
+    expect(h.tool.drawOverlay()).not.toBeNull();
+    if (key === "selection") context.selection = serializeSelection(createSelection(5, 5));
+    else if (key === "symmetry" && context.symmetry?.mode === "horizontal")
+      context.symmetry.axisX2 = 6;
+    else context.tile = "both";
+    h.tool.onPointerUp(sample(2, 2));
+    expect(h.history.undoCount).toBe(0);
+    expect(h.tool.drawing).toBe(false);
+    expect(h.tool.drawOverlay()).toBeNull();
+    expect(h.errors).toEqual([]);
+  });
+
+  it("owns captured descriptors and accepts equivalent replacement context objects", () => {
+    const selection = serializeSelection(createSelection(5, 1, true));
+    const context: DrawingContext = { selection, symmetry: { mode: "horizontal", axisX2: 4 } };
+    const h = setup({}, createRgbaBuffer(5, 1), undefined, undefined, context);
+    h.tool.onPointerDown(sample(1, 0));
+    h.setContext({
+      symmetry: { mode: "horizontal", axisX2: 4 },
+      selection: { data: selection.data, encoding: selection.encoding, height: 1, width: 5 },
+    });
+    h.tool.onPointerUp(sample(1, 0));
+    expect(h.commands).toHaveLength(1);
+    if (context.symmetry?.mode === "horizontal") context.symmetry.axisX2 = 0;
+    const replay = setup({}, createRgbaBuffer(5, 1));
+    createCommand(h.commands[0]).apply(replay.project);
+    expect(ascii(replay.buffer)).toBe(".R.R.");
+  });
+
+  it.each(["pencil", "fill", "gradient", "rectangle", "ellipse", "eraser"] as const)(
+    "empty selection blocks %s without a preview or history",
+    (name) => {
+      const h = setup({ name }, createRgbaBuffer(5, 5), undefined, undefined, {
+        selection: serializeSelection(createSelection(5, 5)),
+      });
+      h.tool.onPointerDown(sample(1, 1));
+      h.tool.onPointerMove(sample(3, 3));
+      expect(h.tool.drawOverlay()).toBeNull();
+      h.tool.onPointerUp(sample(3, 3));
+      expect(h.history.undoCount).toBe(0);
+      expect(h.commands).toHaveLength(0);
+      expect(h.errors).toEqual([]);
+    },
+  );
+
+  it.each([
+    { selection: { width: 5, height: 5, encoding: "base64", data: "invalid" } },
+    { selection: serializeSelection(createSelection(4, 5)) },
+    { symmetry: { mode: "horizontal", axisX2: 0.5 } },
+    { tile: "diagonal" },
+  ])("rejects malformed context at gesture down: %j", (context) => {
+    const h = setup({}, createRgbaBuffer(5, 5), undefined, undefined, context as DrawingContext);
+    expect(h.tool.onPointerDown(sample(1, 1))).toBe(false);
+    expect(h.errors).toHaveLength(1);
+    expect(h.history.undoCount).toBe(0);
+  });
+
+  it("preserves pressure interpolation across wrapped source centers", () => {
+    const h = setup({ pressure: true, size: 3 }, createRgbaBuffer(7, 5), undefined, undefined, {
+      tile: "x",
+    });
+    gesture(h, sample(5, 2, { pressure: 0 }), sample(9, 2, { pressure: 1 }));
+    expect(ascii(h.buffer)).toBe(".......\nRRRR.RR\nRRRR.RR\nRRRR...\n.......");
+  });
+
+  it("keeps pixel-perfect corner removal before wrapping", () => {
+    const h = setup({ pixelPerfect: true }, createRgbaBuffer(5, 5), undefined, undefined, {
+      tile: "x",
+    });
+    h.tool.onPointerDown(sample(3, 0));
+    h.tool.onPointerMove(sample(6, 0));
+    h.tool.onPointerUp(sample(6, 3));
+    expect(ascii(h.buffer)).toBe("R..RR\n.R...\n.R...\n.R...\n.....");
+    expect(h.errors).toEqual([]);
+  });
+
+  it("batches a long freehand path without a command for every center", () => {
+    const h = setup({}, createIndexedBuffer(8, 1), undefined, undefined, { tile: "x" });
+    h.tool.onPointerDown(sample(0, 0));
+    for (let x = 1; x < 2048; x++) h.tool.onPointerMove(sample(x, 0));
+    const preview = h.tool.drawOverlay();
+    h.tool.onPointerUp(sample(2047, 0));
+    expect(ascii(h.buffer)).toBe("RRRRRRRR");
+    expect(h.image()).toEqual(preview);
+    expect(h.commands).toHaveLength(1);
+    expect(h.history.undoCount).toBe(1);
+    expect(h.errors).toEqual([]);
+  });
+
+  it.each(["rgba", "indexed"] as const)(
+    "uses addressed link offsets in mapped %s drawing",
+    (mode) => {
+      const h = setup(
+        {},
+        mode === "rgba" ? createRgbaBuffer(3, 1) : createIndexedBuffer(3, 1),
+        undefined,
+        { width: 8, height: 1 },
+        { symmetry: { mode: "horizontal", axisX2: 12 } },
+      );
+      const sprite = h.project.sprites[0];
+      const owner = sprite?.cels[0];
+      if (!sprite || !owner) throw new Error("missing owner");
+      sprite.layers.push(createLayer({ id: "linked" }));
+      sprite.cels.push(createLinkedCel(owner, { layerId: "linked", frameIndex: 0, x: 4, y: 0 }));
+      h.target.layerId = "linked";
+      gesture(h, sample(7, 0));
+      expect(ascii(h.buffer)).toBe(".R.");
+      expect(sprite.cels[1]?.buffer.data).toBe(owner.buffer.data);
+      h.history.undo();
+      expect(ascii(h.buffer)).toBe("...");
+    },
+  );
+
+  it("keeps linked locks atomic with mapped commands", () => {
+    const h = setup({}, createRgbaBuffer(5, 5), undefined, undefined, { tile: "both" });
+    const sprite = h.project.sprites[0];
+    const owner = sprite?.cels[0];
+    if (!sprite || !owner) throw new Error("missing owner");
+    sprite.layers.push(createLayer({ id: "locked", locked: true }));
+    sprite.cels.push(createLinkedCel(owner, { layerId: "locked", frameIndex: 0 }));
+    const before = serializeProject(h.project);
+    h.tool.onPointerDown(sample(-1, -1));
+    expect(h.tool.drawOverlay()).toBeNull();
+    h.tool.onPointerUp(sample(0, 0));
+    expect(serializeProject(h.project)).toEqual(before);
+    expect(h.history.undoCount).toBe(0);
+    expect(h.errors).toHaveLength(1);
+    expect(h.errors[0]).toMatch(/locked/i);
+  });
+
+  it.each([{}, { symmetry: { mode: "none" }, tile: "none" }] satisfies DrawingContext[])(
+    "empty context %j retains P10 behavior",
+    (context) => {
+      const h = setup(
+        {},
+        createRgbaBuffer(3, 1),
+        { x: -2, y: 0 },
+        { width: 3, height: 1 },
+        context,
+      );
+      gesture(h, sample(-2, 0), sample(0, 0));
+      expect(ascii(h.buffer)).toBe("RRR");
+      expect(h.commands[0]?.type).toBe("SetPixels");
+    },
+  );
+
+  it("rounds non-quarter radial destinations to integer pixels", () => {
+    const h = setup({}, createRgbaBuffer(5, 5), undefined, undefined, {
+      symmetry: { mode: "radial", centerX2: 4, centerY2: 4, count: 3 },
+    });
+    gesture(h, sample(1, 1));
+    expect(ascii(h.buffer)).toBe(".....\n.R...\n...R.\n..R..\n.....");
+  });
+
+  it("flood fill maps a same-color seed component to differently colored destinations", () => {
+    const source = createRgbaBuffer(5, 1);
+    line(source, { x: 1, y: 0 }, { x: 1, y: 0 }, RED);
+    line(source, { x: 3, y: 0 }, { x: 3, y: 0 }, BLUE);
+    const h = setup({ name: "fill" }, source, undefined, undefined, {
+      symmetry: { mode: "horizontal", axisX2: 4 },
+    });
+    gesture(h, sample(1, 0));
+    expect(ascii(h.buffer)).toBe(".R.R.");
+    expect(h.history.undoCount).toBe(1);
+  });
+
+  it.each(releaseCases)(
+    "mapped zero-pressure release preserves $name: pressure=$pressure Shift=$shiftKey pixelPerfect=$pixelPerfect",
+    ({ name, pressure, shiftKey, pixelPerfect }) => {
+      const source = createRgbaBuffer(16, 16);
+      if (name === "eraser")
+        rectangle(source, { x: 0, y: 0, width: 16, height: 16 }, RED, { filled: true });
+      const h = setup({ name, size: 5, pressure, pixelPerfect }, source, undefined, undefined, {
+        tile: "both",
+      });
+      const expected = cloneBuffer(source);
+      line(expected, { x: 4, y: 8 }, { x: 11, y: 8 }, name === "eraser" ? CLEAR : RED, {
+        brush: { kind: "square", size: pressure ? 3 : 5 },
+      });
+      h.tool.onPointerDown(sample(4, 8, { pressure: 0.5, shiftKey }));
+      h.tool.onPointerMove(sample(11, 8, { pressure: 0.5, shiftKey }));
+      const preview = h.tool.drawOverlay();
+      h.tool.onPointerUp(sample(11, 8, { pressure: 0, shiftKey }));
+      expect(h.buffer).toEqual(expected);
+      expect(h.image()).toEqual(preview);
+      expect(h.history.undoCount).toBe(1);
+      expect(h.errors).toEqual([]);
+      h.history.undo();
+      expect(h.buffer).toEqual(source);
+    },
+  );
+
+  it.each(["cancel", "Escape"])("%s discards mapped preview without live edits", (action) => {
+    const h = setup({}, createRgbaBuffer(5, 5), undefined, undefined, { tile: "both" });
+    const before = serializeProject(h.project);
+    h.tool.onPointerDown(sample(-1, -1));
+    expect(h.tool.drawOverlay()).not.toBeNull();
+    if (action === "cancel") h.tool.cancel();
+    else expect(h.tool.onKey(action)).toBe(true);
+    h.tool.onPointerUp(sample(1, 1));
+    expect(serializeProject(h.project)).toEqual(before);
+    expect(h.history.undoCount).toBe(0);
+  });
+
+  it("discards mapped no-ops without replacing redo", () => {
+    const h = setup({}, createRgbaBuffer(5, 1), undefined, undefined, { tile: "x" });
+    gesture(h, sample(1, 0));
+    gesture(h, sample(2, 0));
+    h.history.undo();
+    h.tool.onPointerDown(sample(1, 0));
+    expect(h.tool.drawOverlay()).toBeNull();
+    h.tool.onPointerUp(sample(1, 0));
+    expect(h.commands).toHaveLength(2);
+    expect(h.history.undoCount).toBe(1);
+    expect(h.history.redoCount).toBe(1);
+  });
+
+  it.each([false, true])("rejects full orbit brush work atomically, pressure=%s", (pressure) => {
+    const h = setup(
+      { size: 64, pressure, pixelPerfect: pressure },
+      createRgbaBuffer(5, 5),
+      undefined,
+      undefined,
+      {
+        symmetry: { mode: "radial", centerX2: 4, centerY2: 4, count: 64 },
+      },
+    );
+    const before = serializeProject(h.project);
+    h.tool.onPointerDown(sample(0, 0, { pressure: 1 }));
+    h.tool.onPointerUp(sample(64, 0, { pressure: 1 }));
+    expect(h.errors).toHaveLength(1);
+    expect(h.errors[0]).toMatch(/16777216|visits/i);
+    expect(serializeProject(h.project)).toEqual(before);
+    expect(h.history.undoCount).toBe(0);
+  });
+
+  it("chunks complete gradient coverage into bounded mapped SetPixels descriptors", () => {
+    const h = setup(
+      { name: "gradient", secondary: RED },
+      createIndexedBuffer(257, 256),
+      undefined,
+      undefined,
+      { tile: "x" },
+    );
+    gesture(h, sample(0, 0), sample(256, 255));
+    const command = h.commands[0];
+    if (command?.type !== "Batch") throw new Error("missing mapped Batch");
+    expect(command.params.commands).toHaveLength(2);
+    for (const child of command.params.commands) {
+      if (child.type !== "SetPixels") throw new Error("missing mapped SetPixels");
+      expect(child.params.pixels.length).toBeLessThanOrEqual(65536);
+      expect(child.params.context).toEqual({ tile: "x" });
+    }
+    expect(h.buffer.data.every((value) => value === 1)).toBe(true);
+    expect(h.history.undoCount).toBe(1);
+    h.history.undo();
+    expect(h.buffer.data.every((value) => value === 0)).toBe(true);
+  }, 30_000);
+});
 
 describe("drawing gesture boundary", () => {
   it("joins sparse diagonal samples, includes up endpoint and undoes the whole stroke once", () => {

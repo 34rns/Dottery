@@ -1,4 +1,5 @@
 import { type Project, projectSchema } from "../model/schemas.js";
+import { deserializeProject, serializeProject } from "../model/serialization.js";
 import { applyCanvasCommand } from "./canvas.js";
 import { applyCelCommand } from "./cel.js";
 import { applyFrameCommand } from "./frame.js";
@@ -11,6 +12,14 @@ export { type StructureCommandData, structureParamSchemas } from "./schemas.js";
 export function applyStructureCommand(project: Project, input: StructureCommandData): void {
   const command = parseStructureCommand(input);
   projectSchema.parse(project);
+  if (command.type === "AddSprite") {
+    // Use the canonical snapshot decoder to restore ownership and validate the whole graph.
+    const snapshot = JSON.parse(serializeProject(project));
+    snapshot.sprites.push(command.params.sprite);
+    const restored = deserializeProject(JSON.stringify(snapshot));
+    project.sprites = restored.sprites;
+    return;
+  }
   const spriteId =
     "target" in command.params ? command.params.target.spriteId : command.params.spriteId;
   const sprite = project.sprites.find((sprite) => sprite.id === spriteId);

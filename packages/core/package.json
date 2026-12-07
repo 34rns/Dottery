@@ -19,6 +19,22 @@
     "./raster": {
       "types": "./dist/raster/index.d.ts",
       "import": "./dist/raster/index.js"
+    },
+    "./selection": {
+      "types": "./dist/selection/index.d.ts",
+      "import": "./dist/selection/index.js"
+    },
+    "./symmetry": {
+      "types": "./dist/symmetry/index.d.ts",
+      "import": "./dist/symmetry/index.js"
+    },
+    "./transform": {
+      "types": "./dist/transform/index.d.ts",
+      "import": "./dist/transform/index.js"
+    },
+    "./color": {
+      "types": "./dist/color/index.d.ts",
+      "import": "./dist/color/index.js"
     }
   },
   "files": [
