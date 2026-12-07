@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Known issues
 
-No known defect remains in the implemented P1–P7 scope after the recorded checks and review fixes. Planned editor features remain in [[TASKS]] rather than being presented as implemented. New TODOs must link to an entry here with scope, impact, next action, and verification.
+No known defect remains in the implemented P1–P8 scope after the recorded checks, repairs and final review. Planned editor features remain in [[TASKS]] rather than being presented as implemented. New TODOs must link to an entry here with scope, impact, next action, and verification.
 
 | ID | State | Limitation and impact | Next action / resolution evidence |
 | --- | --- | --- | --- |
@@ -19,6 +19,10 @@ No known defect remains in the implemented P1–P7 scope after the recorded chec
 | KI-007 | Resolved during P7 startup | P6's PNG test chunk default inferred a narrower ArrayBuffer-backed argument than its stored-zlib helper's Uint8Array return; native typecheck failed despite earlier compressed output reporting success. | Explicit Uint8Array parameter annotation fixes the test-only mismatch. Native full `pnpm typecheck` now passes; P7 typechecks use native output. |
 | KI-008 | Resolved in P7 | Playback rejected finite large times even when the finished state/cycle was safe, and imposed an unrelated 4096-frame cap absent from the model/plan. | Both regressions observed failing; finite-time validation, exact BigInt whole-millisecond division, safe-cycle checks and larger dense arrays now pass. Full 793-test suite, 72,824 independent timing cases and fresh review pass. D-032 records the corrected contract. |
 | KI-009 | Resolved in P7 | New structure test helpers were included in production compiler inputs/emitted artifacts. | Strict boundary check observed the helper leak; production excludes `src/**/test-utils.ts`, while normal typechecking still includes it. Two stale generated artifacts removed; rebuilt 207 inputs/98 outputs exclude tests/helpers. Main and independent review confirm the repair; all builds pass. |
+| KI-010 | Resolved in P8 | PNG Buffer inputs exposed shared subclass slices and incorrect DataView offsets; stored native Buffer input was also affected. | Owned copies and offset-aware DataViews pass byte-subclass regressions, actual CLI Buffer reads and independent transport checks; scoped repair review accepts. |
+| KI-011 | Resolved in P8 | Stored ZIP entries copied their actual body before declared-size rejection, bypassing per-entry allocation preflight. | Method-0 size disagreement now rejects during header preflight. Manifest/cel8MiB forged-body regressions observe zero large copies; main and reviewer confirm. |
+| KI-012 | Resolved in P8 | fflate validation accepted invalid stored-DEFLATE LEN/NLEN complements despite CRC/Adler/length checks. | D-036 uses strict bounded pako with exact output/termination/consumption. First/later/feed-split regressions and independent stream matrices pass; scoped repair review accepts. |
+| KI-013 | Resolved in P8 | Maximum accepted high-entropy RGBA exports exceeded the64MiB PNG input cap and failed self-import. | D-036 raises input/container cap128MiB while decoded64MiB stays fixed. Main/reviewer verify67,126,628-byte PNG exact maximum-raster round trip; automated regression passes. |
 
 Publication status and local authentication blockers belong in [[HANDOFF]] and the private Brain notes; never put credentials or machine-specific authentication output in this file.
 

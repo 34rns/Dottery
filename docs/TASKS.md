@@ -23,7 +23,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P5 | Selection and symmetry | | Add masks, selection-aware commands, transforms, symmetry, and wrap drawing. |
 | [x] | P6 | Color, palettes, indexed mode | | Add color math, palettes, indexed conversion, quantization, dithering, and adjustments. |
 | [x] | P7 | Layers, frames, cels, tags | | Add undoable structure editing, deterministic compositing, and playback timing. |
-| [ ] | P8 | File formats and export | | Add native/PNG/sheet/GIF/APNG formats, round trips, slicing, and CLI export. |
+| [x] | P8 | File formats and export | | Add native/PNG/sheet/GIF/APNG formats, round trips, slicing, and CLI export. |
 | [ ] | P9 | Web app shell and canvas renderer | | Build the editor shell and exact integer-zoom Canvas 2D renderer. |
 | [ ] | P10 | Drawing tools input | | Wire pointer tools and previews through core commands with gap-free strokes. |
 | [ ] | P11 | Selection and transform tools UI | | Add selection/move/clipboard/transform tools, symmetry controls, and tiled drawing. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P7, published as `04a3a9c` under [[2026-12-07-p7-structure-compositor]]. All 793 tests, lint/typecheck/builds and independent references pass; fresh whole-P7 review has no material findings. Integrated main tests pass 793/793 and local/remote/GitHub refs match the code SHA exactly. P8 and later await new explicit authorization.
+Current completed task: P8. All 984 tests, workspace checks/builds and independent built-format/CLI verification pass; final review reports no material findings. Authorized publication closeout is next under [[2026-12-07-p8-formats-export]]. P9 and later await new explicit authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

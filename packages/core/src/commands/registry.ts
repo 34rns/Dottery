@@ -1,3 +1,4 @@
+import { applyImportSpriteSheet } from "../formats/slice.js";
 import { cloneProject } from "../model/clone.js";
 import { type PixelBuffer, type Project, projectSchema } from "../model/schemas.js";
 import { blit } from "../raster/blend.js";
@@ -56,6 +57,11 @@ function applyCommand(project: Project, data: CommandData): Patch {
   const run = (command: CommandData): void => {
     if (command.type === "Batch") {
       for (const child of command.params.commands) run(child);
+      return;
+    }
+    if (command.type === "ImportSpriteSheet") {
+      structural = true;
+      applyImportSpriteSheet(working, command);
       return;
     }
     if (isStructuralColorCommand(command)) {
@@ -206,6 +212,7 @@ export function deserializeCommand(json: string): Command {
 }
 
 export const registry: Readonly<Record<CommandType, (params: unknown) => Command>> = Object.freeze({
+  ImportSpriteSheet: (params: unknown) => createCommand({ type: "ImportSpriteSheet", params }),
   SetPixels: (params: unknown) => createCommand({ type: "SetPixels", params }),
   DrawLine: (params: unknown) => createCommand({ type: "DrawLine", params }),
   DrawRect: (params: unknown) => createCommand({ type: "DrawRect", params }),

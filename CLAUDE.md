@@ -6,14 +6,14 @@ Dottery is a local, open-source pixel art editor for manual and AI-assisted work
 The headless TypeScript core owns pixel math, document edits, history, and formats.
 The React editor and MCP bridge work on the same live project through a local daemon.
 Precise integer grids, deterministic commands, and verifiable output are mandatory.
-Repository documents are the project memory; P2 models, P3 raster, P4 commands/history, P5 selection/symmetry, P6 color/palettes/indexed tools, and P7 structure/compositor/playback are complete. See docs/HANDOFF.md for verified status and authorization.
+Repository documents are the project memory; P2 models, P3 raster, P4 commands/history, P5 selection/symmetry, P6 color/palettes/indexed tools, P7 structure/compositor/playback, and P8 native/PNG/sheets/slicing/animation/CLI are implemented. See docs/HANDOFF.md for verified status and authorization.
 
 Claude Code: read this entire file before working. `CLAUDE.md` is a copy of this file; keep them identical.
 
 ## Current authorization and prompt order
 
 - Follow `docs/PROMPT_PACK.md` in order. The user explicitly controls advancement.
-- The original prompt pack retains the working name PixelForge. D-019 in `docs/DECISIONS.md` maps it to Dottery, `@dottery/*`, planned `.dottery` files, and the planned `dottery` CLI.
+- The original prompt pack retains the working name PixelForge. D-019 in `docs/DECISIONS.md` maps it to Dottery, `@dottery/*`, `.dottery` files, and the local `dottery` CLI. Downloadable package distribution is planned for P23.
 - Finish exactly one task per session unless the user explicitly authorizes more.
 - P0 creates the memory system only. Do not scaffold packages, install dependencies, or write application code during P0.
 - After completing a prompt, stop and wait for the user to say to continue to the next prompt. A new chat or resume request is not permission to start the next prompt.

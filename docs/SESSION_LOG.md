@@ -6,6 +6,25 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P8 complete after final review
+
+- **Review:** fresh whole-P8 read-only review and documentation audit pass with no material specification, code-quality, integration or documentation findings. The reviewer independently matches all44candidate file hashes, inspects both built receipts and checks source/contracts/tests/compatibility/P9 gate; accepts the two subsequent clean-verification documentation additions. No scoped finding is deferred and no agent remains active.
+- **Verified candidate:** 984 tests/41 files,133-file lint, native root/all-package typechecks, all five builds, frozen install and independent381groups/257artifacts pass both in the main checkout and a clean staged export. Production/doc/prompt/parity/path checks pass. [[TESTING]] records exact evidence, hashes and unverified scope.
+- **Closeout:** P8 task is checked complete; only current-status documentation changes follow the reviewed source freeze. Commit/publication and exact remote SHA/clean-tree verification are next under standing authorization. Stop before P9; no later prompt is authorized.
+
+## 2026-12-07: P8 implementation and scoped repairs verified
+
+- **Changed:** new core formats PNG/container/native/export/sheet/slicing/animation modules and tests; ImportSpriteSheet schema/registry/history integration (40factories); public formats subpath and pinned gifenc1.0.3/pako3.0.3; real Node CLI/bin/package wiring and9filesystem tests; current architecture/conventions/decisions/README/agent parity/verification/plan/handoff docs. Existing model/root API/apps/transports remain compatible.
+- **Repairs:** all four codec review defects were observed failing then fixed under D-036/KI-010–013: Buffer view offsets/ownership, stored ZIP copy before bounds, invalid stored-DEFLATE LEN/NLEN acceptance and maximum PNG self-import cap. Main and scoped reviewer independently confirm strict rejection/actual allocation paths/exact maximum PNG round trip. CLI review requested lasting partial-write/race tests; both now pass. Other scoped reviewers report no material findings.
+- **Verified:** main full lint133files, root/all-package typecheck,984tests/41files, all five builds and frozen ignore-scripts install pass. Built-only381independent groups (including31import/history) plus257Pillow/ZIPchecks pass. Production220inputs/120outputs exclude Node/DOM/tests/helpers; source/built imports/CLI shebang and20-document metadata/links/prompt/parity/path checks pass. [[TESTING]] records exact digests and scope. The first external built run had a repeat0oracle default for requested1/3; corrected harness expectations then passed, no product change.
+- **Clean candidate:** exported44staged files without dependencies/dist; frozen install,133-file lint, native typechecks,984tests, all five fresh builds and strict production boundary pass. A second independent built-only run passes381groups/257artifacts from the clean copy. An offline cache miss preceded the successful normal frozen install; no scripts or resolution changes were needed.
+- **Not verified/next:** final whole-P8 review and publication remain pending. Heap/throughput, other platforms/engine importers, future UI/daemon/MCP/npm distribution and final licensing remain unverified/later scope. No P8commit/push or P9work yet. Complete final review, closeout memory, reviewed publication and SHA/clean-tree verification, then stop before P9.
+
+## 2026-12-07: P8 authorized and planned
+
+- **Authorization/baseline:** user said “next prompt” after P7 publication, authorizing P8 only. Read startup docs, verified clean main/log at `79d18e0`, passed `pnpm test` (793/793 in 34 files), created `p8/formats-export`. Stop before P9.
+- **Plan:** [[2026-12-07-p8-formats-export]] separates PNG/native persistence, render/sheets/command-backed slicing, GIF/APNG and main-owned CLI/package wiring. Reuse fast-png/fflate; pinned MIT gifenc is selected for GIF/LZW writing, with its old release age recorded honestly. Distinct export RasterImage bounds avoid widening document dimensions. Bounded builder check is active; no P8 implementation/verification is claimed yet.
+
 ## 2026-12-07: P7 publication verified
 
 - **Published:** reviewed P7 code `04a3a9ce1121cd43d07cf8dd0ab1d4dac1dc0412` (`P7: structure editing compositor and playback`) was fast-forwarded into `main`, retested with `pnpm test` (793/793 in 34 files), and pushed to public `34rns/Dottery`. Local Git, remote Git ref and GitHub Git-ref API match the exact code SHA; the publication boundary was clean. This follow-up records publication in canonical/private memory.

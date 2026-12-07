@@ -220,7 +220,15 @@ importers:
         specifier: 8.4.1
         version: 8.4.1(@types/node@26.6.11)
 
-  packages/cli: {}
+  packages/cli:
+    dependencies:
+      '@dottery/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
 
   packages/core:
     dependencies:
@@ -230,6 +238,12 @@ importers:
       fflate:
         specifier: 0.8.3
         version: 0.8.3
+      gifenc:
+        specifier: 1.0.3
+        version: 1.0.3
+      pako:
+        specifier: 3.0.3
+        version: 3.0.3
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -641,6 +655,9 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
+  gifenc@1.0.3:
+    resolution: {integrity: sha512-xdr6AdrfGBcfzncONUOlXMBuc5wJDtOueE3c5rdG0oNgtINLD+f2iFZltrBRZYzACRbKr+mSVU/x98zv2u3jmw==}
+
   iobuffer@6.0.1:
     resolution: {integrity: sha512-SZWYkWNfjIXIBYSDpXDYIgshqtbOPsi4lviawAEceR1Kqk+sHDlcQjWrzNQsii80AyBY0q5c8HCTNjqo74ul+Q==}
 
@@ -735,6 +752,9 @@ packages:
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
+
+  pako@3.0.3:
+    resolution: {integrity: sha512-tmrebBBYI5FOw8QICGwJNqE8fotC8R+gwcxOvoFNv+GKehOI6Lc6YBolNcQNnC4v96l1wt7rh102ifD4kVeZAQ==}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -1118,6 +1138,8 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
+  gifenc@1.0.3: {}
+
   iobuffer@6.0.1: {}
 
   lightningcss-android-arm64@1.33.0:
@@ -1179,6 +1201,8 @@ snapshots:
     optional: true
 
   obug@3.0.0: {}
+
+  pako@3.0.3: {}
 
   picocolors@1.1.1: {}
 

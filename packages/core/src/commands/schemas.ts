@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  type ImportSpriteSheetCommandData,
+  importSpriteSheetParamsSchema,
+} from "../formats/slice-schemas.js";
 import { validateAdjustmentOperation } from "../image/index.js";
 import { decodeBase64, encodeBase64 } from "../model/base64.js";
 import {
@@ -119,6 +123,7 @@ const shapeParams = z.strictObject({
   options: shape.optional(),
 });
 export const paramSchemas = {
+  ImportSpriteSheet: importSpriteSheetParamsSchema,
   ...structureParamSchemas,
   SetPixels: z.strictObject({
     target: targetSchema,
@@ -229,8 +234,13 @@ export type PixelColorCommandData = Extract<
 >;
 export type DrawingCommandData = Exclude<
   LeafCommandData,
-  StructureCommandData | StructuralColorCommandData | PixelColorCommandData | { type: "Transform" }
+  | StructureCommandData
+  | StructuralColorCommandData
+  | PixelColorCommandData
+  | ImportSpriteSheetCommandData
+  | { type: "Transform" }
 >;
+export type { ImportSpriteSheetCommandData } from "../formats/slice-schemas.js";
 export type { StructureCommandData } from "../structure/schemas.js";
 export type CommandData = LeafCommandData | { type: "Batch"; params: { commands: CommandData[] } };
 export type CommandType = CommandData["type"];

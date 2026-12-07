@@ -19,6 +19,7 @@ export {
   type CommandData,
   type CommandType,
   type DrawingContext,
+  type ImportSpriteSheetCommandData,
   MAX_BATCH_DEPTH,
   MAX_COMMANDS,
   type SerializedBuffer,

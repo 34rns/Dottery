@@ -2,7 +2,11 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022"],
-    "types": []
+    "types": ["node"],
+    "paths": {
+      "@dottery/core": ["../core/src/index.ts"],
+      "@dottery/core/formats": ["../core/src/formats/index.ts"]
+    }
   },
-  "include": ["src"]
+  "include": ["src", "../core/src/formats/*.d.ts"]
 }

@@ -1,5 +1,6 @@
 /** biome-ignore-all lint/style/noNonNullAssertion: Fixed fixtures contain the referenced model records. */
 import { describe, expect, test } from "vitest";
+import { serializeRasterImage } from "../formats/slice.js";
 import { cloneProject } from "../model/clone.js";
 import {
   createCel,
@@ -235,6 +236,19 @@ describe("commands and deterministic sparse patches", () => {
         params: { spriteId: "sprite", width: 5, height: 6, anchor: "center" },
       },
       { type: "ScaleSprite", params: { spriteId: "sprite", factor: 2 } },
+      {
+        type: "ImportSpriteSheet",
+        params: {
+          spriteId: "sprite",
+          layerId: "owner",
+          image: serializeRasterImage({
+            width: 1,
+            height: 1,
+            data: new Uint8ClampedArray([255, 0, 0, 255]),
+          }),
+          slicing: { mode: "grid", cellWidth: 1, cellHeight: 1 },
+        },
+      },
     ];
     expect(Object.keys(registry).sort()).toEqual(inputs.map((input) => input.type).sort());
     for (const input of inputs) {
