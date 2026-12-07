@@ -22,6 +22,8 @@ Main inspected actual 1280×900 and 375×667 screenshots after repair; no horizo
 
 Final independent repair/source review accepts KI-014–016 with no material source findings. It independently passes 92 focused tests, 14,560 camera cases, 52 placement cases, 52 largest-fit cases and synthetic lifecycle recovery/cleanup probes. A separate final documentation audit finds no material inaccuracies or coverage gaps. All 35 candidate SHA-256 values match its reviewed manifest during resumed closeout; subsequent changes only record completion and publication. No review worker remains active.
 
+Reviewed P9 code `74b8543850bee56d7ce0069818cf03347a837488` is published on main, with exact local Git/remote ref/GitHub API equality and a clean publication boundary. P10 is authorized separately; the evidence above establishes P9 only.
+
 ## Historical P0 verification
 
 At P0 the repository contained documentation only. Application lint/typecheck/tests/build were **unavailable**, not passing. P1 introduces the tooling; the historical bootstrap checks below do not substitute for current application checks.

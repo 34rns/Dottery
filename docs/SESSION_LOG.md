@@ -6,6 +6,11 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P9 publication verified
+
+- **Published:** reviewed P9 code `74b8543850bee56d7ce0069818cf03347a837488` was fast-forwarded into main and pushed to public `34rns/Dottery`. Local Git, remote main and GitHub Git-ref API match exactly; the publication boundary is clean. This follow-up records publication only.
+- **Next:** P10 drawing input is explicitly authorized and begins under its startup protocol. Stop before P11. No P10 implementation or later feature is claimed by this P9 record.
+
 ## 2026-12-07: P9 final reviews recovered and closeout verified
 
 - **Recovery:** the referenced session stopped at its provider 100-turn limit after both final reviews completed. Read its actual user instruction, final source/repair review and documentation audit. Both report no remaining material findings; all 35 reviewed candidate SHA-256 values still match. No implementation or review was duplicated.

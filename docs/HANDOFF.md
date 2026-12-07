@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Handoff
 
-State: P9 is complete and reviewed on `p9/shell-canvas`; commit/publication remain the immediate closeout step. All 35 reviewed candidate hashes match. Fresh verification passes 1100 unit tests/46 files, 19 Chromium browser tests, lint149, native root/all-package typechecks, all five builds and frozen install. See [[2026-12-07-p9-shell-canvas]].
+State: P9 is complete, reviewed and published at `74b8543850bee56d7ce0069818cf03347a837488`. Local Git, remote main and GitHub Git-ref API match exactly, with a clean publication boundary. Fresh verification passes 1100 unit tests/46 files, 19 Chromium browser tests, lint149, native root/all-package typechecks, all five builds and frozen install. See [[2026-12-07-p9-shell-canvas]].
 
 **Authorization:** the user explicitly requested resuming the interrupted session, finishing it and starting the next prompt. Complete P9 followed by P10; stop before P11. Reviewed project publication remains authorized. No P10 implementation has started.
 
@@ -19,9 +19,8 @@ State: P9 is complete and reviewed on `p9/shell-canvas`; commit/publication rema
 
 ## Exact next step
 
-1. Final source/repair review and documentation audit are accepted with no material findings. No workers remain active. Only completion/publication documentation follows the matched 35-file candidate.
-2. Review/stage only P9 project files, run documentation/diff checks, commit and publish under standing authorization. Verify exact local/remote/GitHub SHA and clean tree.
-3. Start and complete the already authorized P10 drawing input prompt under its startup protocol. Stop before P11.
+1. P9 final source/repair review and documentation audit are accepted with no material findings; no workers remain active. Publish this status-only publication record.
+2. Start and complete the already authorized P10 drawing input prompt under its startup protocol. Stop before P11.
 
 Commands: `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @dottery/web test:e2e`. `pnpm dev` serves the editor locally; Playwright owns its separate e2e server.
 

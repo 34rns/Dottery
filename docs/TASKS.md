@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P9. Final source/repair review and documentation audit pass with no material findings; all 35 reviewed candidate hashes match. Fresh 1100 unit/19 browser tests and all workspace checks pass under [[2026-12-07-p9-shell-canvas]]. Publication is the immediate closeout step. The user's explicit resume/finish/next instruction authorizes P10 after P9 publication. P11 and later require new authorization.
+Current completed task: P9, published at `74b8543850bee56d7ce0069818cf03347a837488` with exact local/remote/GitHub SHA and a clean publication boundary. Final reviews and fresh 1100 unit/19 browser tests plus all workspace checks pass under [[2026-12-07-p9-shell-canvas]]. The user's explicit resume/finish/next instruction authorizes P10 next. P11 and later require new authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].
