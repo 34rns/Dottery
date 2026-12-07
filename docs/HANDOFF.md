@@ -6,9 +6,9 @@ updated: 2026-12-07
 ---
 # Handoff
 
-State: P10 is complete and reviewed on `p10/drawing-input` under [[2026-12-07-p10-drawing-input]]. Fresh 1266 unit tests/47 files, 41 browser tests, lint on 154 files, native typechecks, five builds, frozen installation and built public imports pass. All five final review repairs are accepted; no material finding remains. Commit/publication closeout is next. P9 remains published at code `74b8543850bee56d7ce0069818cf03347a837488`, publication record `b0275af816cc55441e7a693172b1d3a9ab78009b`.
+State: P10 is complete, reviewed and published on main at code `072fe0ea55161fb84a2def5f292129d106c9b71e` under [[2026-12-07-p10-drawing-input]]. Local Git, remote main and GitHub's Git-ref API match exactly, with a clean publication boundary. Fresh 1266 unit tests/47 files, 41 browser tests, lint on 154 files, native typechecks, five builds, frozen installation and built public imports pass. All five final review repairs are accepted; no material finding remains.
 
-**Authorization:** the user explicitly requested resuming the interrupted session, finishing it and starting the next prompt. Complete P10; stop before P11. Reviewed project publication remains authorized.
+**Authorization:** the user's prior resume/finish/next instruction authorized completing P10 and reviewed publication. That work is complete. Stop before P11 and wait for explicit advancement; a new chat or resume request alone does not authorize P11.
 
 ## Verified state
 
@@ -19,8 +19,8 @@ State: P10 is complete and reviewed on `p10/drawing-input` under [[2026-12-07-p1
 
 ## Exact next step
 
-1. All implementers and reviewers are finished. Original source review and rereview accepted KI-020–023; final bounded review accepts KI-024 with 136 focused tests and independent exact preview/commit, validation, raw-path and undo/redo probes. No duplicate review or implementation remains necessary.
-2. Documentation audit accepted all 32 refreshed candidate hashes and both corrections. Resumption matched 29 unchanged files; the three source/test differences are now covered by final pressure-repair review and the full browser suite. Parent status-only documentation changes retain source hashes. Scanner passes 22 documents, agent parity, original prompt, path/credential patterns and unchanged headless implementations. Refresh final staged hashes, commit/publish P10, verify exact SHA/clean tree and record publication/private memory. Stop before P11 and wait for explicit advancement.
+1. Wait for the user to authorize P11. Do not repeat P10 implementation, reviews or publication. All implementers and reviewers are finished; KI-020–024 are repaired and accepted. Final pressure review adds 136 focused tests and independent exact preview/commit, validation, raw-path and undo/redo probes.
+2. On explicit advancement, run the session-start protocol, then follow P11 in [[PROMPT_PACK]]. The prior documentation audit and bounded source repair review remain recorded; 33 published candidate hashes match, 22-document checks pass, and status-only publication notes preserve the verified source boundary. Saving/autosave, selection UI, timeline, daemon/MCP and distribution remain later scope.
 
 Commands: `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @dottery/web test:e2e`. `pnpm dev` serves the editor locally; Playwright owns its separate e2e server.
 

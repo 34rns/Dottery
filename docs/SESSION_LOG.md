@@ -6,6 +6,12 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P10 publication verified
+
+- **Published:** reviewed P10 code `072fe0ea55161fb84a2def5f292129d106c9b71e` was committed, fast-forwarded into main and pushed to public `34rns/Dottery`. Local Git, remote main and GitHub's Git-ref API match exactly; the publication boundary is clean. All 33 committed files match the verified candidate; source/test bytes match final review and fresh checks.
+- **Scope/evidence:** 1266 unit tests/47 files, 41 Chromium tests, lint on 154 files, native root/all-package typechecks, five builds, frozen install, built public imports and 22-document checks pass. All five review findings are repaired and accepted. This follow-up records publication only; physical hardware, other engines and maximum-size performance remain unverified. Edits remain in memory until later save/autosave prompts.
+- **Next:** stop before P11 and await explicit advancement. No implementer or reviewer remains active; no package release or hosted deployment occurred.
+
 ## 2026-12-07: P10 resumed after final combined-pressure repair
 
 - **Recovery:** the referenced parent stopped at its provider 100-turn limit. Recovered completed documentation acceptance and source rereview, which accepted the original four repairs but found Shift plus pressure-sensitive Pencil shrinking on zero-pressure release. The worker completed a shared Line/Pencil/Eraser repair afterward; no implementation was duplicated.

@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P10, with fresh 1266 unit tests/47 files, 41 Chromium tests, all workspace checks and final source/repair review passing under [[2026-12-07-p10-drawing-input]]. All five review findings are repaired and accepted; reviewed publication closeout remains next. Stop before P11; P11 and later require new authorization.
+Current completed task: P10, published at `072fe0ea55161fb84a2def5f292129d106c9b71e` with exact local/remote/GitHub SHA equality and a clean publication boundary. Fresh 1266 unit tests/47 files, 41 Chromium tests, all workspace checks and final source/repair review pass under [[2026-12-07-p10-drawing-input]]. All five review findings are repaired and accepted. Stop before P11; P11 and later require new authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].
