@@ -6,9 +6,9 @@ updated: 2026-12-07
 ---
 # Handoff
 
-State: P8 is complete and reviewed on `p8/formats-export`, based on published `79d18e0`. Main and a clean staged export pass 984 tests/41 files, lint133files, typecheck, all five builds, frozen install, production/doc checks and independent built exports/CLI. Final whole-P8 review and documentation audit report no material findings. Commit/publication closeout is next. See [[2026-12-07-p8-formats-export]].
+State: P8 is complete, reviewed and published. Code `bbb08cc5f53f8710509d82277bc57a6d8abc42be` on `main` matches the remote Git ref and GitHub API exactly; the publication boundary was clean. Main and a clean staged export pass 984 tests/41 files, lint133files, typecheck, all five builds, frozen install, production/doc checks and independent built exports/CLI. This documentation-only follow-up records publication. See [[2026-12-07-p8-formats-export]].
 
-**Authorization:** the user's latest “next prompt” advances from completed P7 to P8 only. Stop before P9. Reviewed project publication remains authorized.
+**Authorization:** after P8 review, the user explicitly said to finish it and start the next prompt. P9 is now authorized after this P8 publication closeout. P10 and later remain gated. Reviewed project publication remains authorized.
 
 ## Verified state
 
@@ -19,8 +19,8 @@ State: P8 is complete and reviewed on `p8/formats-export`, based on published `7
 
 ## Exact next step
 
-1. Review the final status-only documentation delta, preserve the frozen reviewed source and commit/publish P8 under standing authorization. Source/full/built/scoped/final review verification is complete; no open finding or active agent remains.
-2. Verify exact local/remote/GitHub SHA and clean tree, record publication in canonical/private memory, then stop before P9 and wait for explicit advancement.
+1. Publish this P8 publication-record follow-up and verify its exact local/remote/GitHub SHA and clean tree. P8 source/full/built/scoped/final verification is complete; no open finding or active agent remains. Do not restart P8 implementation.
+2. Start authorized P9 only: follow the session-start protocol, inspect the web scaffold and P9 prompt, then plan/build/verify the app shell and pixel-exact canvas renderer. Stop before P10.
 
 Commands: `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. CLI help: `node packages/cli/dist/main.js --help`. No preview server is needed for headless P8.
 

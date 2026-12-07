@@ -6,6 +6,12 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P8 publication verified; P9 authorized next
+
+- **Published:** reviewed code `bbb08cc5f53f8710509d82277bc57a6d8abc42be` (`P8: native formats sheets animation and CLI export`) was fast-forwarded into `main` and pushed to public `34rns/Dottery`. Local Git, remote Git ref and GitHub API match exactly; the publication boundary is clean. The first push stalled in Git Credential Manager; its owned process tree was terminated and a retry with the existing GitHub CLI credential helper succeeded without global setting changes.
+- **Evidence/scope:** P8 verification and review remain as recorded below and in [[TESTING]], including the clean-candidate checks. This follow-up records publication only. No editor, daemon/MCP, npm release or hosted deployment is claimed.
+- **New authorization:** the user explicitly requested finishing P8 and starting the next prompt. Finish this publication-record commit, then begin P9 shell/canvas renderer under its session-start protocol. P10 and later remain gated.
+
 ## 2026-12-07: P8 complete after final review
 
 - **Review:** fresh whole-P8 read-only review and documentation audit pass with no material specification, code-quality, integration or documentation findings. The reviewer independently matches all44candidate file hashes, inspects both built receipts and checks source/contracts/tests/compatibility/P9 gate; accepts the two subsequent clean-verification documentation additions. No scoped finding is deferred and no agent remains active.

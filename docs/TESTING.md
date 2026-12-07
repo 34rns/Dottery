@@ -177,6 +177,8 @@ D-036/KI-010–013 record four observed RED-to-GREEN defects: Buffer slices/Data
 
 These are bounded correctness checks, not exhaustive fuzzing, a total process-heap guarantee or throughput benchmarks. Adam7 still allocates/recompresses passes. Migration callbacks are trusted and their CPU/memory are unbounded. GIF uses binary alpha, possible RGB quantization and centisecond timing; indexed imports may lose colors. Filesystem rollback is best effort, retains created directories and is not an atomic multi-file transaction. Other platforms/Node versions, actual Godot/Unity/Phaser imports, browser playback heuristics, editor/daemon/MCP and npm distribution remain unverified/later scope. P9 requires explicit user advancement. Final licensing remains KI-002/P23.
 
+Reviewed P8 code `bbb08cc5f53f8710509d82277bc57a6d8abc42be` was fast-forwarded into `main` and published. Exact local Git, remote Git ref and GitHub API SHA agreement and a clean worktree were verified. The original push stalled in Git Credential Manager and was terminated; the retry used the already authenticated GitHub CLI as a command-scoped helper, without changing global credential settings. No package release, hosted deployment or later-prompt implementation is claimed. The publication-record follow-up changes documentation only; the user has separately authorized P9 next.
+
 ## Planned test layers
 
 1. **Core units (Vitest):** factories, validation, serialization round trips, deterministic algorithms, masks, palettes, timeline, and compositor.

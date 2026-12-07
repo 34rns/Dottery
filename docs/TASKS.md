@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P8. All 984 tests, workspace checks/builds and independent built-format/CLI verification pass; final review reports no material findings. Authorized publication closeout is next under [[2026-12-07-p8-formats-export]]. P9 and later await new explicit authorization.
+Current completed task: P8, published code `bbb08cc5f53f8710509d82277bc57a6d8abc42be` with exact local/remote/GitHub agreement and a clean publication boundary. All 984 tests, workspace checks/builds and independent built-format/CLI verification pass; final review reports no material findings. The user now explicitly authorizes P9 after P8 closeout. P10 and later require new authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].
