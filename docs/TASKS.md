@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P14 on `p14/tilemap-import`, with 1,605 tests, 88 Chromium cases and all workspace checks passing. Final documentation audit and reviewed commit/publication remain. P15 is gated. See [[2026-12-07-p14-tilemap-import]] and [[HANDOFF]] for exact continuation; a resume request does not authorize P15.
+Current completed task: P14, published on main as `6454ba13b3b28240ae385cb456577cf408cd11f2` with exact local/remote/GitHub SHA equality verified. All 1,605 tests, 88 Chromium cases and workspace checks pass; final documentation audit accepts the reviewed candidate. This publication-status follow-up changes no product/test/build inputs. P15 is gated. See [[2026-12-07-p14-tilemap-import]] and [[HANDOFF]]; a resume request does not authorize P15.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

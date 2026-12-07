@@ -6,6 +6,12 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P14 publication verified
+
+- **Published:** reviewed code `6454ba13b3b28240ae385cb456577cf408cd11f2` was committed, fast-forwarded to main and pushed. Local Git, remote main and GitHub's Git-ref API match exactly at a clean publication boundary; all 50 files match the audited candidate.
+- **Documentation:** final read-only re-audit accepts all 13 changed Markdown files after the six factual corrections. Its 26 metadata records, 250 parser-scoped wikilinks, 12 local targets, two anchors, parity/prompt and 66 unique public-file path/credential scans pass. Main checks this subsequent audit/publication-status-only delta; product/test/build bytes remain unchanged.
+- **Next:** stop before P15 and await explicit advancement. All implementers/reviewers are finished. No package release or hosted deployment occurred; the Vite warning and hardware/performance limits remain recorded in [[TESTING]].
+
 ## 2026-12-07: P14 recovered and verified after final import repairs
 
 - **Recovery:** resumed the named P14 session at its provider turn limit. Both implementers, source reviewer and initial documentation auditor had finished; no implementation was duplicated. P14 remains the single authorized task; stop before P15.

@@ -68,6 +68,6 @@ updated: 2026-12-07
 
 - [x] Run `pnpm lint`, native `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @dottery/web test:e2e`; frozen install/built public imports and docs/parity/prompt/path checks.
 - [x] Bounded independent source review, reproduce/fix material findings and rerun affected/full checks. Record evidence and limitations accurately.
-- [ ] Update canonical handoff/tasks/log/testing/architecture/conventions and private Brain status/handoff. Review staged task files, commit/push under existing authorization, verify remote SHA and clean tree. Stop before P15.
+- [x] Update canonical handoff/tasks/log/testing/architecture/conventions and private Brain status/handoff. Review staged task files, commit/push under existing authorization, verify remote SHA and clean tree. Stop before P15.
 
 Related: [[HANDOFF]], [[TASKS]], [[DECISIONS]], [[TESTING]].
