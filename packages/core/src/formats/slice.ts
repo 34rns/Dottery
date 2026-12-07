@@ -172,15 +172,13 @@ export function applyImportSpriteSheet(
       params: { spriteId, frameIndex: 0, durationMs },
     });
   }
-  applyCanvasCommand(project, sprite, {
-    type: "ResizeCanvas",
-    params: {
-      spriteId,
-      width: mode === "replace" ? width : Math.max(sprite.width, width),
-      height: mode === "replace" ? height : Math.max(sprite.height, height),
-      anchor: "top-left",
-    },
-  });
+  const nextWidth = mode === "replace" ? width : Math.max(sprite.width, width);
+  const nextHeight = mode === "replace" ? height : Math.max(sprite.height, height);
+  if (sprite.width !== nextWidth || sprite.height !== nextHeight)
+    applyCanvasCommand(project, sprite, {
+      type: "ResizeCanvas",
+      params: { spriteId, width: nextWidth, height: nextHeight, anchor: "top-left" },
+    });
   const first = mode === "replace" ? 0 : sprite.frames.length;
   for (let i = 0; i < buffers.length; i++) {
     const frameIndex = first + i;

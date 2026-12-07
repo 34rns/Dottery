@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { decodeBase64, encodeBase64 } from "./base64.js";
+import { decodeBase64, encodeBase64, validateBase64 } from "./base64.js";
 import {
   type Cel,
   celFields,
@@ -8,11 +8,17 @@ import {
   colorModeSchema,
   dimensionSchema,
   MAX_BUFFER_BYTES,
+  MAX_TILEMAP_TILES,
   type PixelBuffer,
   type Project,
   projectBaseSchema,
   projectSchema,
   spriteBaseSchema,
+  type Tilemap,
+  tilemapFields,
+  tilemapSchema,
+  validateTilemapLayout,
+  validateTilemapTotals,
 } from "./schemas.js";
 
 const snapshotBufferSchema = z.strictObject({
@@ -26,9 +32,63 @@ const snapshotCelSchema = z.union([
   z.strictObject({ ...celFields, buffer: snapshotBufferSchema }),
   z.strictObject({ ...celFields, linkedTo: celLinkSchema }),
 ]);
-export const projectSnapshotSchema = projectBaseSchema.extend({
-  sprites: z.array(spriteBaseSchema.extend({ cels: z.array(snapshotCelSchema) })),
-});
+export const serializedTilemapSchema = z
+  .strictObject({
+    ...tilemapFields,
+    tiles: z.array(snapshotBufferSchema).max(MAX_TILEMAP_TILES),
+  })
+  .superRefine((map, ctx) => {
+    validateTilemapLayout(map, ctx);
+    for (const tile of map.tiles) {
+      try {
+        validateBase64(tile.data, tile.width * tile.height * (tile.colorMode === "rgba" ? 4 : 1));
+      } catch {
+        ctx.addIssue({ code: "custom", message: "Invalid tile payload bytes" });
+      }
+    }
+  });
+export type SerializedTilemap = z.infer<typeof serializedTilemapSchema>;
+export function serializeTilemap(map: Tilemap): SerializedTilemap {
+  tilemapSchema.parse(map);
+  return serializedTilemapSchema.parse({
+    ...map,
+    tiles: map.tiles.map((tile) => ({
+      ...tile,
+      encoding: "base64",
+      data: encodeBase64(tile.data),
+    })),
+  });
+}
+export function deserializeTilemap(input: SerializedTilemap): Tilemap {
+  const map = serializedTilemapSchema.parse(input);
+  return {
+    ...map,
+    tiles: map.tiles.map((tile): PixelBuffer => {
+      const data = decodeBase64(
+        tile.data,
+        tile.width * tile.height * (tile.colorMode === "rgba" ? 4 : 1),
+      );
+      return tile.colorMode === "rgba"
+        ? {
+            colorMode: "rgba",
+            width: tile.width,
+            height: tile.height,
+            data: new Uint8ClampedArray(data),
+          }
+        : { colorMode: "indexed", width: tile.width, height: tile.height, data };
+    }),
+  };
+}
+export const projectSnapshotSchema = projectBaseSchema
+  .extend({
+    sprites: z.array(
+      spriteBaseSchema.extend({
+        cels: z.array(snapshotCelSchema),
+        tilemaps: z.array(serializedTilemapSchema).max(4096).optional(),
+      }),
+    ),
+  })
+  .superRefine((snapshot, ctx) => validateTilemapTotals(snapshot.sprites, ctx));
 export type ProjectSnapshot = z.infer<typeof projectSnapshotSchema>;
 
 export function serializeProject(project: Project): string {
@@ -37,6 +97,7 @@ export function serializeProject(project: Project): string {
     ...parsed,
     sprites: parsed.sprites.map((sprite) => ({
       ...sprite,
+      tilemaps: sprite.tilemaps?.map(serializeTilemap),
       cels: sprite.cels.map((cel) => {
         const fields = { layerId: cel.layerId, frameIndex: cel.frameIndex, x: cel.x, y: cel.y };
         return cel.linkedTo
@@ -88,7 +149,11 @@ export function deserializeProject(text: string): Project {
       if (!owner) throw new Error("Snapshot cel references a missing owning cel");
       return "linkedTo" in cel ? { ...cel, buffer: owner.buffer } : { ...owner };
     });
-    return { ...sprite, cels };
+    return {
+      ...sprite,
+      cels,
+      ...(sprite.tilemaps ? { tilemaps: sprite.tilemaps.map(deserializeTilemap) } : {}),
+    };
   });
   return projectSchema.parse({ ...snapshot, sprites });
 }

@@ -30,6 +30,8 @@ export type {
   RgbaBuffer,
   Sprite,
   Tag,
+  Tilemap,
+  TileRef,
 } from "./model/schemas.js";
 export {
   blendModeSchema,
@@ -50,6 +52,8 @@ export {
   SCHEMA_VERSION,
   spriteSchema,
   tagSchema,
+  tilemapSchema,
+  tileRefSchema,
   validateProject,
 } from "./model/schemas.js";
 export type { ProjectSnapshot } from "./model/serialization.js";

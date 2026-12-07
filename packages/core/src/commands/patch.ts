@@ -1,7 +1,14 @@
 import { z } from "zod";
 import { getLayerVersion, touchLayer } from "../compositor/versions.js";
 import { cloneProject } from "../model/clone.js";
-import { type Cel, celKey, type Project, projectSchema, type Sprite } from "../model/schemas.js";
+import {
+  type Cel,
+  celKey,
+  type Project,
+  projectSchema,
+  type Sprite,
+  type Tilemap,
+} from "../model/schemas.js";
 import { deserializeProject, serializeProject } from "../model/serialization.js";
 import { equal, type PixelColor, read, write } from "../raster/internal.js";
 import { copyJson, equalJson, isUnsafeKey, type JsonValue } from "./json.js";
@@ -190,6 +197,49 @@ function checkStructuralLocks(before: Project, after: Project): void {
     const protectedCel = (graph: Sprite, cel: Cel) =>
       protectedLayer(graph, cel.layerId) ||
       (cel.linkedTo !== undefined && protectedLayer(graph, cel.linkedTo.layerId));
+    const oldMaps = new Map(sprite.tilemaps?.map((map) => [map.layerId, map]));
+    const nextMaps = new Map(next?.tilemaps?.map((map) => [map.layerId, map]));
+    const sameMap = (a: Tilemap, b: Tilemap) =>
+      a.tileWidth === b.tileWidth &&
+      a.tileHeight === b.tileHeight &&
+      a.columns === b.columns &&
+      a.rows === b.rows &&
+      a.tiles.length === b.tiles.length &&
+      a.cells.length === b.cells.length &&
+      a.cells.every((ref, index) => {
+        const other = b.cells[index];
+        return ref === null
+          ? other === null
+          : !!other &&
+              ref.tileIndex === other.tileIndex &&
+              ref.flipX === other.flipX &&
+              ref.flipY === other.flipY &&
+              ref.rotate90 === other.rotate90;
+      }) &&
+      a.tiles.every((tile, index) => {
+        const other = b.tiles[index];
+        return (
+          !!other &&
+          tile.colorMode === other.colorMode &&
+          tile.width === other.width &&
+          tile.height === other.height &&
+          tile.data.every((byte, offset) => byte === other.data[offset])
+        );
+      });
+    for (const id of new Set([...oldMaps.keys(), ...nextMaps.keys()])) {
+      const oldMap = oldMaps.get(id);
+      const nextMap = nextMaps.get(id);
+      if ((oldMap && protectedLayer(sprite, id)) || (next && nextMap && protectedLayer(next, id))) {
+        if (
+          !oldMap ||
+          !nextMap ||
+          !sameMap(oldMap, nextMap) ||
+          (changedColors.size > 0 &&
+            oldMap.tiles.some((tile) => tile.data.some((index) => changedColors.has(index))))
+        )
+          throw new Error("Structural patch changes a locked tilemap");
+      }
+    }
     const oldCels = new Map(sprite.cels.map((cel) => [celKey(cel), cel]));
     const nextCels = new Map(next?.cels.map((cel) => [celKey(cel), cel]));
     for (const key of new Set([...oldCels.keys(), ...nextCels.keys()])) {

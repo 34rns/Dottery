@@ -12,6 +12,8 @@ Dottery is a local, open-source pixel art editor usable manually and through AI 
 
 P1–P13 provide the workspace, headless pixel/document/history/format APIs, exact web canvas/navigation, reviewed manual drawing input, selection/clipboard/transforms, symmetry/tiled drawing, inspector panels and frame/cel/tag timeline editing with playback, onion skins and floating preview. The lists below describe the overall target scope, including implemented and future interfaces; they are not a completion checklist. See [[TASKS]], [[HANDOFF]] and [[TESTING]] for current verified behavior and authorization. No remote AI service, paid dependency, cloud account, desktop wrapper, or hosted editor is required.
 
+P14 tilemaps and sprite-sheet import are implemented and verified. Tilemaps use a static grid across frames; tile pixel edits update every instance. Resize/scale/trim/flatten of tilemap sprites reject explicitly. Sheet import supports appended frames on an explicit image layer and separate RGBA sprites. General save/export dialogs and autosave remain later prompts.
+
 ## Drawing
 
 - Pencil, eraser, eyedropper, pixel-perfect freehand strokes, integer square/circle/custom stamp brushes, and optional pressure mapped to integer brush sizes.

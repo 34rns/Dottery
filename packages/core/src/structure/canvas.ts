@@ -57,6 +57,8 @@ function shift(sprite: Sprite, dx: number, dy: number): void {
 }
 
 export function applyCanvasCommand(project: Project, sprite: Sprite, command: CanvasCommand): void {
+  if (sprite.tilemaps?.length && command.type !== "MergeDown")
+    throw new Error(`${command.type} is not supported for sprites with tilemaps`);
   switch (command.type) {
     case "MergeDown": {
       const upper = findLayer(sprite, command.params.layerId);

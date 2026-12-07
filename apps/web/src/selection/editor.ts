@@ -554,7 +554,7 @@ export function createSelectionEditor(options: SelectionEditorOptions): Selectio
             },
           ]);
         } else {
-          const created = createSprite({
+          const created: Omit<ReturnType<typeof createSprite>, "tilemaps"> = createSprite({
             width: clip.content.width,
             height: clip.content.height,
             paletteId: palette.id,

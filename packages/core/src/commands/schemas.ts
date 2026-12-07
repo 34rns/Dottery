@@ -15,7 +15,9 @@ import {
   paletteSchema,
   pixelBufferSchema,
   rgbaSchema,
+  tileRefSchema,
 } from "../model/schemas.js";
+import { serializedTilemapSchema } from "../model/serialization.js";
 import { validatePaletteOperation } from "../palette/index.js";
 import { validateMask } from "../raster/pattern.js";
 import { deserializeSelection, type SerializedSelection } from "../selection/index.js";
@@ -123,6 +125,20 @@ const shapeParams = z.strictObject({
   options: shape.optional(),
 });
 export const paramSchemas = {
+  SetTilemap: z.strictObject({ spriteId: idSchema, map: serializedTilemapSchema }),
+  StampTiles: z.strictObject({
+    spriteId: idSchema,
+    layerId: idSchema,
+    cells: z
+      .array(z.strictObject({ x: coordinate, y: coordinate, ref: tileRefSchema.nullable() }))
+      .max(65536),
+  }),
+  SetTile: z.strictObject({
+    spriteId: idSchema,
+    layerId: idSchema,
+    tileIndex: z.number().int().min(0).max(4095),
+    buffer: bufferSchema,
+  }),
   ImportSpriteSheet: importSpriteSheetParamsSchema,
   ...structureParamSchemas,
   SetPixels: z.strictObject({
@@ -239,6 +255,11 @@ export type DrawingCommandData = Exclude<
   | PixelColorCommandData
   | ImportSpriteSheetCommandData
   | { type: "Transform" }
+  | TilemapCommandData
+>;
+export type TilemapCommandData = Extract<
+  LeafCommandData,
+  { type: "SetTilemap" | "StampTiles" | "SetTile" }
 >;
 export type { ImportSpriteSheetCommandData } from "../formats/slice-schemas.js";
 export type { StructureCommandData } from "../structure/schemas.js";

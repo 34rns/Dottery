@@ -4,6 +4,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "@dottery/core/tilemap": fileURLToPath(
+        new URL("./packages/core/src/tilemap/index.ts", import.meta.url),
+      ),
       "@dottery/core/timeline": fileURLToPath(
         new URL("./packages/core/src/timeline/index.ts", import.meta.url),
       ),

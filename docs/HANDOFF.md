@@ -1,28 +1,24 @@
 ---
 name: dottery-handoff
-description: P13 complete reviewed repaired and published; P14 awaits authorization
+description: P14 complete and verified; final documentation audit and authorized publication remain
 tags: [dottery, handoff, continuity]
 updated: 2026-12-07
 ---
 # Handoff
 
-P13 is complete, reviewed, repaired and published on `main` as code `70f862a69cd57708ef6122fba0e54d7fdb657093`, including reviewed P12 code `2628c15`. Local Git, remote main and GitHub's Git-ref API match exactly at the clean publication boundary. All39published candidate hashes match the final audited content. This follow-up records publication only; product/test/build bytes are unchanged.
+P14 is implemented and verified on `p14/tilemap-import`, based on published P13 record `bf8881d5bdf4e7172c2b5b2d52bc5e9e5716a33d`. The restored user instruction authorizes finishing, committing and pushing P14. P15 requires separate explicit advancement.
 
-**Authorization:** the resumed P13 work and reviewed publication are finished. Stop before P14 and await explicit advancement. Never publish local Brain, machine artifacts or credentials.
+## Current state
 
-## Verified state
-
-- Frame/cel/tag timeline tools, duration ranges, drag/keyboard reorder, reverse/ping-pong/integer tween, RAF/tag/loop/speed playback, per-layer under/over onion skins and floating1/2/4preview integrate with frame-aware targets and shared History. No dependency or core implementation change; existing timeline helpers gain a public subpath.
-- Final1558unit tests/59files,81Chromiumcases,lint191,native root/all-package typechecks,fivebuilds,frozenignore-scriptsinstall and built timeline/42factory imports pass. Actual desktop/375pxrenders inspected; in-app console has no errors. Vite635.53kBchunk warning remains.
-- Independent review reproduced transform/duration dialogs editing later playback frames and removed selected tags breaking Play. Main observed all3regressionsRED, repaired them, and passed the full81suite. Existing skip-link case caught Enter intercepting links and also passes after repair. No finding deferred; no independent post-repair source acceptance invented. Details: [[TESTING]], KI-034–036.
+- Optional static tilemaps,45registryfactories, exact deduplication/transforms/exports, native/snapshot/compositor/color integration, tileset panel/stamp Tool and PNG slice-preview import are implemented. No dependency was added. See D-043 and [[2026-12-07-p14-tilemap-import]].
+- Fresh main verification: `pnpm test`1,605tests/63files; `pnpm --filter @dottery/web test:e2e`88Chromiumcases; `pnpm lint`207files; native `pnpm typecheck`; all five `pnpm build` targets; frozen ignore-scripts install; built45factory/tile/native/PNG/Tiled probes pass.26document metadata/links, parity/prompt,50path/credential scans and222ES-onlyproduction inputs/124outputs pass.
+- Recovered implementers and reviewers are finished. The import timeout was a concurrent Vite-cache collision, repaired with a private temporary cache; pending-read numeric fields and fractional-DPR preview regressions also pass.29of30original reviewed production/config hashes match; narrow final review accepts the sole production change and updated lifecycle test. No material source finding remains.
+- Initial documentation audit required six factual corrections; those are applied. Final documentation re-audit is pending. Main inspected saved desktop/375px import screenshots; earlier in-app tileset/modal inspection and console checks passed. No P14 commit or publication is claimed yet.
 
 ## Exact next step
 
-1. Wait for the user to explicitly authorize P14. No implementation, source-review or documentation worker remains active.
-2. On advancement, run the session-start protocol and follow [[PROMPT_PACK]] P14 only. Do not repeat P13 implementation/reviews/publication.
+Accept or repair the bounded documentation re-audit. Review/stage only P14 files, commit, fast-forward main and push under the existing authorization. Verify exact local/remote/GitHub SHA and a clean tree, record publication in repository/private handoffs, then stop before P15. Do not ask again to advance P14.
 
-Final independent documentation audit accepted all39candidate hashes and13changed Markdown files without a required correction. It checked25metadata records,240wikilinks,12local targets,twoanchors,agent parity and unchanged prompt/headless implementations. Execution results were reused; it did not reaccept source after repairs. Main checks this status-only publication delta. [[2026-12-07-p13-timeline-animation]] and [[TESTING]] own the evidence and limits.
+Physical hardware, other browser engines and maximum-document latency/heap remain unverified. Vite reports a670.23kBminified chunk warning. Saving/autosave are later prompts; reload discards unsaved edits. Tilemaps share a static grid across frames; resize/scale/trim/flatten reject tilemap payloads explicitly.
 
-Commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @dottery/web test:e2e`. Existing `pnpm dev` serves5173; Playwright owns4173. Reload discards unsaved edits; save/autosave are later scope. Other engines, physical input/display changes, maximum-document latency and peak heap remain unverified.
-
-Related: [[TASKS]], [[TESTING]], [[DECISIONS]], [[KNOWN_ISSUES]], [[2026-12-07-p13-timeline-animation]].
+Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[TESTING]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

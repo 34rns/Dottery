@@ -27,6 +27,7 @@ import {
   type StructureCommandData,
 } from "./schemas.js";
 import { resolveTarget, targetKey } from "./target.js";
+import { applyTilemapCommand } from "./tilemap.js";
 import { transformCommand } from "./transform.js";
 
 export type Command = CommandData & { apply(project: Project): Patch };
@@ -62,6 +63,15 @@ function applyCommand(project: Project, data: CommandData): Patch {
     if (command.type === "ImportSpriteSheet") {
       structural = true;
       applyImportSpriteSheet(working, command);
+      return;
+    }
+    if (
+      command.type === "SetTilemap" ||
+      command.type === "SetTile" ||
+      command.type === "StampTiles"
+    ) {
+      structural = true;
+      applyTilemapCommand(working, command);
       return;
     }
     if (isStructuralColorCommand(command)) {
@@ -212,6 +222,9 @@ export function deserializeCommand(json: string): Command {
 }
 
 export const registry: Readonly<Record<CommandType, (params: unknown) => Command>> = Object.freeze({
+  SetTilemap: (params: unknown) => createCommand({ type: "SetTilemap", params }),
+  StampTiles: (params: unknown) => createCommand({ type: "StampTiles", params }),
+  SetTile: (params: unknown) => createCommand({ type: "SetTile", params }),
   SetSpriteProperties: (params: unknown) => createCommand({ type: "SetSpriteProperties", params }),
   ImportSpriteSheet: (params: unknown) => createCommand({ type: "ImportSpriteSheet", params }),
   SetPixels: (params: unknown) => createCommand({ type: "SetPixels", params }),

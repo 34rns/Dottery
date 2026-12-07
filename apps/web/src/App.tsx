@@ -4,6 +4,7 @@ import { type RasterImage, renderFrames } from "@dottery/core/formats";
 import { findNearestColor } from "@dottery/core/palette";
 import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
 import type { TileMode } from "@dottery/core/symmetry";
+import type { TileRef } from "@dottery/core/tilemap";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimationPreview } from "./animation/AnimationPreview.js";
 import { OnionControls } from "./animation/OnionControls.js";
@@ -16,6 +17,7 @@ import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
 import { Icon } from "./Icon.js";
 import { IntegerField } from "./IntegerField.js";
+import { SpriteSheetImport } from "./import/SpriteSheetImport.js";
 import { ColorPanel, PalettePanel } from "./panels/ColorPalettePanels.js";
 import { plainRgba, recentColors } from "./panels/color-palette.js";
 import { LayersPanel } from "./panels/LayersPanel.js";
@@ -32,6 +34,8 @@ import {
 import { createSelectionTool } from "./selection/tools.js";
 import type { SelectionToolName } from "./selection/types.js";
 import { ToolControls } from "./ToolControls.js";
+import { createTileStampTool } from "./tilemap/stamp.js";
+import { TilesetPanel } from "./tilemap/TilesetPanel.js";
 import { createDrawingTool } from "./tools/drawing.js";
 import type { Tool, ToolSettings } from "./tools/types.js";
 
@@ -48,6 +52,14 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   );
   const [history] = useState(() => new History(project));
   const [revision, setRevision] = useState(0);
+  const [importOpen, setImportOpen] = useState(false);
+  const [stampMode, setStampMode] = useState(false);
+  const [tileSelection, setTileSelection] = useState<TileRef>({
+    tileIndex: 0,
+    flipX: false,
+    flipY: false,
+    rotate90: false,
+  });
   const [editError, setEditError] = useState<string | null>(null);
   const [activeTarget, setActiveTarget] = useState<CelTarget | null>(null);
   const [selectedFrame, setSelectedFrame] = useState(0);
@@ -126,6 +138,14 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
       : undefined
     : (sprite?.layers.find((layer) => layer.type === "image") ?? sprite?.layers[0]);
   const palette = project.palettes.find((item) => item.id === sprite?.paletteId);
+  const activeMap = sprite?.tilemaps?.find((map) => map.layerId === activeLayer?.id);
+  const selectedTile: TileRef = {
+    ...tileSelection,
+    tileIndex: Math.max(0, Math.min(tileSelection.tileIndex, (activeMap?.tiles.length ?? 1) - 1)),
+    rotate90: tileSelection.rotate90 && activeMap?.tileWidth === activeMap?.tileHeight,
+  };
+  const tileSelectionRef = useRef(selectedTile);
+  tileSelectionRef.current = selectedTile;
   useEffect(() => {
     void revision;
     if (tagName && !sprite?.tags.some((tag) => tag.name === tagName)) setTagName("");
@@ -223,6 +243,8 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     editor.select(null);
     actionVersion.current++;
     if (sprite) {
+      setStampMode(sprite.layers.find((layer) => layer.id === layerId)?.type === "tilemap");
+      setSelectionTool(null);
       setSelectedFrame(index);
       setActiveTarget({ spriteId: sprite.id, layerId, frameIndex: index });
     }
@@ -251,6 +273,21 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           })
         : null,
     [project, sprite, cel, frameIndex, settings, commit, pick, editor],
+  );
+  const tileStampTool = useMemo(
+    () =>
+      sprite && activeMap
+        ? createTileStampTool({
+            project,
+            spriteId: sprite.id,
+            layerId: activeMap.layerId,
+            frameIndex,
+            getRef: () => tileSelectionRef.current,
+            commit,
+            error: setEditError,
+          })
+        : null,
+    [project, sprite, activeMap, frameIndex, commit],
   );
   const selecting = useMemo(
     () =>
@@ -362,7 +399,9 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
       ? axisTool
       : selectionTool === "zoom"
         ? zoomTool
-        : (selecting ?? drawingTool);
+        : stampMode && activeMap
+          ? tileStampTool
+          : (selecting ?? drawingTool);
   const tool = useMemo<Tool | null>(
     () =>
       baseTool
@@ -708,14 +747,25 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           <h1>Dottery</h1>
         </div>
         <nav aria-label="Application menu" className="application-menu">
-          <button
-            type="button"
-            disabled
-            className="future-menu"
-            title="File operations are not available in this view"
-          >
-            File
-          </button>
+          <details className="menu-popover">
+            <summary>File</summary>
+            <div className="menu-content">
+              <button
+                type="button"
+                disabled={!sprite}
+                onClick={(event) => {
+                  playback.pause();
+                  tool?.cancel();
+                  editor.select(null);
+                  actionVersion.current++;
+                  setImportOpen(true);
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                Import sprite sheet
+              </button>
+            </div>
+          </details>
           <EditActions
             enabled={!!cel}
             undo={history.undoCount > 0}
@@ -820,7 +870,15 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
               tool?.cancel();
               editor.select(null);
               actionVersion.current++;
-              setActiveTarget({ spriteId: event.currentTarget.value, layerId: "", frameIndex: 0 });
+              const next = project.sprites.find((item) => item.id === event.currentTarget.value);
+              const layer = next?.layers.find((item) => item.type === "image") ?? next?.layers[0];
+              setStampMode(layer?.type === "tilemap");
+              setSelectionTool(null);
+              setActiveTarget({
+                spriteId: event.currentTarget.value,
+                layerId: layer?.id ?? "",
+                frameIndex: 0,
+              });
             }}
           >
             {project.sprites.map((item) => (
@@ -830,7 +888,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             ))}
           </select>
         ) : null}
-        {sprite && sprite.layers.filter((layer) => layer.type === "image").length > 1 ? (
+        {sprite && sprite.layers.length > 1 ? (
           <select
             aria-label="Active layer"
             value={activeLayer?.id ?? ""}
@@ -932,15 +990,16 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         ).map(([icon, label]) => (
           <button
             key={label}
-            className={`tool-button${!selectionTool && settings.name === icon ? " selected" : ""}`}
+            className={`tool-button${!stampMode && !selectionTool && settings.name === icon ? " selected" : ""}`}
             type="button"
             aria-label={label}
-            aria-pressed={!selectionTool && settings.name === icon}
-            disabled={!cel}
+            aria-pressed={!stampMode && !selectionTool && settings.name === icon}
+            disabled={icon === "pan" ? !sprite : !cel}
             title={label}
             onClick={() => {
               tool?.cancel();
               actionVersion.current++;
+              setStampMode(false);
               setSelectionTool(null);
               setSettings((previous) => ({ ...previous, name: icon }));
             }}
@@ -948,6 +1007,21 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             <Icon name={icon} />
           </button>
         ))}
+        <button
+          type="button"
+          className={`tool-button${stampMode && activeMap ? " selected" : ""}`}
+          aria-label="Tile stamp"
+          aria-pressed={stampMode && !!activeMap}
+          disabled={!activeMap}
+          title="Tile stamp"
+          onClick={() => {
+            tool?.cancel();
+            setStampMode(true);
+            setSelectionTool(null);
+          }}
+        >
+          <Icon name="grid" />
+        </button>
         <span className="tool-divider" />
         {(
           [
@@ -1083,6 +1157,35 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         </div>
         <PanelDock
           panels={[
+            {
+              id: "tileset",
+              title: "Tileset",
+              content:
+                sprite && palette ? (
+                  <TilesetPanel
+                    sprite={sprite}
+                    palette={palette}
+                    layerId={activeLayer?.id}
+                    frameIndex={frameIndex}
+                    revision={revision}
+                    primary={plainRgba(settings.primary)}
+                    selection={selectedTile}
+                    onSelection={(ref) => {
+                      toolRef.current?.cancel();
+                      setTileSelection(ref);
+                    }}
+                    onCommand={panelCommand}
+                    onLayer={selectLayer}
+                    onStamp={() => {
+                      playback.pause();
+                      toolRef.current?.cancel();
+                      setStampMode(true);
+                      setSelectionTool(null);
+                    }}
+                    error={setEditError}
+                  />
+                ) : null,
+            },
             {
               id: "tools",
               title: "Tools and view",
@@ -1357,6 +1460,23 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           ]}
         />
       </aside>
+
+      {importOpen && sprite ? (
+        <SpriteSheetImport
+          project={project}
+          spriteId={sprite.id}
+          layerId={activeLayer?.type === "image" ? activeLayer.id : undefined}
+          revision={revision}
+          onCommand={panelCommand}
+          onActivate={(target) => {
+            setActiveTarget(target);
+            setSelectedFrame(target.frameIndex);
+            setStampMode(false);
+            setSelectionTool(null);
+          }}
+          onClose={() => setImportOpen(false)}
+        />
+      ) : null}
 
       <section className="timeline-area" aria-label="Timeline">
         <div className="timeline-heading">

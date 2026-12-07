@@ -6,6 +6,20 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P14 recovered and verified after final import repairs
+
+- **Recovery:** resumed the named P14 session at its provider turn limit. Both implementers, source reviewer and initial documentation auditor had finished; no implementation was duplicated. P14 remains the single authorized task; stop before P15.
+- **Changed:** corrected README/architecture/conventions for tile rendering, combined native cel/tile budgets, compositor scratch, public API subpaths and historical counts/scopes; updated tasks/testing/handoff/known issues and the P14 plan. The recovered import worker's loading guard and private Vite cache remain intact.
+- **Verified:** fresh1,605tests/63files,88Chromiumcases,lint207,native root/all-package typechecks,fivebuilds,frozenignore-scriptsinstall and built45factory/tile/native/PNG/Tiled probes pass.26document metadata/link checks, agent parity, prompt integrity,50path/credential scans and222ES-only production inputs/124outputs pass. Main inspected saved desktop/375px import renders; a narrow read-only final repair review finds no material issue. Vite retains a670.23kBchunk warning; physical hardware/other engines/maximum latency/heap remain unverified.
+- **Next:** complete documentation re-audit, review staged task files, commit/fast-forward main/push, verify exact local/remote/GitHub SHA and clean tree, then stop. No P14 publication is yet claimed.
+
+## 2026-12-07: P14 authorized and integrated; verification active
+
+- **Recovery:** resumed the named P13 session after its provider turn limit. Its remaining publication recordbf8881dwas already committed; main reviewed/pushed it and verified exact remote/GitHub SHA. Current user explicitly authorizes P14; stop before P15.
+- **Changed:** D-043/[[2026-12-07-p14-tilemap-import]], optional tilemaps,45commands, exact transforms/dedupe/PNG-GID exports, native/snapshot/compositor/color/layer integration, tileset panel/stamp Tool and PNG slice-preview import. Existing clipboard-to-sprite type annotation adapts to optional tilemap data. No new dependency.
+- **Evidence so far:**1558startup tests pass;31focused import/stamp tests,sevennewChromiumworkflows,lint207,nativefulltypecheck,fivebuilds,built45factory/tile/native/PNG/Tiled imports and26documentchecks pass. Main observed/fixed strict RasterImage PNG export and unnecessary resize during frame append. Current full unit run1603passes/oneisolatedimportlifecycle timeout; worker diagnoses it. Full88browser and independent source review are active. No P14 completion/publication claim.
+- **Next:** finish regression/whole-suite/review, inspect final renders, update canonical/private closeout, explicitly stage/review/commit/push P14 and verify exact remoteSHA/clean tree. Physical hardware/other engines/maximum latency/heap remain unverified.
+
 ## 2026-12-07: P13 publication verified
 
 - **Published:** reviewed code `70f862a69cd57708ef6122fba0e54d7fdb657093`, including P12code2628c15, was fast-forwarded to main and pushed. Local Git, remote main and GitHub's Git-ref API match exactly; the publication boundary is clean. All39published candidate hashes match the final audit.

@@ -1,3 +1,4 @@
+import { cloneBuffer } from "../model/clone.js";
 import type { Project, Sprite } from "../model/schemas.js";
 import {
   duplicateCels,
@@ -38,6 +39,7 @@ export function applyLayerCommand(project: Project, sprite: Sprite, command: Lay
       if (ids.size === sprite.layers.length) throw new RangeError("Cannot remove the final layer");
       removeCels(sprite, new Set(sprite.cels.filter((cel) => ids.has(cel.layerId))));
       sprite.layers = sprite.layers.filter((layer) => !ids.has(layer.id));
+      if (sprite.tilemaps) sprite.tilemaps = sprite.tilemaps.filter((map) => !ids.has(map.layerId));
       break;
     }
     case "DuplicateLayer": {
@@ -77,6 +79,17 @@ export function applyLayerCommand(project: Project, sprite: Sprite, command: Lay
       const last = sprite.layers.indexOf(lastLayer);
       sprite.layers.splice(last + 1, 0, ...copies);
       sprite.cels.push(...cels);
+      if (sprite.tilemaps)
+        sprite.tilemaps.push(
+          ...sprite.tilemaps
+            .filter((tilemap) => selected.has(tilemap.layerId))
+            .map((tilemap) => ({
+              ...tilemap,
+              layerId: mapped(tilemap.layerId),
+              tiles: tilemap.tiles.map(cloneBuffer),
+              cells: tilemap.cells.map((ref) => (ref ? { ...ref } : null)),
+            })),
+        );
       break;
     }
     case "RenameLayer":

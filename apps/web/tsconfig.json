@@ -5,6 +5,7 @@
     "jsx": "react-jsx",
     "types": ["vite/client", "node"],
     "paths": {
+      "@dottery/core/tilemap": ["../../packages/core/src/tilemap/index.ts"],
       "@dottery/core": ["../../packages/core/src/index.ts"],
       "@dottery/core/commands": ["../../packages/core/src/commands/index.ts"],
       "@dottery/core/raster": ["../../packages/core/src/raster/index.ts"],

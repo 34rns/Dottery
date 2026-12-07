@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./tilemap": {
+      "types": "./dist/tilemap/index.d.ts",
+      "import": "./dist/tilemap/index.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"

@@ -79,6 +79,87 @@ export const pixelBufferSchema = z.discriminatedUnion("colorMode", [
 ]);
 export type PixelBuffer = z.infer<typeof pixelBufferSchema>;
 
+export const MAX_TILEMAP_TILES = 4096;
+export const MAX_TILEMAP_CELLS = 1_048_576;
+export const MAX_TILEMAP_BYTES = MAX_BUFFER_BYTES;
+export const tileRefSchema = z.strictObject({
+  tileIndex: nonnegative.max(MAX_TILEMAP_TILES - 1),
+  flipX: z.boolean(),
+  flipY: z.boolean(),
+  rotate90: z.boolean(),
+});
+export type TileRef = z.infer<typeof tileRefSchema>;
+export const tilemapFields = {
+  layerId: idSchema,
+  tileWidth: dimensionSchema,
+  tileHeight: dimensionSchema,
+  columns: dimensionSchema,
+  rows: dimensionSchema,
+  cells: z.array(tileRefSchema.nullable()).max(MAX_TILEMAP_CELLS),
+};
+export function validateTilemapLayout(
+  map: {
+    tileWidth: number;
+    tileHeight: number;
+    columns: number;
+    rows: number;
+    tiles: readonly { width: number; height: number; colorMode: ColorMode }[];
+    cells: readonly (TileRef | null)[];
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const invalid = (message: string) => ctx.addIssue({ code: "custom", message });
+  if (map.columns * map.tileWidth > MAX_DIMENSION || map.rows * map.tileHeight > MAX_DIMENSION)
+    invalid("Tilemap raster dimensions exceed 2048");
+  if (map.cells.length !== map.columns * map.rows)
+    invalid("Tilemap cells must match grid dimensions");
+  let bytes = 0;
+  for (const tile of map.tiles) {
+    if (tile.width !== map.tileWidth || tile.height !== map.tileHeight)
+      invalid("Tile dimensions must match tilemap");
+    if (tile.colorMode !== map.tiles[0]?.colorMode) invalid("Tile modes must match");
+    bytes += tile.width * tile.height * (tile.colorMode === "rgba" ? 4 : 1);
+  }
+  if (bytes > MAX_TILEMAP_BYTES) invalid("Tilemap tile payload exceeds 16 MiB");
+  for (const ref of map.cells) {
+    if (ref && ref.tileIndex >= map.tiles.length) invalid("Tile reference does not exist");
+    if (ref?.rotate90 && map.tileWidth !== map.tileHeight)
+      invalid("Rotation requires square tiles");
+  }
+}
+export const tilemapSchema = z
+  .strictObject({
+    ...tilemapFields,
+    tiles: z.array(pixelBufferSchema).max(MAX_TILEMAP_TILES),
+  })
+  .superRefine(validateTilemapLayout);
+export type Tilemap = z.infer<typeof tilemapSchema>;
+export function validateTilemapTotals(
+  sprites: readonly {
+    tilemaps?:
+      | readonly {
+          cells: readonly unknown[];
+          tiles: readonly { width: number; height: number; colorMode: ColorMode }[];
+        }[]
+      | undefined;
+  }[],
+  ctx: z.RefinementCtx,
+): void {
+  let bytes = 0;
+  let cells = 0;
+  for (const sprite of sprites)
+    for (const map of sprite.tilemaps ?? []) {
+      cells += map.cells.length;
+      for (const tile of map.tiles)
+        bytes += tile.width * tile.height * (tile.colorMode === "rgba" ? 4 : 1);
+    }
+  if (bytes > 64 * 1024 * 1024 || cells > MAX_TILEMAP_CELLS)
+    ctx.addIssue({
+      code: "custom",
+      message: "Aggregate tilemap payload exceeds 64 MiB or 1048576 cells",
+    });
+}
+
 export const blendModeSchema = z.enum([
   "normal",
   "multiply",
@@ -143,7 +224,10 @@ export const spriteBaseSchema = z.strictObject({
     offsetY: integer,
   }),
 });
-const spriteShape = spriteBaseSchema.extend({ cels: z.array(celSchema) });
+const spriteShape = spriteBaseSchema.extend({
+  cels: z.array(celSchema),
+  tilemaps: z.array(tilemapSchema).max(4096).optional(),
+});
 export type Sprite = z.infer<typeof spriteShape>;
 
 export function celKey(cel: CelLink): string {
@@ -168,6 +252,7 @@ function claimBytes(ranges: ByteRanges, data: Uint8Array | Uint8ClampedArray): b
 
 export const spriteSchema = spriteShape
   .superRefine((sprite, ctx) => {
+    validateTilemapTotals([sprite], ctx);
     const layers = new Map(sprite.layers.map((layer) => [layer.id, layer]));
     if (layers.size !== sprite.layers.length) issue(ctx, ["layers"], "Layer IDs must be unique");
     for (const [index, layer] of sprite.layers.entries()) {
@@ -201,6 +286,18 @@ export const spriteSchema = spriteShape
     if (cels.size !== sprite.cels.length)
       issue(ctx, ["cels"], "Only one cel per layer/frame is allowed");
     const ownedData: ByteRanges = new Map();
+    const mappedLayers = new Set<string>();
+    for (const [index, map] of (sprite.tilemaps ?? []).entries()) {
+      const prefix = ["tilemaps", index];
+      if (layers.get(map.layerId)?.type !== "tilemap" || mappedLayers.has(map.layerId))
+        issue(ctx, prefix, "Tilemap must reference a unique tilemap layer");
+      mappedLayers.add(map.layerId);
+      for (const tile of map.tiles) {
+        if (tile.colorMode !== sprite.colorMode) issue(ctx, prefix, "Tile mode must match sprite");
+        if (!claimBytes(ownedData, tile.data))
+          issue(ctx, prefix, "Tiles must own independent mutable bytes");
+      }
+    }
     for (const [index, cel] of sprite.cels.entries()) {
       const prefix = ["cels", index];
       if (layers.get(cel.layerId)?.type !== "image")
@@ -257,6 +354,7 @@ export const projectBaseSchema = z.strictObject({
 export const projectSchema = projectBaseSchema
   .extend({ sprites: z.array(spriteSchema) })
   .superRefine((project, ctx) => {
+    validateTilemapTotals(project.sprites, ctx);
     if (Date.parse(project.updatedAt) < Date.parse(project.createdAt))
       issue(ctx, ["updatedAt"], "Update time must not precede creation time");
     const ids = new Set<string>([project.id]);
@@ -303,6 +401,18 @@ export const projectSchema = projectBaseSchema
           }
         }
       }
+      for (const [mapIndex, map] of (sprite.tilemaps ?? []).entries())
+        for (const tile of map.tiles) {
+          const path = ["sprites", index, "tilemaps", mapIndex];
+          if (!claimBytes(ownedData, tile.data))
+            issue(ctx, path, "Tiles must own independent bytes across sprites and cels");
+          if (
+            tile.colorMode === "indexed" &&
+            palette &&
+            tile.data.some((color) => color >= palette.colors.length)
+          )
+            issue(ctx, path, "Tile index exceeds palette size");
+        }
     }
   });
 export type Project = z.infer<typeof projectSchema>;

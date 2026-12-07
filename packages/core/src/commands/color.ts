@@ -16,7 +16,7 @@ import type {
   PixelColorCommandData,
   StructuralColorCommandData,
 } from "./schemas.js";
-import { resolveTarget } from "./target.js";
+import { isLocked, resolveTarget } from "./target.js";
 
 export function isStructuralColorCommand(
   command: LeafCommandData,
@@ -68,9 +68,12 @@ function automaticMap(
 ): number[] {
   transparentZero(palette);
   const used = new Set<number>();
-  for (const sprite of sprites)
+  for (const sprite of sprites) {
     for (const cel of sprite.cels)
       if (!cel.linkedTo) for (const index of cel.buffer.data) used.add(index);
+    for (const map of sprite.tilemaps ?? [])
+      for (const tile of map.tiles) for (const index of tile.data) used.add(index);
+  }
   const visible = palette.colors.flatMap((color, index) =>
     index !== 0 && color.a > 0 ? [{ color, index }] : [],
   );
@@ -110,6 +113,18 @@ function mapOwners(
       if (!buffer) throw new Error("Linked owner does not exist");
       cel.buffer = buffer;
     }
+  for (const map of sprite.tilemaps ?? [])
+    map.tiles = map.tiles.map((tile) => transform(tile, map.layerId, -1));
+}
+
+function requireWritableOwner(
+  project: Project,
+  sprite: Sprite,
+  layerId: string,
+  frameIndex: number,
+): void {
+  if (frameIndex >= 0) resolveTarget(project, { spriteId: sprite.id, layerId, frameIndex });
+  else if (isLocked(sprite, layerId)) throw new Error("Tilemap layer is locked");
 }
 
 function remapSprite(
@@ -132,7 +147,7 @@ function remapSprite(
       // Index zero always resolves to transparent black, independent of palette RGB.
       return index !== destination || (index !== 0 && !equal(oldColor, color));
     });
-    if (changed) resolveTarget(project, { spriteId: sprite.id, layerId, frameIndex });
+    if (changed) requireWritableOwner(project, sprite, layerId, frameIndex);
     return map ? remapIndexed(buffer, map) : buffer;
   });
 }
@@ -194,7 +209,7 @@ export function applyStructuralColorCommand(
         }
       } else {
         mapOwners(sprite, (buffer, layerId, frameIndex) => {
-          resolveTarget(project, { spriteId: sprite.id, layerId, frameIndex });
+          requireWritableOwner(project, sprite, layerId, frameIndex);
           return buffer.colorMode === "rgba"
             ? rgbaToIndexed(buffer, palette, { dither: command.params.dither ?? false })
             : indexedToRgba(buffer, oldPalette);

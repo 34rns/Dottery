@@ -114,6 +114,40 @@ describe("commands and deterministic sparse patches", () => {
     const inputs = [
       pixels(),
       {
+        type: "SetTilemap",
+        params: {
+          spriteId: "sprite",
+          map: {
+            layerId: "tiles",
+            tileWidth: 1,
+            tileHeight: 1,
+            columns: 1,
+            rows: 1,
+            tiles: [serializeBuffer(createIndexedBuffer(1, 1, new Uint8Array([1])))],
+            cells: [{ tileIndex: 0, flipX: false, flipY: false, rotate90: false }],
+          },
+        },
+      },
+      {
+        type: "StampTiles",
+        params: {
+          spriteId: "sprite",
+          layerId: "tiles",
+          cells: [
+            { x: 0, y: 0, ref: { tileIndex: 0, flipX: false, flipY: false, rotate90: false } },
+          ],
+        },
+      },
+      {
+        type: "SetTile",
+        params: {
+          spriteId: "sprite",
+          layerId: "tiles",
+          tileIndex: 0,
+          buffer: serializeBuffer(createIndexedBuffer(1, 1, new Uint8Array([1]))),
+        },
+      },
+      {
         type: "DrawLine",
         params: {
           target,
@@ -273,6 +307,25 @@ describe("commands and deterministic sparse patches", () => {
       const a = sample();
       const b = sample();
       for (const project of [a, b]) {
+        if (["SetTilemap", "StampTiles", "SetTile"].includes(input.type)) {
+          project.sprites[0]!.layers.push(createLayer({ id: "tiles", type: "tilemap" }));
+          if (input.type !== "SetTilemap")
+            createCommand({
+              type: "SetTilemap",
+              params: {
+                spriteId: "sprite",
+                map: {
+                  layerId: "tiles",
+                  tileWidth: 1,
+                  tileHeight: 1,
+                  columns: 1,
+                  rows: 1,
+                  tiles: [serializeBuffer(createIndexedBuffer(1, 1))],
+                  cells: [null],
+                },
+              },
+            }).apply(project);
+        }
         if (input.type === "EditTag" || input.type === "DeleteTag")
           project.sprites[0]!.tags = [createTag({ name: "run", from: 0, to: 1 })];
         if (input.type === "MergeDown")

@@ -29,7 +29,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P11 | Selection and transform tools UI | | Add selection/move/clipboard/transform tools, symmetry controls, and tiled drawing. |
 | [x] | P12 | Color, layers, palette panels | | Build editable color/palette/layer/properties panels with command-backed state. |
 | [x] | P13 | Timeline and animation playback | | Build cel timeline, tags, frame editing, onion skins, playback, and previews. |
-| [ ] | P14 | Tilemap and sprite-sheet import | | Add tilesets/tilemaps, deduplication/export, and a slice-preview import dialog. |
+| [x] | P14 | Tilemap and sprite-sheet import | | Add tilesets/tilemaps, deduplication/export, and a slice-preview import dialog. |
 | [ ] | P15 | Export dialog and settings | | Expose encoders, export previews, native save, clipboard, and persistent settings. |
 | [ ] | P16 | Shortcuts, autosave, performance | | Add remappable shortcuts, crash recovery, dirty updates, and measured benchmarks. |
 | [ ] | P17 | Daemon and live sync | | Implement localhost project ownership, HTTP/WebSocket commands, revisions, and resync. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P13, reviewed/repaired/published as code70f862a on main, including P12code2628c15. Exact local/remote/GitHub SHA and clean publication boundary verified. Final1558unit tests/59files,81Chromiumtests,lint191,native typechecks,fivebuilds,frozeninstall and built timeline imports/42factories pass. Final documentation audit accepts39hashes/25metadata records without required corrections. See [[2026-12-07-p13-timeline-animation]]. Stop before P14 and wait for explicit advancement; [[HANDOFF]] owns continuation.
+Current completed task: P14 on `p14/tilemap-import`, with 1,605 tests, 88 Chromium cases and all workspace checks passing. Final documentation audit and reviewed commit/publication remain. P15 is gated. See [[2026-12-07-p14-tilemap-import]] and [[HANDOFF]] for exact continuation; a resume request does not authorize P15.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

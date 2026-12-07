@@ -19,7 +19,7 @@ export function encodeBase64(bytes: Uint8Array | Uint8ClampedArray): string {
   return result;
 }
 
-export function decodeBase64(text: string, byteLength: number): Uint8Array {
+function scanBase64(text: string, byteLength: number, result?: Uint8Array): void {
   if (
     !Number.isSafeInteger(byteLength) ||
     byteLength < 0 ||
@@ -32,7 +32,6 @@ export function decodeBase64(text: string, byteLength: number): Uint8Array {
     const code = text.charCodeAt(offset);
     return code < lookup.length ? (lookup[code] ?? -1) : -1;
   };
-  const result = new Uint8Array(byteLength);
   let output = 0;
   for (let i = 0; i < text.length; i += 4) {
     const a = value(i);
@@ -54,9 +53,22 @@ export function decodeBase64(text: string, byteLength: number): Uint8Array {
     ) {
       throw new Error("Base64 must use canonical alphabet and padding");
     }
-    result[output++] = (a << 2) | (b >> 4);
-    if (expected > 1) result[output++] = ((b & 15) << 4) | (c >> 2);
-    if (expected > 2) result[output++] = ((c & 3) << 6) | d;
+    if (result) {
+      result[output] = (a << 2) | (b >> 4);
+      if (expected > 1) result[output + 1] = ((b & 15) << 4) | (c >> 2);
+      if (expected > 2) result[output + 2] = ((c & 3) << 6) | d;
+    }
+    output += expected;
   }
+}
+
+export function validateBase64(text: string, byteLength: number): void {
+  scanBase64(text, byteLength);
+}
+
+export function decodeBase64(text: string, byteLength: number): Uint8Array {
+  validateBase64(text, byteLength);
+  const result = new Uint8Array(byteLength);
+  scanBase64(text, byteLength, result);
   return result;
 }

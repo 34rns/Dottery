@@ -15,6 +15,7 @@ export function cloneBuffer(buffer: PixelBuffer): PixelBuffer {
 }
 
 function copySpriteBytes(sprite: Sprite): Sprite {
+  for (const map of sprite.tilemaps ?? []) map.tiles = map.tiles.map(cloneBuffer);
   const copies = new Map<PixelBuffer, PixelBuffer>();
   for (const cel of sprite.cels) {
     let buffer = copies.get(cel.buffer);

@@ -12,9 +12,11 @@ import {
   rgbaSchema,
   type Sprite,
   spriteSchema,
+  type Tilemap,
 } from "../model/schemas.js";
 import { compositeUnchecked } from "../raster/blend.js";
 import { integer, roundRatio } from "../raster/internal.js";
+import { renderTilemap } from "../tilemap/index.js";
 import { getLayerVersion } from "./versions.js";
 
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -40,6 +42,7 @@ export type CompositeOptions = z.infer<typeof optionsSchema>;
 interface RenderNode {
   layer: Layer;
   cel: Cel | undefined;
+  tilemap: Tilemap | undefined;
   children: RenderNode[];
   signature: string;
 }
@@ -237,11 +240,14 @@ export class Compositor {
       if (palette.colors[0]?.a !== 0)
         throw new RangeError("Indexed palette zero must be transparent");
       const checked = new Set<Uint8Array | Uint8ClampedArray>();
-      for (const cel of sprite.cels) {
-        if (checked.has(cel.buffer.data)) continue;
-        checked.add(cel.buffer.data);
-        guardVisits(cel.buffer.data.length);
-        for (const index of cel.buffer.data) {
+      for (const buffer of [
+        ...sprite.cels.map((cel) => cel.buffer),
+        ...(sprite.tilemaps ?? []).flatMap((map) => map.tiles),
+      ]) {
+        if (checked.has(buffer.data)) continue;
+        checked.add(buffer.data);
+        guardVisits(buffer.data.length);
+        for (const index of buffer.data) {
           if (index >= palette.colors.length)
             throw new RangeError("Pixel index does not exist in palette");
         }
@@ -264,21 +270,29 @@ export class Compositor {
       }
     }
     const cels = new Map(sprite.cels.map((cel) => [celKey(cel), cel]));
+    const tilemaps = new Map(sprite.tilemaps?.map((map) => [map.layerId, map]));
     const versions = new Map(
       sprite.layers.map((layer) => [layer.id, getLayerVersion(sprite, layer.id)]),
     );
     const pixels = sprite.width * sprite.height;
     const bytes = pixels * 4;
     let groupDepth = 0;
+    let tileScratch = 0;
     const node = (layer: Layer, frame: number, enabled: boolean, groups: number): RenderNode => {
       const active = enabled && layer.visible && layer.opacity !== 0;
       const nextGroups = groups + (active && layer.type === "group" ? 1 : 0);
       if (active) groupDepth = Math.max(groupDepth, nextGroups);
       const cel = cels.get(celKey({ layerId: layer.id, frameIndex: frame }));
+      const tilemap = tilemaps.get(layer.id);
       const descendants = (children.get(layer.id) ?? []).map((child) =>
         node(child, frame, active, nextGroups),
       );
-      if (active && (layer.type === "group" || cel)) guardVisits(pixels);
+      if (active && (layer.type === "group" || cel || tilemap)) guardVisits(pixels);
+      if (active && tilemap) {
+        const tilePixels = tilemap.columns * tilemap.tileWidth * tilemap.rows * tilemap.tileHeight;
+        guardVisits(tilePixels * 2);
+        tileScratch = Math.max(tileScratch, tilePixels * 4);
+      }
       if (active && cel) {
         const width = Math.max(
           0,
@@ -293,6 +307,7 @@ export class Compositor {
       const own = JSON.stringify([
         layer,
         versions.get(layer.id),
+        tilemap ? this.identity(tilemap) : null,
         cel
           ? [
               cel.x,
@@ -309,6 +324,7 @@ export class Compositor {
       return {
         layer,
         cel,
+        tilemap,
         children: descendants,
         signature: `${own}[${descendants.map((child) => child.signature).join(",")}]`,
       };
@@ -335,7 +351,7 @@ export class Compositor {
     // Explicit raster loops/copies; indexed validation scans also consume this budget.
     guardVisits(pixels * (onion ? order.length + 1 : 1));
     // Full canvas backdrops, recursive group/leaf images, and the returned copy; cache is separate.
-    if ((groupDepth + (onion ? 4 : 3)) * bytes > MAX_BYTES) {
+    if ((groupDepth + (onion ? 4 : 3)) * bytes + tileScratch > MAX_BYTES) {
       throw new RangeError("Compositor render scratch exceeds 64 MiB");
     }
     return {
@@ -353,8 +369,9 @@ export class Compositor {
     frameIndex: number,
     node: RenderNode,
   ): RgbaBuffer | undefined {
-    const { layer, cel } = node;
-    if (!layer.visible || layer.opacity === 0 || layer.type === "tilemap") return undefined;
+    const { layer, cel, tilemap } = node;
+    if (!layer.visible || layer.opacity === 0 || (layer.type === "tilemap" && !tilemap))
+      return undefined;
     if (layer.type === "image" && !cel) return undefined;
     const key = `${this.identity(plan.sprite)}:layer:${frameIndex}:${layer.id}`;
     const signature = plan.prefix + node.signature;
@@ -366,6 +383,14 @@ export class Compositor {
         const source = this.renderNode(plan, frameIndex, child);
         if (source) blend(result, source, child.layer.blendMode, child.layer.opacity);
       }
+    } else if (tilemap) {
+      const raster = renderTilemap(tilemap, plan.palette);
+      const width = Math.min(raster.width, result.width);
+      for (let y = 0; y < Math.min(raster.height, result.height); y++)
+        result.data.set(
+          raster.data.subarray(y * raster.width * 4, (y * raster.width + width) * 4),
+          y * result.width * 4,
+        );
     } else if (cel) {
       for (
         let y = Math.max(0, cel.y);

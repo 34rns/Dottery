@@ -11,6 +11,9 @@ import {
   projectBaseSchema,
   projectSchema,
   spriteBaseSchema,
+  tilemapFields,
+  validateTilemapLayout,
+  validateTilemapTotals,
 } from "../model/schemas.js";
 import { inflateExact } from "./codec-private.js";
 import { decodePng, encodePng } from "./png.js";
@@ -31,12 +34,46 @@ const nativeCelSchema = z.strictObject({
   linkedTo: celLinkSchema.optional(),
   asset: assetSchema,
 });
+const nativeTilemapSchema = z
+  .strictObject({ ...tilemapFields, tiles: z.array(assetSchema).max(MAX_CELS) })
+  .superRefine((map, ctx) => {
+    validateTilemapLayout(
+      {
+        ...map,
+        tiles: map.tiles.map((asset) => ({
+          ...asset,
+          colorMode: asset.encoding === "rgba" ? ("rgba" as const) : ("indexed" as const),
+        })),
+      },
+      ctx,
+    );
+  });
 const manifestSchema = z.strictObject({
   format: z.literal("dottery"),
   version: z.literal(1),
-  project: projectBaseSchema.extend({
-    sprites: z.array(spriteBaseSchema.extend({ cels: z.array(nativeCelSchema).max(MAX_CELS) })),
-  }),
+  project: projectBaseSchema
+    .extend({
+      sprites: z.array(
+        spriteBaseSchema.extend({
+          cels: z.array(nativeCelSchema).max(MAX_CELS),
+          tilemaps: z.array(nativeTilemapSchema).max(MAX_CELS).optional(),
+        }),
+      ),
+    })
+    .superRefine((project, ctx) =>
+      validateTilemapTotals(
+        project.sprites.map((sprite) => ({
+          tilemaps: sprite.tilemaps?.map((map) => ({
+            ...map,
+            tiles: map.tiles.map((asset) => ({
+              ...asset,
+              colorMode: asset.encoding === "rgba" ? ("rgba" as const) : ("indexed" as const),
+            })),
+          })),
+        })),
+        ctx,
+      ),
+    ),
 });
 
 export type NativeLoadOptions = {
@@ -63,6 +100,7 @@ function manifestBytes(value: unknown): Uint8Array {
 
 /** v1: project.json contains {format,version,project}; each cel has asset
  * {path,encoding,width,height}, optional linkedTo and its usual position/identity.
+ * Optional tilemaps store each tile with the same sequential PNG asset descriptor.
  * Palettes are project metadata. Raw indices occupy opaque grayscale RGBA PNGs.
  */
 export function encodeNative(project: Project): Uint8Array {
@@ -70,46 +108,56 @@ export function encodeNative(project: Project): Uint8Array {
   let count = 0;
   let planes = 0;
   for (const sprite of parsed.sprites)
-    for (const cel of sprite.cels) {
+    for (const buffer of [
+      ...sprite.cels.map((cel) => cel.buffer),
+      ...(sprite.tilemaps ?? []).flatMap((map) => map.tiles),
+    ]) {
       count++;
-      planes += cel.buffer.data.length;
+      planes += buffer.data.length;
       if (count > MAX_CELS || planes > MAX_PLANES)
         throw new Error("Native cel count or decoded planes exceeds bounds");
     }
   const assets: Record<string, Uint8Array> = {};
   let assetIndex = 0;
+  const encodeAsset = (buffer: PixelBuffer): z.infer<typeof assetSchema> => {
+    const path = `cels/${assetIndex++}.png`;
+    let data: Uint8ClampedArray;
+    if (buffer.colorMode === "rgba") data = buffer.data;
+    else {
+      data = new Uint8ClampedArray(buffer.width * buffer.height * 4);
+      for (let index = 0; index < buffer.data.length; index++) {
+        const pos = index * 4;
+        data[pos] = data[pos + 1] = data[pos + 2] = buffer.data[index] as number;
+        data[pos + 3] = 255;
+      }
+    }
+    assets[path] = encodePng({ width: buffer.width, height: buffer.height, data });
+    return {
+      path,
+      encoding: buffer.colorMode === "rgba" ? "rgba" : "index-plane",
+      width: buffer.width,
+      height: buffer.height,
+    };
+  };
   const metadata = {
     ...parsed,
     sprites: parsed.sprites.map((sprite) => ({
       ...sprite,
       cels: sprite.cels.map((cel) => {
-        const path = `cels/${assetIndex++}.png`;
-        const { buffer } = cel;
-        let data: Uint8ClampedArray;
-        if (buffer.colorMode === "rgba") data = buffer.data;
-        else {
-          data = new Uint8ClampedArray(buffer.width * buffer.height * 4);
-          for (let index = 0; index < buffer.data.length; index++) {
-            const pos = index * 4;
-            data[pos] = data[pos + 1] = data[pos + 2] = buffer.data[index] as number;
-            data[pos + 3] = 255;
-          }
-        }
-        assets[path] = encodePng({ width: buffer.width, height: buffer.height, data });
         return {
           layerId: cel.layerId,
           frameIndex: cel.frameIndex,
           x: cel.x,
           y: cel.y,
           ...(cel.linkedTo ? { linkedTo: cel.linkedTo } : {}),
-          asset: {
-            path,
-            encoding: buffer.colorMode === "rgba" ? "rgba" : "index-plane",
-            width: buffer.width,
-            height: buffer.height,
-          },
+          asset: encodeAsset(cel.buffer),
         };
       }),
+      ...(sprite.tilemaps
+        ? {
+            tilemaps: sprite.tilemaps.map((map) => ({ ...map, tiles: map.tiles.map(encodeAsset) })),
+          }
+        : {}),
     })),
   };
   const json = manifestBytes({ format: "dottery", version: 1, project: metadata });
@@ -295,8 +343,10 @@ export function decodeNative(bytes: Uint8Array, options?: NativeLoadOptions): Pr
   let planes = 0;
   const paths = new Set<string>();
   for (const sprite of manifest.project.sprites)
-    for (const cel of sprite.cels) {
-      const { asset } = cel;
+    for (const asset of [
+      ...sprite.cels.map((cel) => cel.asset),
+      ...(sprite.tilemaps ?? []).flatMap((map) => map.tiles),
+    ]) {
       if (
         asset.path !== `cels/${count}.png` ||
         paths.has(asset.path) ||
@@ -311,39 +361,42 @@ export function decodeNative(bytes: Uint8Array, options?: NativeLoadOptions): Pr
         throw new Error("Native cel count or decoded planes exceeds bounds");
     }
   if (entries.size !== count + 1) throw new Error("Unexpected native ZIP assets");
+  const decodeAsset = (asset: z.infer<typeof assetSchema>): PixelBuffer => {
+    const entry = entries.get(asset.path);
+    if (!entry) throw new Error("Missing native asset");
+    const png = extract(entry);
+    // Check advertised PNG geometry before the general image codec can allocate its raster.
+    const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    if (
+      png.length < 24 ||
+      header.getUint32(16) !== asset.width ||
+      header.getUint32(20) !== asset.height
+    )
+      throw new Error("Native PNG dimensions disagree with manifest");
+    const image = decodePng(png);
+    let buffer: PixelBuffer;
+    if (asset.encoding === "rgba")
+      buffer = { colorMode: "rgba", width: image.width, height: image.height, data: image.data };
+    else {
+      const data = new Uint8Array(image.width * image.height);
+      for (let index = 0; index < data.length; index++) {
+        const pos = index * 4;
+        if (
+          image.data[pos] !== image.data[pos + 1] ||
+          image.data[pos] !== image.data[pos + 2] ||
+          image.data[pos + 3] !== 255
+        )
+          throw new Error("Invalid opaque grayscale index-plane PNG");
+        data[index] = image.data[pos] as number;
+      }
+      buffer = { colorMode: "indexed", width: image.width, height: image.height, data };
+    }
+    return buffer;
+  };
   const sprites = manifest.project.sprites.map((sprite) => {
     const cels = sprite.cels.map((cel): Cel => {
       const { asset, linkedTo, ...fields } = cel;
-      const entry = entries.get(asset.path);
-      if (!entry) throw new Error("Missing native asset");
-      const png = extract(entry);
-      // Check advertised PNG geometry before the general image codec can allocate its raster.
-      const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
-      if (
-        png.length < 24 ||
-        header.getUint32(16) !== asset.width ||
-        header.getUint32(20) !== asset.height
-      )
-        throw new Error("Native PNG dimensions disagree with manifest");
-      const image = decodePng(png);
-      let buffer: PixelBuffer;
-      if (asset.encoding === "rgba")
-        buffer = { colorMode: "rgba", width: image.width, height: image.height, data: image.data };
-      else {
-        const data = new Uint8Array(image.width * image.height);
-        for (let index = 0; index < data.length; index++) {
-          const pos = index * 4;
-          if (
-            image.data[pos] !== image.data[pos + 1] ||
-            image.data[pos] !== image.data[pos + 2] ||
-            image.data[pos + 3] !== 255
-          )
-            throw new Error("Invalid opaque grayscale index-plane PNG");
-          data[index] = image.data[pos] as number;
-        }
-        buffer = { colorMode: "indexed", width: image.width, height: image.height, data };
-      }
-      return { ...fields, buffer, ...(linkedTo ? { linkedTo } : {}) };
+      return { ...fields, buffer: decodeAsset(asset), ...(linkedTo ? { linkedTo } : {}) };
     });
     const owners = new Map(cels.filter((cel) => !cel.linkedTo).map((cel) => [celKey(cel), cel]));
     for (const cel of cels)
@@ -359,7 +412,15 @@ export function decodeNative(bytes: Uint8Array, options?: NativeLoadOptions): Pr
           throw new Error("Linked native asset does not agree with its owner");
         cel.buffer = owner.buffer;
       }
-    return { ...sprite, cels };
+    return {
+      ...sprite,
+      cels,
+      ...(sprite.tilemaps
+        ? {
+            tilemaps: sprite.tilemaps.map((map) => ({ ...map, tiles: map.tiles.map(decodeAsset) })),
+          }
+        : {}),
+    };
   });
   return projectSchema.parse({ ...manifest.project, sprites });
 }
