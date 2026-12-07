@@ -89,6 +89,20 @@ export function invertPatch(input: unknown): Patch {
   return patch;
 }
 
+/** Structural commands/transactions retain only their net, canonical snapshot endpoints. */
+export function rootPatch(before: Project, after: Project): Patch {
+  if (before.id !== after.id) throw new Error("Cannot patch different projects");
+  const oldValue = copyJson(JSON.parse(serializeProject(before)));
+  const newValue = copyJson(JSON.parse(serializeProject(after)));
+  return {
+    version: 1,
+    projectId: before.id,
+    changes: equalJson(oldValue, newValue)
+      ? []
+      : [{ kind: "value", path: [], before: oldValue, after: newValue }],
+  };
+}
+
 function stagePixels(project: Project, change: PixelChange): void {
   const resolved = resolveTarget(project, change.target);
   const { buffer } = resolved;
@@ -154,6 +168,16 @@ function checkStructuralLocks(before: Project, after: Project): void {
     );
     if (locked.size === 0) continue;
     const next = after.sprites.find((candidate) => candidate.id === sprite.id);
+    const oldPalette = before.palettes.find((palette) => palette.id === sprite.paletteId);
+    const nextPalette = after.palettes.find((palette) => palette.id === next?.paletteId);
+    const changedColors = new Set<number>();
+    if (sprite.colorMode === "indexed" && next?.colorMode === "indexed") {
+      for (const [index, color] of (oldPalette?.colors ?? []).entries()) {
+        const replacement = nextPalette?.colors[index];
+        // Index zero expands to canonical transparent black at either endpoint.
+        if (index !== 0 && (!replacement || !equal(color, replacement))) changedColors.add(index);
+      }
+    }
     const protectedLayer = (graph: Sprite, id: string): boolean => {
       let current: string | undefined = id;
       while (current !== undefined) {
@@ -174,7 +198,12 @@ function checkStructuralLocks(before: Project, after: Project): void {
         (oldCel && protectedCel(sprite, oldCel)) ||
         (next && nextCel && protectedCel(next, nextCel))
       ) {
-        if (!oldCel || !nextCel || !sameCel(oldCel, nextCel))
+        if (
+          !oldCel ||
+          !nextCel ||
+          !sameCel(oldCel, nextCel) ||
+          (changedColors.size > 0 && oldCel.buffer.data.some((index) => changedColors.has(index)))
+        )
           throw new Error("Structural patch changes a locked cel");
       }
     }

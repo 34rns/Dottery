@@ -6,6 +6,27 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P6 complete after review repairs
+
+- **Changed:** color/palette/image helpers and tests; six commands plus schema/registry, palette-aware replay locks and mixed history; exact fast-png/fflate pins; README/agent parity and canonical P6 status/contracts/testing/decisions/plan. New behavior is headless core only; P7 is not started.
+- **Review repairs:** fresh independent review reproduced complete zlib streams with short/extra filtered PNG scanlines that the codec padded/truncated, plus false locked-content rejection for changes only to index zero's hidden RGB. Main watched 30 PNG and five command/root/field/history regressions fail, fixed exact inflated-size validation and canonical zero lock comparison, then passed affected suites. D-028 promotes already resolved fflate 0.8.3 for validation. All review findings are addressed; none deferred.
+- **Verified:** final `pnpm lint` (92 files), `pnpm typecheck` (root/all packages), `pnpm test` (559/559 in 25 files), `pnpm build` (all five), and `pnpm install --frozen-lockfile` pass. Rebuilt independent probes pass 2,261 color/command cases, 80 PNGs plus CRCs/86 truncations/30 invalid inflated layouts, standard text fixtures/starter ownership, 640 indexed/dither/count cases and 6,144 effects. Production boundary/package imports and document/prompt/parity/path/credential-pattern checks pass; [[TESTING]] records digests.
+- **Not verified:** maximum-size throughput/aggregate heap, exact adversarial inflation peak memory, other platforms/engines, actual UI/daemon/MCP/CLI and general/native formats; GPL/JASC alpha is deliberately lost and PNG supports bounded noninterlaced 8-bit strips. MIT remains provisional.
+- **Next:** stage/review only P6 files, commit/publish under existing authorization, verify exact remote SHA/clean tree, and stop before P7. No implementation/review agent remains active.
+
+## 2026-12-07: P6 implementation and integration checks
+
+- **Changed:** new core `color/`, `palette/`, and `image/` helpers/tests; six new commands and schema/registry integration; palette-resolved structural replay locks; mixed structural/pixel history transactions. Updated exact dependency manifest/lockfile for fast-png 8.0.0, P6 plan, decisions, architecture, conventions, testing and current handoff. Models, package-root API, apps and transports are unchanged.
+- **Verified:** main freshly ran `pnpm lint` (92 files), `pnpm typecheck` (root/all packages), `pnpm test` (524/524 in 25 files), `pnpm build` (all five targets). Independent built programs pass 2,259 color/command/replay/history cases, 80 independently encoded PNG strips plus CRC/86 truncation checks and literal text fixtures, 640 nearest/dither/count cases, and 6,144 exhaustive small effect cases. ES-only production inputs (197), emitted output without tests (78), four built package imports, frozen lockfile install, document integrity, agent parity, prompt bytes, and path/credential-pattern scans pass. See [[TESTING]] for digests and actual limits.
+- **Evidence boundaries:** workers distinguish missing-module RED from observed behavioral regressions; all three are finished without commits. Fresh whole-P6 review is active. Throughput/aggregate heap, exact adversarial inflate peak memory, other OS/Node engines, UI/daemon/MCP/CLI/native formats and final licensing remain unverified/later scope.
+- **Next:** resolve genuine review findings with failing-then-passing regressions, finalize canonical/private status, commit/publish reviewed P6, verify exact remote SHA/clean tree, stop before P7.
+
+## 2026-12-07: P5 publication verified; P6 started
+
+- **Published:** reviewed P5 `1b4309456b7f555405a4e5a17094208ae88c1fb4` was fast-forwarded into `main` and pushed. Local Git, remote Git ref and GitHub Git-ref API exactly match; integrated `pnpm test` passes 342/342. The only remaining untracked file at that boundary was the explicitly authorized P6 plan, excluded from the P5 commit.
+- **P6 authorization/start:** user explicitly authorized P5 completion then P6. Created `p6/color-palettes` from published P5. Builder check refined patch-level palette locks, structural history transactions, complete remaps, exact helper types and bounded PNG decoding; incorporated in [[2026-12-07-p6-color-palettes]].
+- **Work split:** bounded workers own color/palette modules, image algorithms, and command/patch/history integration. Main owns docs/dependency installation, independent references, reviews and publication. Installed exact `fast-png` 8.0.0 with two pure JavaScript transitive dependencies. No P6 implementation or verification is claimed yet. Stop before P7.
+
 ## 2026-12-07: P5 completion after review repair
 
 - **Changed:** P5 selection/transform/symmetry modules and tests, command/raster mapping integration, Transform registry/history context boundaries, and project documentation. Added coupled selection Rotsprite after recovered review; D-022–D-024 record actual APIs and limits.

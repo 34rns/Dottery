@@ -108,7 +108,7 @@ describe("commands and deterministic sparse patches", () => {
     expect(serializeProject(project)).toBe(before);
   });
 
-  test("all nine registry factories produce JSON-replayable commands", () => {
+  test("all registry factories produce JSON-replayable commands", () => {
     const inputs = [
       pixels(),
       {
@@ -160,6 +160,24 @@ describe("commands and deterministic sparse patches", () => {
         },
       },
       { type: "Transform", params: { target, operation: { type: "flip", axis: "horizontal" } } },
+      {
+        type: "EditPalette",
+        params: {
+          paletteId: "palette",
+          operation: { type: "set", index: 1, color: { ...red, b: 255 } },
+        },
+      },
+      { type: "SetPalette", params: { paletteId: "palette", colors: [zero, { ...red, g: 255 }] } },
+      { type: "ConvertColorMode", params: { spriteId: "sprite", colorMode: "rgba" } },
+      { type: "RemapPalette", params: { spriteId: "sprite", paletteId: "palette", map: [0, 0] } },
+      { type: "ReplaceColor", params: { target, from: 0, to: 1 } },
+      {
+        type: "AdjustColors",
+        params: {
+          target,
+          operation: { type: "outline", placement: "outer", neighbors: 4, color: red },
+        },
+      },
       { type: "Batch", params: { commands: [pixels(), pixels(1, 2, 2)] } },
     ];
     expect(Object.keys(registry).sort()).toEqual(inputs.map((input) => input.type).sort());
@@ -169,7 +187,13 @@ describe("commands and deterministic sparse patches", () => {
       expect(JSON.parse(serialized)).toEqual(input);
       const a = sample();
       const b = sample();
-      expect(command.apply(a)).toEqual(deserializeCommand(serialized).apply(b));
+      if (["RemapPalette", "ClearRegion", "Transform", "AdjustColors"].includes(input.type)) {
+        a.sprites[0]!.cels[0]!.buffer.data[5] = 1;
+        b.sprites[0]!.cels[0]!.buffer.data[5] = 1;
+      }
+      const patch = command.apply(a);
+      expect(patch.changes.length).toBeGreaterThan(0);
+      expect(patch).toEqual(deserializeCommand(serialized).apply(b));
       expect(serializeProject(a)).toBe(serializeProject(b));
     }
   });

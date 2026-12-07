@@ -6,9 +6,14 @@ import { floodFill } from "../raster/fill.js";
 import { equal, type PixelColor, read } from "../raster/internal.js";
 import { ellipse, rectangle } from "../raster/shapes.js";
 import { line } from "../raster/stroke.js";
+import {
+  applyPixelColorCommand,
+  applyStructuralColorCommand,
+  isStructuralColorCommand,
+} from "./color.js";
 import { drawWithContext, hasDrawingContext, MAX_MAPPED_WORK } from "./drawing.js";
 import { freezeJson, type JsonValue } from "./json.js";
-import { applyPatch, type Patch, type PixelChange } from "./patch.js";
+import { applyPatch, type Patch, type PixelChange, rootPatch } from "./patch.js";
 import {
   type CelTarget,
   type CommandData,
@@ -34,6 +39,7 @@ function applyCommand(project: Project, data: CommandData): Patch {
   const working = cloneProject(project);
   const touched = new Map<string, { target: CelTarget; indices: Set<number> }>();
   let mappedWork = 0;
+  let structural = false;
   const reserve = (work: number) => {
     mappedWork += work;
     if (!Number.isSafeInteger(mappedWork) || mappedWork > MAX_MAPPED_WORK)
@@ -42,6 +48,11 @@ function applyCommand(project: Project, data: CommandData): Patch {
   const run = (command: CommandData): void => {
     if (command.type === "Batch") {
       for (const child of command.params.commands) run(child);
+      return;
+    }
+    if (isStructuralColorCommand(command)) {
+      structural = true;
+      applyStructuralColorCommand(working, command);
       return;
     }
     const resolved = resolveTarget(working, command.params.target);
@@ -62,7 +73,10 @@ function applyCommand(project: Project, data: CommandData): Patch {
       return source;
     };
     let changed: Set<number>;
-    if (command.type === "Transform") changed = transformCommand(command, resolved);
+    if (command.type === "ReplaceColor" || command.type === "AdjustColors") {
+      if (!palette) throw new Error("Target palette does not exist");
+      changed = applyPixelColorCommand(command, resolved, palette, validateColor);
+    } else if (command.type === "Transform") changed = transformCommand(command, resolved);
     else if (hasDrawingContext(command.params.context))
       changed = drawWithContext(command, resolved, validateColor, sourceBuffer, reserve);
     else
@@ -130,6 +144,11 @@ function applyCommand(project: Project, data: CommandData): Patch {
   };
   run(data);
   projectSchema.parse(working);
+  if (structural) {
+    const patch = rootPatch(project, working);
+    if (patch.changes.length) applyPatch(project, patch);
+    return patch;
+  }
   const patch: Patch = { version: 1, projectId: project.id, changes: [] };
   for (const { target, indices } of touched.values()) {
     const before = resolveTarget(project, target).buffer;
@@ -182,5 +201,11 @@ export const registry: Readonly<Record<CommandType, (params: unknown) => Command
   ClearRegion: (params: unknown) => createCommand({ type: "ClearRegion", params }),
   PasteBuffer: (params: unknown) => createCommand({ type: "PasteBuffer", params }),
   Transform: (params: unknown) => createCommand({ type: "Transform", params }),
+  EditPalette: (params: unknown) => createCommand({ type: "EditPalette", params }),
+  SetPalette: (params: unknown) => createCommand({ type: "SetPalette", params }),
+  ConvertColorMode: (params: unknown) => createCommand({ type: "ConvertColorMode", params }),
+  RemapPalette: (params: unknown) => createCommand({ type: "RemapPalette", params }),
+  ReplaceColor: (params: unknown) => createCommand({ type: "ReplaceColor", params }),
+  AdjustColors: (params: unknown) => createCommand({ type: "AdjustColors", params }),
   Batch: (params: unknown) => createCommand({ type: "Batch", params }),
 });

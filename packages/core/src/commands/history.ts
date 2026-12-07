@@ -2,7 +2,14 @@ import { z } from "zod";
 import { cloneProject } from "../model/clone.js";
 import { type Project, projectSchema } from "../model/schemas.js";
 import { copyJson, utf8Length } from "./json.js";
-import { applyPatch, combinePatches, copyPatch, invertPatch, type Patch } from "./patch.js";
+import {
+  applyPatch,
+  combinePatches,
+  copyPatch,
+  invertPatch,
+  type Patch,
+  rootPatch,
+} from "./patch.js";
 import { commandData, createCommand } from "./registry.js";
 import { resolveTarget, targetKey } from "./target.js";
 
@@ -39,7 +46,7 @@ export class History {
   readonly #budget: number;
   #undo: Entry[] = [];
   #redo: Entry[] = [];
-  #pending: { label: string; patch: Patch } | undefined;
+  #pending: { label: string; patch: Patch; structural: boolean } | undefined;
   #mergeOpen = false;
 
   constructor(project: Project, options: HistoryOptions = {}) {
@@ -101,7 +108,15 @@ export class History {
   execute(input: unknown, options: ExecuteOptions = {}): Patch {
     const settings = executeOptionsSchema.parse(copyJson(options));
     const data = commandData(input);
-    const patch = createCommand(data).apply(cloneProject(this.#project));
+    const staged = cloneProject(this.#project);
+    const patch = createCommand(data).apply(staged);
+    const structural =
+      this.#pending?.structural === true || patch.changes.some((change) => change.kind === "value");
+    let original: Project | undefined;
+    if (this.#pending && structural) {
+      original = cloneProject(this.#project);
+      applyPatch(original, invertPatch(this.#pending.patch));
+    }
     const strokeFamily = data.type === "SetPixels" || data.type === "DrawLine";
     let stroke: Stroke | undefined;
     if (strokeFamily && settings.mergeKey !== undefined) {
@@ -126,9 +141,12 @@ export class History {
       return patch;
     }
     if (this.#pending) {
-      const pending = combinePatches(this.#pending.patch, patch);
+      const pending = original
+        ? rootPatch(original, staged)
+        : combinePatches(this.#pending.patch, patch);
       applyPatch(this.#project, patch);
       this.#pending.patch = pending;
+      this.#pending.structural = structural;
     } else {
       const retained = this.#retain(patch, settings.label ?? data.type, stroke);
       applyPatch(this.#project, patch);
@@ -174,6 +192,7 @@ export class History {
     this.#pending = {
       label: parsed,
       patch: { version: 1, projectId: this.#project.id, changes: [] },
+      structural: false,
     };
     this.#mergeOpen = false;
   }

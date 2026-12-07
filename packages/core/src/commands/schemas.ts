@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateAdjustmentOperation } from "../image/index.js";
 import { decodeBase64, encodeBase64 } from "../model/base64.js";
 import {
   blendModeSchema,
@@ -7,9 +8,11 @@ import {
   idSchema,
   MAX_BUFFER_BYTES,
   type PixelBuffer,
+  paletteSchema,
   pixelBufferSchema,
   rgbaSchema,
 } from "../model/schemas.js";
+import { validatePaletteOperation } from "../palette/index.js";
 import { validateMask } from "../raster/pattern.js";
 import { deserializeSelection, type SerializedSelection } from "../selection/index.js";
 import { validateSymmetry, validateTileMode } from "../symmetry/index.js";
@@ -176,10 +179,56 @@ export const paramSchemas = {
       (params) => params.scope !== "selection" || params.selection !== undefined,
       "Selection scope requires a selection mask",
     ),
+  EditPalette: z.strictObject({
+    paletteId: idSchema,
+    operation: z.unknown().transform(validatePaletteOperation),
+  }),
+  SetPalette: z.strictObject({
+    paletteId: idSchema,
+    colors: paletteSchema.shape.colors,
+    name: paletteSchema.shape.name.optional(),
+    remap: z.array(byte).min(1).max(256).optional(),
+  }),
+  ConvertColorMode: z.strictObject({
+    spriteId: idSchema,
+    colorMode: colorModeSchema,
+    paletteId: idSchema.optional(),
+    dither: z.boolean().optional(),
+  }),
+  RemapPalette: z.strictObject({
+    spriteId: idSchema,
+    paletteId: idSchema,
+    map: z.array(byte).min(1).max(256).optional(),
+  }),
+  ReplaceColor: z.strictObject({
+    target: targetSchema,
+    from: colorSchema,
+    to: colorSchema,
+    selection: selection.optional(),
+  }),
+  AdjustColors: z.strictObject({
+    target: targetSchema,
+    operation: z.unknown().transform(validateAdjustmentOperation),
+    selection: selection.optional(),
+  }),
 };
 export type LeafCommandData = {
   [K in keyof typeof paramSchemas]: { type: K; params: z.infer<(typeof paramSchemas)[K]> };
 }[keyof typeof paramSchemas];
+export type StructuralColorCommandData = Extract<
+  LeafCommandData,
+  {
+    type: "EditPalette" | "SetPalette" | "ConvertColorMode" | "RemapPalette";
+  }
+>;
+export type PixelColorCommandData = Extract<
+  LeafCommandData,
+  { type: "ReplaceColor" | "AdjustColors" }
+>;
+export type DrawingCommandData = Exclude<
+  LeafCommandData,
+  StructuralColorCommandData | PixelColorCommandData | { type: "Transform" }
+>;
 export type CommandData = LeafCommandData | { type: "Batch"; params: { commands: CommandData[] } };
 export type CommandType = CommandData["type"];
 const envelope = z.strictObject({ type: z.string(), params: z.unknown() });

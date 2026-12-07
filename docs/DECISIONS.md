@@ -120,4 +120,28 @@ Accepted on 2026-12-07 after recovered P5 review. This supersedes D-023's indepe
 
 Tuple planes use Float64 storage and preserve all 33 integer bits exactly. The conservative 64 MiB selected-rotation preflight is `(85*sourcePixels + 64*outputPixels)*8 + outputPixels*(contentChannels+1)`, including final membership. Ordinary color-only transform output and its four-byte-plane budget remain unchanged. Both reported defects were observed failing before the fix; 18 regressions and an independent 240-case tuple reference pass afterward. The stricter combined budget can reject selection rotations previously admitted by separate per-plane checks; caller-owned document/staging memory remains outside this scratch limit.
 
+## D-025: Pure JavaScript PNG palette-strip codec
+
+Accepted on 2026-12-07 for P6. Pin `fast-png` 8.0.0 in core; the lockfile resolves its `fflate` 0.8.3 and `iobuffer` 6.0.1 dependencies. This free MIT-licensed JavaScript codec avoids adding Node/DOM APIs to the headless core or implementing PNG filters/compression again. Its published API supports typed arrays and CRC validation.
+
+P6's adapter validates strip shape (one side equals one, 1..256 colors), chunks and input limits before decoding: at most 64 KiB total bytes and 8192 compressed image bytes; reject duplicate headers, animation and compressed ancillary chunks. The inspected decoder accumulates decompressed IDAT and decompresses ICC profiles without a header-sized output cap, so dimensions alone are insufficient. Metadata is removed before decoding and transparency applied locally. These are bounded noninterlaced 8-bit palette-strip imports, not P8 general image/native persistence. Installation, adapter tests, production boundary and independent all-filter strip/CRC/truncation checks pass; exact adversarial inflater peak heap remains unmeasured. See [[TESTING]] and [[2026-12-07-p6-color-palettes]].
+
+## D-026: Deterministic color math and transparent indexed conversion
+
+Accepted on 2026-12-07 for P6, extending D-015/D-017. Keep byte RGBA storage and normalized HSV/HSL/OKLab intermediates. Matching uses squared Euclidean OKLab plus squared normalized alpha difference, normalizing hidden RGB of fully transparent colors. Stable ties choose the earlier entry. Inverse conversion clips final RGB gamut and rounds final bytes half upward; no intermediate raster colors persist.
+
+Indexed conversion reserves transparent entry zero within the requested palette size. Transparent source pixels become zero; positive-alpha pixels match only nonzero positive-alpha entries. Expanding zero returns transparent black, so unmatched colors and hidden transparent RGB are intentionally lossy. Quantization uses weighted median cut in OKLab/alpha with deterministic box/channel/sample ordering and optional row-major Floyd–Steinberg diffusion. Extraction keeps first-seen exact colors when they fit. A visible image needs at least two entries including zero. Verification is tracked in [[2026-12-07-p6-color-palettes]].
+
+## D-027: Palette commands and structural color history
+
+Accepted on 2026-12-07 for P6. This supersedes only D-020's deferral of every structural command to P7: palette edits and color-mode/remap commands now use the existing version-1 structural patch contract. A Batch containing one emits a single net before/after root snapshot; ordinary pixel-only commands retain sparse patches and buffer identities. Structural changes preserve the project root and may replace nested identities. Palette labels alone do not change content.
+
+Palette edits update every indexed sprite using that palette and transform each owning cel once before restoring links. Automatic maps preserve transparent zero and cannot erase used positive-alpha colors; explicit complete maps may deliberately map nonzero entries to zero. Patch replay protects locked indexed colors resolved through the palette as well as stored bytes, including hidden/group/linked users and both endpoints. Mixed history transactions promote to net root snapshots by inverting the pending patch to recover the original state. Pixel-only transactions retain their earlier behavior. Non-palette structure editing remains P7; verification is tracked in [[2026-12-07-p6-color-palettes]].
+
+## D-028: Validate inflated PNG scanline length before color decoding
+
+Accepted on 2026-12-07 after P6 independent review. This extends D-025: fast-png allocates header-sized output, padding short filtered scanlines and ignoring extra bytes. Its output length cannot establish that a CRC-valid compressed stream contains complete pixels. After container/size preflight, inflate cumulative IDAT and require exact `height * (1 + width * channels)` bytes for supported noninterlaced 8-bit strips before decoding colors.
+
+Promote the already installed codec dependency fflate 0.8.3 to a pinned direct dependency and use its synchronous inflater; no new package resolution or custom DEFLATE implementation is needed. The 8192-byte compressed cap remains in force before inflation. This adds one bounded validation inflation, with exact adversarial peak heap still unmeasured. Thirty short/extra scanline cases with valid zlib termination and chunk CRCs failed before the check and pass afterward; valid exact-size controls remain green. See [[TESTING]] and [[KNOWN_ISSUES]].
+
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].

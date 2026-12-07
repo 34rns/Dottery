@@ -13,12 +13,12 @@ import {
   selectionContains,
 } from "../selection/index.js";
 import { prepareDrawingMapper } from "../symmetry/index.js";
-import { type DrawingContext, decodeBuffer, type LeafCommandData } from "./schemas.js";
+import { type DrawingCommandData, type DrawingContext, decodeBuffer } from "./schemas.js";
 import type { resolveTarget } from "./target.js";
 
 // This budgets source candidates times orbit size, including samples rejected by selection/clipping.
 export const MAX_MAPPED_WORK = 16_777_216;
-type DrawingCommand = Exclude<LeafCommandData, { type: "Transform" }>;
+type DrawingCommand = DrawingCommandData;
 type Target = ReturnType<typeof resolveTarget>;
 
 export function decodeSpriteSelection(input: SerializedSelection, target: Target): SelectionMask {
