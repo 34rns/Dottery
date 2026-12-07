@@ -1,0 +1,370 @@
+import type { RasterImage } from "@dottery/core/formats";
+import { type GuideGrid, type Point, pixelScale, RULER_SIZE, type View } from "./view.js";
+
+export type RenderOptions = { pixelGrid: boolean; guide: GuideGrid; hover: Point | null };
+type Box = { left: number; top: number; right: number; bottom: number };
+type Source = { canvas: HTMLCanvasElement; width: number; height: number };
+const MAX_SIDE = 16384;
+const MAX_PIXELS = 16_777_216;
+
+function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Canvas2D is unavailable; try reopening the canvas");
+  return context;
+}
+
+function release(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+function validateImage(image: RasterImage): void {
+  if (
+    !image ||
+    Object.getPrototypeOf(image) !== Object.prototype ||
+    Object.keys(image).length !== 3 ||
+    !Object.hasOwn(image, "width") ||
+    !Object.hasOwn(image, "height") ||
+    !Object.hasOwn(image, "data") ||
+    !Number.isInteger(image.width) ||
+    !Number.isInteger(image.height) ||
+    image.width < 1 ||
+    image.height < 1 ||
+    image.width > MAX_SIDE ||
+    image.height > MAX_SIDE ||
+    image.width * image.height > MAX_PIXELS ||
+    !(image.data instanceof Uint8ClampedArray) ||
+    !(image.data.buffer instanceof ArrayBuffer) ||
+    image.data.length !== image.width * image.height * 4
+  )
+    throw new RangeError("Expected a bounded raster with exact non-shared RGBA bytes");
+}
+
+function validateOptions(options: RenderOptions): void {
+  const guide = options?.guide;
+  if (
+    typeof options?.pixelGrid !== "boolean" ||
+    !guide ||
+    typeof guide.enabled !== "boolean" ||
+    !Number.isInteger(guide.spacingX) ||
+    guide.spacingX < 1 ||
+    guide.spacingX > 2048 ||
+    !Number.isInteger(guide.spacingY) ||
+    guide.spacingY < 1 ||
+    guide.spacingY > 2048 ||
+    !Number.isSafeInteger(guide.offsetX) ||
+    !Number.isSafeInteger(guide.offsetY) ||
+    (options.hover !== null &&
+      (!options.hover ||
+        !Number.isSafeInteger(options.hover.x) ||
+        !Number.isSafeInteger(options.hover.y)))
+  )
+    throw new RangeError("Expected integer guide spacing/offsets and a pixel hover coordinate");
+}
+
+function clip(context: CanvasRenderingContext2D, box: Box): void {
+  context.beginPath();
+  context.rect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+  context.clip();
+}
+
+function fillClipped(
+  context: CanvasRenderingContext2D,
+  box: Box,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): void {
+  const left = Math.max(box.left, x);
+  const top = Math.max(box.top, y);
+  const right = Math.min(box.right, x + width);
+  const bottom = Math.min(box.bottom, y + height);
+  if (right > left && bottom > top) context.fillRect(left, top, right - left, bottom - top);
+}
+
+function lines(
+  context: CanvasRenderingContext2D,
+  box: Box,
+  origin: number,
+  scale: number,
+  length: number,
+  spacing: number,
+  offset: number,
+  vertical: boolean,
+): void {
+  const start = Math.max(0, Math.ceil(((vertical ? box.left : box.top) - origin) / scale));
+  const end = Math.min(
+    length,
+    Math.floor(((vertical ? box.right : box.bottom) - 1 - origin) / scale),
+  );
+  // Reduce the offset first: even extreme signed offsets cannot cause a long scan.
+  const residue = ((offset % spacing) + spacing) % spacing;
+  const first = start + ((((residue - start) % spacing) + spacing) % spacing);
+  for (let coordinate = first; coordinate <= end; coordinate += spacing) {
+    const position = origin + coordinate * scale;
+    if (vertical) context.fillRect(position, box.top, 1, box.bottom - box.top);
+    else context.fillRect(box.left, position, box.right - box.left, 1);
+  }
+}
+
+function niceStep(minimum: number): number {
+  if (minimum <= 1) return 1;
+  const magnitude = 10 ** Math.floor(Math.log10(minimum));
+  const fraction = minimum / magnitude;
+  return magnitude * (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10);
+}
+
+function rulerAxis(
+  context: CanvasRenderingContext2D,
+  source: Source,
+  view: View,
+  width: number,
+  height: number,
+  inset: number,
+  scale: number,
+  horizontal: boolean,
+): void {
+  const box = horizontal
+    ? { left: inset, top: 0, right: width, bottom: Math.min(inset, height) }
+    : { left: 0, top: inset, right: Math.min(inset, width), bottom: height };
+  if (box.right <= box.left || box.bottom <= box.top) return;
+  const dpr = view.devicePixelRatio;
+  const origin = horizontal ? view.panX : view.panY;
+  const length = horizontal ? source.width : source.height;
+  const span = horizontal ? width : height;
+  const start = Math.max(0, Math.ceil((inset - origin) / scale));
+  const end = Math.min(length, Math.floor((span - 1 - origin) / scale));
+  const major = niceStep((48 * dpr) / scale);
+  const minor = major >= 5 ? major / 5 : 1;
+  context.save();
+  clip(context, box);
+  context.font = `${Math.max(1, Math.round(10 * dpr))}px "Segoe UI", sans-serif`;
+  context.textBaseline = "alphabetic";
+  context.textAlign = "left";
+  for (let coordinate = Math.ceil(start / minor) * minor; coordinate <= end; coordinate += minor) {
+    const position = origin + coordinate * scale;
+    const isMajor = coordinate % major === 0;
+    const size = Math.min(inset, Math.max(1, Math.round((isMajor ? 8 : 4) * dpr)));
+    context.fillStyle = "#9aa3b2";
+    if (horizontal) context.fillRect(position, inset - size, 1, size);
+    else context.fillRect(inset - size, position, size, 1);
+    if (!isMajor) continue;
+    context.fillStyle = "#e3e6ed";
+    if (horizontal) {
+      context.fillText(String(coordinate), position + Math.round(3 * dpr), Math.round(10 * dpr));
+    } else {
+      context.save();
+      context.translate(Math.round(10 * dpr), position - Math.round(3 * dpr));
+      context.rotate(-Math.PI / 2);
+      context.fillText(String(coordinate), 0, 0);
+      context.restore();
+    }
+  }
+  context.restore();
+}
+
+export function createCanvasRenderer(canvas: HTMLCanvasElement): {
+  setImage(image: RasterImage | null): void;
+  paint(view: View, options: RenderOptions): void;
+  dispose(): void;
+} {
+  const context = context2d(canvas);
+  let source: Source | null = null;
+  let checkerCanvas: HTMLCanvasElement | null = null;
+  let checker: CanvasPattern | null = null;
+  let disposed = false;
+
+  function assertActive(): void {
+    if (disposed) throw new Error("Canvas renderer has been disposed");
+  }
+
+  function screenChecker(): CanvasPattern {
+    if (checker) return checker;
+    const tile = canvas.ownerDocument.createElement("canvas");
+    try {
+      tile.width = 16;
+      tile.height = 16;
+      const tileContext = context2d(tile);
+      tileContext.imageSmoothingEnabled = false;
+      tileContext.fillStyle = "#30343c";
+      tileContext.fillRect(0, 0, 16, 16);
+      tileContext.fillStyle = "#3c414a";
+      tileContext.fillRect(0, 0, 8, 8);
+      tileContext.fillRect(8, 8, 8, 8);
+      const pattern = context.createPattern(tile, "repeat");
+      if (!pattern) throw new Error("Could not allocate canvas checker; try a smaller viewport");
+      checkerCanvas = tile;
+      checker = pattern;
+      return pattern;
+    } catch (error) {
+      release(tile);
+      throw error;
+    }
+  }
+
+  return {
+    setImage(image) {
+      assertActive();
+      if (image === null) {
+        if (source) release(source.canvas);
+        source = null;
+        return;
+      }
+      validateImage(image);
+      const next = canvas.ownerDocument.createElement("canvas");
+      try {
+        next.width = image.width;
+        next.height = image.height;
+        const nextContext = context2d(next);
+        nextContext.imageSmoothingEnabled = false;
+        // createImageData owns the bytes, including hidden RGB and nonzero byte offsets.
+        const pixels = nextContext.createImageData(image.width, image.height);
+        pixels.data.set(image.data);
+        nextContext.putImageData(pixels, 0, 0);
+      } catch (error) {
+        release(next);
+        throw error;
+      }
+      if (source) release(source.canvas);
+      source = { canvas: next, width: image.width, height: image.height };
+    },
+
+    paint(view, options) {
+      assertActive();
+      const scale = pixelScale(view);
+      validateOptions(options);
+      const { width, height } = canvas;
+      const inset = Math.round(RULER_SIZE * view.devicePixelRatio);
+      if (
+        !Number.isSafeInteger(width) ||
+        !Number.isSafeInteger(height) ||
+        width < 0 ||
+        height < 0 ||
+        width > MAX_SIDE ||
+        height > MAX_SIDE ||
+        width * height > MAX_PIXELS ||
+        !Number.isSafeInteger(inset)
+      ) {
+        throw new RangeError("Canvas viewport exceeds safe allocation bounds; reduce its size");
+      }
+      if (width === 0 || height === 0) return;
+      const right = source ? view.panX + source.width * scale : 0;
+      const bottom = source ? view.panY + source.height * scale : 0;
+      if (
+        !Number.isSafeInteger(right) ||
+        !Number.isSafeInteger(bottom) ||
+        (source &&
+          (!Number.isSafeInteger(source.width * scale) ||
+            !Number.isSafeInteger(source.height * scale)))
+      ) {
+        throw new RangeError("Scaled raster geometry exceeds safe integer bounds");
+      }
+      // The wrapper supplies one displayed device pixel per backing pixel; never CSS-scale here.
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.imageSmoothingEnabled = false;
+      context.globalAlpha = 1;
+      context.globalCompositeOperation = "source-over";
+      context.fillStyle = "#17191d";
+      context.fillRect(0, 0, width, height);
+      const box = {
+        left: Math.max(inset, view.panX),
+        top: Math.max(inset, view.panY),
+        right: Math.min(width, right),
+        bottom: Math.min(height, bottom),
+      };
+      if (source && box.right > box.left && box.bottom > box.top) {
+        context.save();
+        try {
+          clip(context, box);
+          context.fillStyle = screenChecker();
+          context.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+          const sx = Math.max(0, Math.floor((box.left - view.panX) / scale));
+          const sy = Math.max(0, Math.floor((box.top - view.panY) / scale));
+          const sw = Math.min(source.width, Math.ceil((box.right - view.panX) / scale)) - sx;
+          const sh = Math.min(source.height, Math.ceil((box.bottom - view.panY) / scale)) - sy;
+          context.drawImage(
+            source.canvas,
+            sx,
+            sy,
+            sw,
+            sh,
+            view.panX + sx * scale,
+            view.panY + sy * scale,
+            sw * scale,
+            sh * scale,
+          );
+          if (options.pixelGrid && view.zoom >= 6) {
+            context.fillStyle = "rgba(227, 230, 237, 0.18)";
+            lines(context, box, view.panX, scale, source.width, 1, 0, true);
+            lines(context, box, view.panY, scale, source.height, 1, 0, false);
+          }
+          const guide = options.guide;
+          if (guide.enabled) {
+            context.fillStyle = "#d7a477";
+            lines(
+              context,
+              box,
+              view.panX,
+              scale,
+              source.width,
+              guide.spacingX,
+              guide.offsetX,
+              true,
+            );
+            lines(
+              context,
+              box,
+              view.panY,
+              scale,
+              source.height,
+              guide.spacingY,
+              guide.offsetY,
+              false,
+            );
+          }
+          const hover = options.hover;
+          if (
+            hover &&
+            hover.x >= 0 &&
+            hover.y >= 0 &&
+            hover.x < source.width &&
+            hover.y < source.height
+          ) {
+            context.fillStyle = "#e3e6ed";
+            const x = view.panX + hover.x * scale;
+            const y = view.panY + hover.y * scale;
+            fillClipped(context, box, x, y, scale, 1);
+            fillClipped(context, box, x, y + scale - 1, scale, 1);
+            fillClipped(context, box, x, y, 1, scale);
+            fillClipped(context, box, x + scale - 1, y, 1, scale);
+          }
+        } finally {
+          context.restore();
+        }
+      }
+      context.fillStyle = "#24272d";
+      if (inset > 0) {
+        context.fillRect(0, 0, width, Math.min(inset, height));
+        if (height > inset) context.fillRect(0, inset, Math.min(inset, width), height - inset);
+        context.fillStyle = "#3a3f49";
+        if (inset <= height) context.fillRect(0, inset - 1, width, 1);
+        if (inset <= width) context.fillRect(inset - 1, 0, 1, height);
+      }
+      if (source) {
+        rulerAxis(context, source, view, width, height, inset, scale, true);
+        rulerAxis(context, source, view, width, height, inset, scale, false);
+      }
+    },
+
+    dispose() {
+      if (disposed) return;
+      if (source) release(source.canvas);
+      if (checkerCanvas) release(checkerCanvas);
+      source = null;
+      checkerCanvas = null;
+      checker = null;
+      disposed = true;
+    },
+  };
+}

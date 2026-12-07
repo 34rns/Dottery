@@ -24,7 +24,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P6 | Color, palettes, indexed mode | | Add color math, palettes, indexed conversion, quantization, dithering, and adjustments. |
 | [x] | P7 | Layers, frames, cels, tags | | Add undoable structure editing, deterministic compositing, and playback timing. |
 | [x] | P8 | File formats and export | | Add native/PNG/sheet/GIF/APNG formats, round trips, slicing, and CLI export. |
-| [ ] | P9 | Web app shell and canvas renderer | | Build the editor shell and exact integer-zoom Canvas 2D renderer. |
+| [x] | P9 | Web app shell and canvas renderer | | Build the editor shell and exact integer-zoom Canvas 2D renderer. |
 | [ ] | P10 | Drawing tools input | | Wire pointer tools and previews through core commands with gap-free strokes. |
 | [ ] | P11 | Selection and transform tools UI | | Add selection/move/clipboard/transform tools, symmetry controls, and tiled drawing. |
 | [ ] | P12 | Color, layers, palette panels | | Build editable color/palette/layer/properties panels with command-backed state. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P8, published code `bbb08cc5f53f8710509d82277bc57a6d8abc42be` with exact local/remote/GitHub agreement and a clean publication boundary. All 984 tests, workspace checks/builds and independent built-format/CLI verification pass; final review reports no material findings. The user now explicitly authorizes P9 after P8 closeout. P10 and later require new authorization.
+Current completed task: P9. Final source/repair review and documentation audit pass with no material findings; all 35 reviewed candidate hashes match. Fresh 1100 unit/19 browser tests and all workspace checks pass under [[2026-12-07-p9-shell-canvas]]. Publication is the immediate closeout step. The user's explicit resume/finish/next instruction authorizes P10 after P9 publication. P11 and later require new authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

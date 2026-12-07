@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Architecture
 
-**Design status:** P1–P8 are complete and reviewed. P8 passes 984 tests, all builds and independent built-format/CLI checks. The web runtime renders a Dottery heading. Editor drawing integration, daemon and MCP remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
+**Design status:** P1–P8 are complete and reviewed. P9 implements the view-only editor shell and exact canvas/navigation; 1100 unit tests, 19 browser tests and all workspace checks pass, with final review pending. Drawing input, daemon and MCP remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
 
 ## Package layout
 
@@ -52,7 +52,15 @@ P2 snapshots are version-1 JSON with canonical base64 byte payloads for owning c
 
 Top-left is (0, 0), x grows right, y grows down. Dimensions, stored pixel coordinates, cel offsets, and raster indices are integers. Half-grid symmetry axes are encoded as doubled integers. Transient color/view/rotation calculations may be fractional; results are rounded by a documented deterministic rule before raster storage.
 
-Canvas composite buffers stay at 1:1 resolution. Browser rendering uses integer zoom, `imageSmoothingEnabled = false`, CSS `image-rendering: pixelated`, and device-pixel-ratio handling. P9 must test exact cell centers and borders, including odd viewport sizes. See [[TESTING]].
+Canvas composite buffers stay at 1:1 resolution. Browser rendering uses integer zoom, `imageSmoothingEnabled = false`, CSS `image-rendering: pixelated`, and device-pixel-ratio handling. See D-037 and [[TESTING]] for P9's physical-cell contract and browser evidence.
+
+## Web canvas and view state (P9)
+
+`apps/web/src/canvas/view.ts` owns pure camera math. Nominal zoom is an integer from 1 to 1024; `panX`/`panY` are integer device-pixel origins. Each sprite pixel occupies `max(1,round(zoom*dpr))` uniform device pixels. Pointer/screen inputs use CSS-local coordinates; hit testing floors the inverse transform, including negative positions. Fit searches every integer zoom, excluding the fixed 20 CSS-pixel ruler inset; zoom 1 clips if no integer fits. Cursor zoom and viewport/DPR resize round anchors to at most half a physical pixel. These are transient view values, separate from persisted document geometry.
+
+`renderer.ts` uploads an owned composite into a detached 1:1 canvas and paints visible integer crops without smoothing. Screen checker cells are 8 physical pixels, independent of zoom/pan. Pixel grids appear at nominal zoom 6 or above; guide spacing/offsets are transient view settings. Grid/hover fills occupy exactly one physical pixel and clip to sprite/content bounds; rulers draw separately. Source and viewport sides cap at 16384 with at most 16,777,216 pixels. No document mutation occurs in this painter.
+
+CanvasView aligns origins and extents to both whole CSS and device grids under D-038, adapts measured pointer geometry, owns navigation/listener cleanup and exposes recoverable allocation errors. For DPR `p/q`, CSS edges use multiples of `q`, with denominator at most 64 and narrowly tolerated browser float32 noise. Unsupported ratios or a nonzero viewport smaller than a period show an error; inward alignment can use less than two periods of margin per axis. Resize shrinks dimensions before growth to protect intermediate backing allocations. The shell's drawing controls remain disabled until P10. Actual screenshot and navigation evidence is recorded separately from pure/fake-canvas tests in [[TESTING]].
 
 ## Standalone raster algorithms (P3)
 

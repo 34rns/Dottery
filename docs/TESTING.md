@@ -6,6 +6,22 @@ updated: 2026-12-07
 ---
 # Testing
 
+## P9 verification
+
+Fresh repaired-candidate `pnpm test` passes 1100 tests in 46 files, `pnpm lint` checks 149 files, native root/all-package `pnpm typecheck` passes, and `pnpm build` completes all five builds. Frozen ignore-scripts installation passes. Resumed startup had 1068 passing tests plus one failed App suite because CanvasView had never been implemented; that missing import and the recovered React/TypeScript App-props overload issue are resolved. The resumed closeout freshly reruns all of these checks and the 19-test browser suite on the identical reviewed candidate.
+
+`pnpm --filter @dottery/web test:e2e` passes all 19 real Chromium tests. Eight compare every displayed pixel of an opaque 4×4 fixture against independent literal colors, including complete borders, fractional CSS placement, DPR 1/1.25/1.5/1.75/2/1.1, zoom 1 and zoom 64. Expected scale and centered origin derive independently from measured canvas extents and the literal ruler contract. Eleven navigation/overlay cases cover exact source/alpha hover, rulers/outside positions, wheel/ctrl-wheel anchors and fractional accumulation, space/middle/keyboard/visible pan, blur cleanup, real CDP touch pinch/cancel/new pan, largest integer fit, resize center, guide validation/form keys, skip-link focus, narrow/reduced-motion layout and Help bounds, screen checker cells across zoom/pan, allocation-error recovery, combined DPR/viewport change and exact guide/hover edges. The suite uses the dedicated e2e boot mode and no mutable window test API.
+
+Observed failing regressions precede repairs for exact inverse-camera boundaries and transient backing over-allocation. Tests execute the actual CanvasView effect with recording setters: both 2880×5120 → 5120×2880 and 1024×16384 → 16384×1024 previously exceeded the viewport area cap during width-first assignment; every intermediate size now passes. DPR 1.75's exact inverse reconstruction and sampled 1.1/1.2/2.2 boundaries now round-trip while measurably earlier coordinates retain the preceding cell. KI-014/015 and D-038 record these contracts.
+
+The literal browser oracle reproduced the placement defect at DPR 1.5/2; the fix aligns both CSS and device grids rather than relaxing expected colors or shifting the camera. An isolated native-canvas probe independently compares original and repaired helper geometry over 10 DPR values and 3 sizes: original geometry fails 9/30 screenshots, repaired geometry passes 30/30. The full app then passes all 19 checks. Unsupported scale periods (denominator greater than 64), undersized periods and zero-size deferral have explicit unit coverage. KI-016 documents the recoverable-error limitation.
+
+The first browser runs also exposed test assumptions, corrected without product changes: centering after an intentional resize, missing synthetic wheel client coordinates, and reading a pan dataset before rAF publication. A standalone probe confirms DPR-only CDP emulation emits no resolution/resize event; the passing DPR transition test includes a real viewport change. It does not establish physical display notification behavior. Main observed the narrow Help bound fail at x=-21.796875, fixed its viewport anchoring, then passed the same assertion (KI-017).
+
+Main inspected actual 1280×900 and 375×667 screenshots after repair; no horizontal overflow or page errors. Core's production boundary remains 220 inputs/120 outputs without DOM/Node ambient types, tests or helpers; built imports/formats/CLI shebang checks pass. Other browser engines, physical touch/trackpad/display hardware, unsupported-ratio UX on real hardware and peak process memory remain unverified.
+
+Final independent repair/source review accepts KI-014–016 with no material source findings. It independently passes 92 focused tests, 14,560 camera cases, 52 placement cases, 52 largest-fit cases and synthetic lifecycle recovery/cleanup probes. A separate final documentation audit finds no material inaccuracies or coverage gaps. All 35 candidate SHA-256 values match its reviewed manifest during resumed closeout; subsequent changes only record completion and publication. No review worker remains active.
+
 ## Historical P0 verification
 
 At P0 the repository contained documentation only. Application lint/typecheck/tests/build were **unavailable**, not passing. P1 introduces the tooling; the historical bootstrap checks below do not substitute for current application checks.

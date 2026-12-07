@@ -6,6 +6,29 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P9 final reviews recovered and closeout verified
+
+- **Recovery:** the referenced session stopped at its provider 100-turn limit after both final reviews completed. Read its actual user instruction, final source/repair review and documentation audit. Both report no remaining material findings; all 35 reviewed candidate SHA-256 values still match. No implementation or review was duplicated.
+- **Verified:** fresh `pnpm test` passes 1100 tests/46 files; `pnpm lint` checks149files; native root/all-package `pnpm typecheck`, all five `pnpm build` targets, `pnpm install --frozen-lockfile --ignore-scripts` and all19Chromiumbrowser tests pass. Independent reviewer evidence adds92focusedtests,14,560camera cases,52placement/52fit cases and synthetic lifecycle recovery/cleanup. Other engines, physical hardware and peak memory remain unverified.
+- **Changed/next:** status-only updates to README, tasks, testing, plan, session log and handoff accept completed P9. Stage/review/commit and publish P9 next, verify exact Git/GitHub SHA and clean tree, then implement the already authorized P10. Stop before P11; no P10 code exists at this boundary.
+
+## 2026-12-07: P9 browser integration and repairs verified
+
+- **Changed:** completed CanvasView/navigation and the existing shell/fixtures/config integration; added lifecycle and real-browser tests. Repaired KI-014–017 with observed regressions: inverse boundaries, intermediate backing allocation, native fractional placement and narrow Help clipping. D-038 records both-grid placement and explicit unsupported-scale limits. No core/document mutation or P10 behavior added.
+- **Verified:** fresh `pnpm test`1100tests/46files, `pnpm lint`149files, native `pnpm typecheck`root/allpackages, all five `pnpm build`targets and frozen ignore-scripts install pass. Full `pnpm --filter @dottery/web test:e2e` passes19tests, including unchanged literal screenshot oracles at six DPRs. Native placement comparison repairs9/30failures to30/30passes; actual desktop/narrow screenshots inspected with no page errors/overflow. Core production220inputs/120outputs and built imports pass.
+- **Review/limits:** final bounded repair/source review and documentation audit are pending. Initial reviewer role failed provider authentication before review; replacement reviewer reproduced two real defects now repaired. Other browser engines, physical input/display-scale changes and peak heap remain unverified. P9 publication remains pending; P10 is authorized after P9 closeout, P11 remains gated.
+
+## 2026-12-07: P9 resumed; P10 authorized after completion
+
+- **Recovery/authorization:** read the named session's actual messages and canonical memory. Previous parent stopped at its provider100-turn limit. Task1 camera/painter completed; CanvasView had never started. Preserve all existing P9 work. User explicitly authorizes completing P9 then P10; stop before P11.
+- **Baseline:** startup docs, Git status/log and `pnpm test` run:1068tests pass in43files; App suite fails importing missing CanvasView. This is a partial implementation failure, not a passing baseline.
+- **In progress:** bounded worker owns CanvasView/navigation; read-only reviewer checks existing camera/painter. Main adds browser navigation/hover/fit/resize/guide/narrow/checker checks alongside the existing exact four-DPR screenshot test. P9 completion/publication and P10 implementation are not yet claimed.
+
+## 2026-12-07: P9 authorized and planned
+
+- **Authorization/baseline:** user explicitly requested finishing P8 then starting the next prompt. P8 final publication record `f5b794f526cdcae43e987e913b433f83f074da61` matches local/remote/GitHub exactly with a clean tree. Session-start docs/Git checks and984tests/41files pass; created `p9/shell-canvas`. P10 remains gated.
+- **Plan:** [[2026-12-07-p9-shell-canvas]] defines a dense dark shell, uniform physical-pixel camera/painter, navigation/lifecycle and actual screenshot-pixel tests. D-037 records fractional-DPR mapping and view-only scope. Existing core public APIs supply a read-only composite; no drawing/timeline behavior or new document mutation boundary. No P9 product code or dependency install yet; builder check is next.
+
 ## 2026-12-07: P8 publication verified; P9 authorized next
 
 - **Published:** reviewed code `bbb08cc5f53f8710509d82277bc57a6d8abc42be` (`P8: native formats sheets animation and CLI export`) was fast-forwarded into `main` and pushed to public `34rns/Dottery`. Local Git, remote Git ref and GitHub API match exactly; the publication boundary is clean. The first push stalled in Git Credential Manager; its owned process tree was terminated and a retry with the existing GitHub CLI credential helper succeeded without global setting changes.
