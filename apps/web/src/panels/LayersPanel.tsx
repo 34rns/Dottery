@@ -52,11 +52,13 @@ function LayerThumbnail({
   palette,
   layer,
   revision,
+  frameIndex,
 }: {
   sprite: Sprite;
   palette: Palette;
   layer: Layer;
   revision: number;
+  frameIndex: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(false);
@@ -83,7 +85,7 @@ function LayerThumbnail({
       if (!context) throw new Error("Canvas 2D is unavailable.");
       context.imageSmoothingEnabled = false;
       context.clearRect(0, 0, 32, 32);
-      const image = layerThumbnail(sprite, palette, layer.id);
+      const image = layerThumbnail(sprite, palette, layer.id, frameIndex);
       context.putImageData(
         new ImageData(new Uint8ClampedArray(image.data), image.width, image.height),
         0,
@@ -94,7 +96,7 @@ function LayerThumbnail({
     } catch (error) {
       setFailure(error instanceof Error ? error.message : "Cannot render this layer.");
     }
-  }, [visible, sprite, palette, layer.id, revision]);
+  }, [visible, sprite, palette, layer.id, revision, frameIndex]);
   return (
     <span className="layer-preview">
       <canvas
@@ -292,6 +294,7 @@ export function LayersPanel({
   palette,
   activeId,
   revision,
+  frameIndex = 0,
   onSelect,
   onCommand,
   error,
@@ -319,7 +322,7 @@ export function LayersPanel({
   }
   function add(type: "image" | "group") {
     const parentId = active?.type === "group" ? active.id : active?.parentId;
-    if (perform(() => addLayerAction(sprite, type, parentId)) && parentId) {
+    if (perform(() => addLayerAction(sprite, type, parentId, frameIndex)) && parentId) {
       setCollapsed((previous) => {
         const next = new Set(previous);
         next.delete(parentId);
@@ -431,7 +434,13 @@ export function LayersPanel({
                 setRenameId(layer.id);
               }}
             >
-              <LayerThumbnail sprite={sprite} palette={palette} layer={layer} revision={revision} />
+              <LayerThumbnail
+                sprite={sprite}
+                palette={palette}
+                layer={layer}
+                revision={revision}
+                frameIndex={frameIndex}
+              />
               <span className="layer-name">{layer.name}</span>
               {layer.type === "group" && <small>Group</small>}
             </button>
@@ -500,7 +509,7 @@ export function LayersPanel({
       )}
       <p className="field-hint">
         Top layers appear first. Drag onto a row to reorder; use Up / Down or Parent for keyboard
-        access. Previews show frame 1.
+        access. Previews show the active frame.
       </p>
     </section>
   );

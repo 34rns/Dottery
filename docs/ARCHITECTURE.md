@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Architecture
 
-**Design status:** P1–P12 are complete and reviewed, with P12 review findings repaired and verified by main. Daemon, MCP and later editor workflows remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
+**Design status:** P1–P13 are complete and reviewed, with P13 review findings repaired and verified by main. Daemon, MCP and later editor workflows remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
 
 ## Package layout
 
@@ -24,6 +24,12 @@ These package directories now exist. Core builds ESM/declarations with the root 
 ## Shared live document flow
 
 P12 adds public palette/compositor subpaths and native inspector panels. Every document action routes through App's shared History callback, canceling detached gestures before structural edits. Selection of a group or empty image layer does not fall back to a different cel. Recent colors, channel drafts and dock settings are transient. Imports cap input at64KiB and guard target/history revisions; replacements explicitly remap every shared indexed user. A minimal SetSpriteProperties structural command validates name/grid/aspect against existing sprite schemas; resizing and color-mode changes reuse existing commands. Pixel aspect does not stretch the square editing raster. Panel height/order/dock controls have keyboard alternatives to dragging.
+
+P13 exposes the existing timeline barrel and adds frame-aware editor targets. Timeline helpers build existing core command descriptors or one Batch per action; no UI writes live document fields. New empty frames contain transparent image-layer cels, copies preserve core ownership rules, and missing cells remain unpaintable until explicitly created. Reverse remaps original tag bounds once; ping-pong duplicates interior frames without repeating endpoints. Tween preserves existing cel content/links, copies the first key into missing interior cells and rounds each offset with `floor(value + 0.5)`.
+
+The transient playback hook owns one RAF clock over detached frame/tag metadata. Existing core lookup owns variable durations, direction, cycle/repeat and completion. Callback changes and frame display updates do not reset the clock. Target/document/settings changes, blur/visibility, history and edit-dialog opening pause playback. Missing selected tags reconcile to All frames after edits/history. Loop off forces one cycle; loop on honors authored repeat. Keyboard playback leaves links, buttons, forms and dialogs to their normal actions.
+
+Onion rendering precomposes eligible neighboring layers without removing linked owners, then reuses core tint/compositing helpers for far-to-near ghosts. Under/over display stays separate from committed CanvasView hover/picking pixels; detached tool previews take precedence. Counts are0..32 per side and an independent conservative64MiB staging preflight can reject large displays. The floating preview consumes only committed frames, uses existing device-grid alignment at1/2/4 integer zoom, and allocates a bounded viewport over a scrollable image rather than a full scaled bitmap. Position/scale and panel geometry stay outside document history. Physical display changes and maximum-document latency/heap remain unverified.
 
 1. The manual UI or MCP client expresses an intent as a validated, serializable command. MCP routes through the daemon; it never edits a separate hidden canvas.
 2. The daemon owns the live project, validates bounds/authentication/size, and orders commands. Every command carries a user or `ai:<client-name>` origin.
@@ -66,7 +72,7 @@ CanvasView aligns origins and extents to both whole CSS and device grids under D
 
 ## Manual drawing input (P10)
 
-App owns a cloned project and core History; P10 initially targets the first sprite's existing image cel at frame0. P11 permits switching sprites/image layers created by clipboard operations; timeline/frame controls remain later work. React stores tool settings and increments a revision after command/history changes; the rendered composite memo uses that revision. Tools expose pointer down/move/up, key handling, cancellation and `drawOverlay`. Transient samples and cached previews stay outside React.
+App owns a cloned project and core History; P10 initially targeted frame0, P11 added sprite/layer switching and P13 makes the target frame-aware. React stores tool settings and increments a revision after command/history changes; the rendered composite memo uses that revision. Tools expose pointer down/move/up, key handling, cancellation and `drawOverlay`. Transient samples and cached previews stay outside React.
 
 Tools rasterize owned standalone cel buffers with core algorithms, convert net changes into SetPixels chunks of at most65,536 samples (Batch when needed), and validate/apply that same command to an isolated project for preview. Pointer-up calls live History once; canceled/no-op gestures add no entry. Core commands enforce indexed colors and linked/ancestor locks at preview and commit. There is no direct live pixel mutation path. Coordinate mapping subtracts the addressed cel's sprite offset, preserving linked ownership. Gradient uses core Bayer4 endpoint colors over the entire cel; it introduces no new command type.
 
@@ -86,7 +92,7 @@ Clipboard PNG uses the existing codec and native browser Clipboard API. An owned
 
 Flip/rotate/scale/Rotsprite/shift previews reuse core transforms; selected content clips within the existing cel while whole-sprite integer scale uses ScaleSprite. Its resized preview remains cropped to the committed canvas dimensions, a limit explicitly disclosed in the dialog. Crop composes MoveCel with ResizeCanvas and trim uses TrimSprite. Rotsprite resource bounds remain unchanged. Native dialogs manage focus, validate input and discard canceled previews through explicit close, avoiding Strict Mode effect-replay cancellation. Idle floating edits survive focus moves within the editor; active pointer gestures and all pending previews cancel on actual window blur. Selection masks, axis settings and tiled mode are not persisted. Every drawing command captures selection/symmetry/tile context; mapped source stamps reach symmetry/wrapping before destination masking, including off-canvas samples.
 
-The painter caches boundary edge bits by mask identity and renders one-physical-pixel black/white dashes plus doubled-coordinate symmetry guides. CanvasView advances the dash phase only with a selection and without reduced motion. Visible controls provide integer axis values and nudges alongside dragging; Pan and Zoom remain view state. Maximum-size preview latency, total process heap, other browser engines and physical input devices remain unverified; saving/timeline/panel expansion remain later prompts.
+The painter caches boundary edge bits by mask identity and renders one-physical-pixel black/white dashes plus doubled-coordinate symmetry guides. CanvasView advances the dash phase only with a selection and without reduced motion. Visible controls provide integer axis values and nudges alongside dragging; Pan and Zoom remain view state. Maximum-size preview latency, total process heap, other browser engines and physical input devices remain unverified; saving remains a later prompt.
 
 ## Standalone raster algorithms (P3)
 

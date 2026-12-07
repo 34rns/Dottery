@@ -6,10 +6,13 @@ updated: 2026-12-07
 ---
 # Known issues
 
-No known defect remains in the completed P1–P12 scope after the recorded checks, repairs and review. Recorded repairs and explicit limitations appear below. Planned editor features remain in [[TASKS]] rather than being presented as implemented. New TODOs must link to an entry here with scope, impact, next action, and verification.
+No known defect remains in the completed P1–P13 scope after the recorded checks, repairs and review. Recorded repairs and explicit limitations appear below. Planned editor features remain in [[TASKS]] rather than being presented as implemented. New TODOs must link to an entry here with scope, impact, next action, and verification.
 
 | ID | State | Limitation and impact | Next action / resolution evidence |
 | --- | --- | --- | --- |
+| KI-034 | Resolved in P13 | Enter playback intercepted the Skip to canvas link and prevented keyboard navigation. | Full browser run reproduced the existing skip-link failure. Playback now leaves links to their native action; the same regression and explicit Enter/pause/history cases pass. |
+| KI-035 | Resolved in P13 | Playback continued while transform or duration dialogs were open, allowing Apply to edit a later frame. | Independent Chromium reproduction and both main regressions fail before repair. Dialog opening/preview now pause before target capture; both regressions and final81case suite pass. |
+| KI-036 | Resolved in P13 | Undo removed the selected playback tag but left its name internally selected, so Play failed while the dropdown displayed All frames. | Independent reproduction and main regression fail before repair. Missing tags reconcile after document/history changes; the same regression and final81case suite pass. |
 | KI-029 | Resolved in P12 | Scrolling a deep inspector control into view also scrolled the document, hiding editor chrome. | Native regression observed menu top −227px. Overflow:clip alone did not fix Chromium viewport scrolling. A fixed root passes the same regression and full68case suite. |
 | KI-030 | Resolved in P12 | Undo removed the explicitly selected layer, then drawing silently targeted another layer. | Independent reviewer and main browser regression reproduce the unwanted fallback. Missing explicit targets now require layer selection before drawing; the same regression and final71case suite pass. |
 | KI-031 | Resolved in P12 | Indexed palette edit changed stored colors while primary/secondary choices retained stale RGBA, preventing drawing. | Main reproduces the error before repair. Reconcile indexed choices by surviving color or previous entry after palette changes and history; paint/edit/undo regression and final71case suite pass. |

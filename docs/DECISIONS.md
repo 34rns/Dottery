@@ -212,4 +212,8 @@ Accepted on 2026-12-07 for explicitly authorized P11. Preserve D-006/D-022/D-039
 
 Accepted on 2026-12-07 for explicitly authorized P12. Extend the existing inspector with native color/palette/layers/properties sections, lightweight dock side/order/resize controls and keyboard alternatives. No layout library or new dependency. Color choices/recent colors and dock settings are transient; persisted edits use existing core commands and shared History. Expose existing palette/compositor helpers as public subpaths. Add minimal SetSpriteProperties for name/gridSettings/pixelAspect using existing sprite schemas because current commands cannot edit those fields; retain schema version and existing pixel/format algorithms. Pixel-aspect metadata does not stretch the exact square raster view. P13 timeline remains gated. [[2026-12-07-p12-editor-panels]] owns execution evidence.
 
+## D-042: P13 command-backed timeline and transient playback
+
+Accepted on 2026-12-07 for explicitly authorized P13, superseding D-041's historical P13 gate. Reuse frame/cel/tag commands and existing playback/compositor code; expose the timeline barrel without changing algorithms/schema. Frame-aware UI shares History. RAF playback, loop/speed, onion per-layer exclusions and floating nearest preview remain transient. Loop off plays one cycle; loop on honors tag repeat. Stop playback before structural edits/history/target switches. Onion display never becomes the committed hover/picker/tool source. Tween offset rounding is floor(value+.5), with existing content retained and missing interior cels copied through SetCel. [[2026-12-07-p13-timeline-animation]] owns verification; P14 remains gated.
+
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].

@@ -32,6 +32,10 @@
       "types": "./dist/transform/index.d.ts",
       "import": "./dist/transform/index.js"
     },
+    "./timeline": {
+      "types": "./dist/timeline/index.d.ts",
+      "import": "./dist/timeline/index.js"
+    },
     "./palette": {
       "types": "./dist/palette/index.d.ts",
       "import": "./dist/palette/index.js"

@@ -6,6 +6,19 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P13 integrated and review repairs verified
+
+- **Recovery:** resumed the named parent at its provider turn limit; both bounded workers had completed. Preserved timeline/frame tools and playback/onion/preview implementations. No worker remains active.
+- **Changed:** integrated frame-aware App/layers/CanvasView, public timeline aliases, native timeline/tag/duration tools, transient playback/onion/preview and charcoal responsive styles. No new dependency or core implementation change. Main reproduced then repaired edit-dialog target drift, stale removed playback tags and Enter intercepting links (KI-034–036).
+- **Verified:**1558unit tests/59files,81Chromiumcases,lint191,native root/all-package typechecks,fivebuilds,frozeninstall and built timeline/42factory imports pass. Actual desktop/375pxrenders inspected; in-app console has no errors. Vite635.53kBchunk warning, physical devices/other engines/peak heap remain disclosed. Timing test now measures from actual Play rather than pre-click actionability delay, without relaxing tolerance.
+- **Next:** final documentation audit, reviewed staging/commit and authorized publication. Stop before P14. No publication is yet claimed.
+
+## 2026-12-07: P13 authorized and in progress
+
+- **Startup:** P12 committed2628c15, clean Git status and fresh1491unit tests pass. Read handoff/tasks/decisions/conventions. Current user authorizes P13 after P12; stop before P14.
+- **Plan/integration:** [[2026-12-07-p13-timeline-animation]] and D-042 reuse existing commands/playback/compositor. Two bounded workers own timeline tools and playback/onion/preview. Main exposes existing timeline helpers, integrates selected-frame document targets and shared History, and preserves committed hover/picking independently from onion display.
+- **Evidence:** two main integration tests observedRED (onion display absent, layer addition wrongly frame0), then52focused lifecycle/layer tests pass. Two actual-browser animation cases observedRED before timeline integration. Full P13 feature/check/review evidence remains pending; no completion/publication is claimed.
+
 ## 2026-12-07: P12 complete after review repairs
 
 - **Review/repairs:** independent review reproduced four integration defects. Main observed all four regression cases fail before repairing missing-target Undo fallback, stale indexed color choices, null-selection clearing on groups, and native resize Fit content reset. All four now pass; KI-030–033 record evidence. No finding is deferred and no worker remains active.

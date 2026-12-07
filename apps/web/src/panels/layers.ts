@@ -66,8 +66,8 @@ export function layerRows(
 }
 
 /** Upscale small art by whole pixels; downsample with integer nearest source coordinates. */
-export function layerThumbnail(sprite: Sprite, palette: Palette, id: string) {
-  const source = compositeLayers(sprite, 0, [id], { palette });
+export function layerThumbnail(sprite: Sprite, palette: Palette, id: string, frameIndex = 0) {
+  const source = compositeLayers(sprite, frameIndex, [id], { palette });
   const result = createRgbaBuffer(32, 32);
   const ratio = Math.min(32 / source.width, 32 / source.height);
   const scale = ratio >= 1 ? Math.floor(ratio) : ratio;
@@ -91,6 +91,7 @@ export function addLayerAction(
   sprite: Sprite,
   type: "image" | "group",
   parentId?: string,
+  frameIndex = 0,
 ): LayerAction {
   const layer = createLayer({
     type,
@@ -109,7 +110,7 @@ export function addLayerAction(
               {
                 type: "SetCel",
                 params: {
-                  target: { spriteId: sprite.id, layerId: layer.id, frameIndex: 0 },
+                  target: { spriteId: sprite.id, layerId: layer.id, frameIndex },
                   buffer: serializeBuffer(
                     sprite.colorMode === "indexed"
                       ? createIndexedBuffer(sprite.width, sprite.height)

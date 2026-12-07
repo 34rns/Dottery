@@ -5,6 +5,12 @@ import { findNearestColor } from "@dottery/core/palette";
 import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
 import type { TileMode } from "@dottery/core/symmetry";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimationPreview } from "./animation/AnimationPreview.js";
+import { OnionControls } from "./animation/OnionControls.js";
+import { renderOnion } from "./animation/onion.js";
+import { Timeline } from "./animation/Timeline.js";
+import type { OnionSettings } from "./animation/types.js";
+import { usePlayback } from "./animation/usePlayback.js";
 import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/CanvasView.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
@@ -44,6 +50,22 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const [revision, setRevision] = useState(0);
   const [editError, setEditError] = useState<string | null>(null);
   const [activeTarget, setActiveTarget] = useState<CelTarget | null>(null);
+  const [selectedFrame, setSelectedFrame] = useState(0);
+  const [loop, setLoop] = useState(true);
+  const [speed, setSpeed] = useState(1);
+  const [tagName, setTagName] = useState("");
+  const [timelineHeight, setTimelineHeight] = useState(250);
+  const pausePlayback = useRef<() => void>(() => {});
+  const [onion, setOnion] = useState<OnionSettings>({
+    enabled: false,
+    previous: 1,
+    next: 1,
+    opacity: 96,
+    previousTint: "#ff6666",
+    nextTint: "#66aaff",
+    position: "under",
+    excludedLayers: [],
+  });
   const [selectionRevision, setSelectionRevision] = useState(0);
   const [selectionTool, setSelectionTool] = useState<SelectionToolName | "axis" | "zoom" | null>(
     null,
@@ -97,12 +119,17 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const panelsButton = useRef<HTMLButtonElement | null>(null);
   const sprite =
     project.sprites.find((item) => item.id === activeTarget?.spriteId) ?? project.sprites[0];
+  const frameIndex = Math.max(0, Math.min(selectedFrame, (sprite?.frames.length ?? 1) - 1));
   const activeLayer = activeTarget?.layerId
     ? activeTarget.spriteId === sprite?.id
       ? sprite?.layers.find((layer) => layer.id === activeTarget.layerId)
       : undefined
     : (sprite?.layers.find((layer) => layer.type === "image") ?? sprite?.layers[0]);
   const palette = project.palettes.find((item) => item.id === sprite?.paletteId);
+  useEffect(() => {
+    void revision;
+    if (tagName && !sprite?.tags.some((tag) => tag.name === tagName)) setTagName("");
+  }, [sprite, revision, tagName]);
   const previousPalette = useRef(palette);
   useEffect(() => {
     const before = previousPalette.current;
@@ -127,16 +154,21 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   }, [palette, sprite?.colorMode]);
   const cel =
     activeLayer?.type === "image"
-      ? sprite?.cels.find((item) => item.frameIndex === 0 && item.layerId === activeLayer.id)
+      ? sprite?.cels.find(
+          (item) => item.frameIndex === frameIndex && item.layerId === activeLayer.id,
+        )
       : undefined;
   targetRef.current =
-    sprite && cel ? { spriteId: sprite.id, layerId: cel.layerId, frameIndex: 0 } : null;
+    sprite && activeLayer?.type === "image"
+      ? { spriteId: sprite.id, layerId: activeLayer.id, frameIndex }
+      : null;
   const getTarget = useCallback(() => {
     if (!targetRef.current) throw new Error("Choose an image cel before editing");
     return { ...targetRef.current };
   }, []);
   const commit = useCallback(
     (command: CommandData, label: string) => {
+      pausePlayback.current();
       history.execute(command, { label });
       actionVersion.current++;
       setEditError(null);
@@ -156,21 +188,46 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         commit,
         changed,
         error: setEditError,
-        activate: setActiveTarget,
+        activate: (target) => {
+          pausePlayback.current();
+          setActiveTarget(target);
+          setSelectedFrame(target.frameIndex);
+        },
       }),
     [project, getTarget, commit, changed],
   );
+  const playback = usePlayback({
+    sprite,
+    revision,
+    frameIndex,
+    tagName,
+    loop,
+    speed,
+    onFrame: (index) => {
+      toolRef.current?.cancel();
+      editor.select(null);
+      actionVersion.current++;
+      setSelectedFrame(index);
+    },
+    onError: setEditError,
+  });
+  pausePlayback.current = playback.pause;
   const pick = useCallback((color: RGBA, secondary: boolean) => {
     const owned = plainRgba(color);
     setSettings((previous) => ({ ...previous, [secondary ? "secondary" : "primary"]: owned }));
     setRecent((previous) => recentColors([owned, ...previous]));
   }, []);
-  const selectLayer = (layerId: string) => {
+  const selectCell = (layerId: string, index: number) => {
+    playback.pause();
     toolRef.current?.cancel();
     editor.select(null);
     actionVersion.current++;
-    if (sprite) setActiveTarget({ spriteId: sprite.id, layerId, frameIndex: 0 });
+    if (sprite) {
+      setSelectedFrame(index);
+      setActiveTarget({ spriteId: sprite.id, layerId, frameIndex: index });
+    }
   };
+  const selectLayer = (layerId: string) => selectCell(layerId, frameIndex);
   const panelCommand = (command: CommandData, label: string) => {
     toolRef.current?.cancel();
     editor.select(null);
@@ -181,7 +238,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
       sprite && cel
         ? createDrawingTool({
             project,
-            target: { spriteId: sprite.id, layerId: cel.layerId, frameIndex: 0 },
+            target: { spriteId: sprite.id, layerId: cel.layerId, frameIndex },
             getSettings: () => settings,
             commit,
             pick,
@@ -193,7 +250,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             }),
           })
         : null,
-    [project, sprite, cel, settings, commit, pick, editor],
+    [project, sprite, cel, frameIndex, settings, commit, pick, editor],
   );
   const selecting = useMemo(
     () =>
@@ -362,6 +419,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   };
   const navigateHistory = useCallback(
     (redo: boolean) => {
+      pausePlayback.current();
       tool?.cancel();
       editor.cancel();
       try {
@@ -402,13 +460,62 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     if (!sprite) return { image: null, error: null };
     try {
       return {
-        image: renderFrames(project, sprite.id, { frames: [0] })[0]?.image ?? null,
+        image: renderFrames(project, sprite.id, { frames: [frameIndex] })[0]?.image ?? null,
         error: null,
       };
     } catch (error) {
       return { image: null, error: error instanceof Error ? error.message : "Invalid sprite" };
     }
-  }, [project, revision, sprite]);
+  }, [project, revision, sprite, frameIndex]);
+  const onionImage = useMemo(() => {
+    void revision;
+    if (!onion.enabled || playback.playing || !sprite || !palette)
+      return { image: null, error: null };
+    try {
+      return { image: renderOnion(sprite, palette, frameIndex, onion), error: null };
+    } catch (cause) {
+      return {
+        image: null,
+        error: cause instanceof Error ? cause.message : "Could not render onion skins",
+      };
+    }
+  }, [sprite, palette, frameIndex, revision, onion, playback.playing]);
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        (event.target instanceof Element &&
+          event.target.closest(
+            "a[href],input,select,textarea,button,summary,[contenteditable=true],dialog",
+          ))
+      )
+        return;
+      if (event.key === "," || event.key === ".") {
+        event.preventDefault();
+        playback.pause();
+        toolRef.current?.cancel();
+        editor.select(null);
+        actionVersion.current++;
+        setSelectedFrame(
+          Math.max(
+            0,
+            Math.min((sprite?.frames.length ?? 1) - 1, frameIndex + (event.key === "," ? -1 : 1)),
+          ),
+        );
+      } else if (event.key === "Enter" && !toolRef.current?.drawing) {
+        event.preventDefault();
+        toolRef.current?.cancel();
+        editor.select(null);
+        playback.toggle();
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [sprite, frameIndex, playback, editor]);
   const onStatus = useCallback((next: CanvasStatus) => {
     setStatus((previous) =>
       previous.x === next.x &&
@@ -580,7 +687,12 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     <div
       className="editor-shell"
       data-dock={dockSide}
-      style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}
+      style={
+        {
+          "--inspector-width": `${inspectorWidth}px`,
+          "--timeline-height": `${timelineHeight}px`,
+        } as CSSProperties
+      }
     >
       <a className="skip-link" href="#canvas-workspace">
         Skip to canvas
@@ -612,8 +724,14 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             onRedo={() => navigateHistory(true)}
             onAction={(action) => void editAction(action)}
             onTransform={(operation) => perform(() => editor.transform(operation))}
-            onPreview={(operation) => perform(() => editor.previewTransform(operation))}
+            onPreview={(operation) =>
+              perform(() => {
+                playback.pause();
+                editor.previewTransform(operation);
+              })
+            }
             onCancel={() => {
+              playback.pause();
               if (!editor.floating) tool?.cancel();
             }}
             internal={editor.hasClipboard}
@@ -696,6 +814,9 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             aria-label="Active sprite"
             value={sprite?.id ?? ""}
             onChange={(event) => {
+              playback.pause();
+              setSelectedFrame(0);
+              setTagName("");
               tool?.cancel();
               editor.select(null);
               actionVersion.current++;
@@ -873,17 +994,27 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         <CanvasView
           ref={canvasApi}
           image={rendered.image}
+          displayImage={onionImage.image}
           pixelGrid={pixelGrid}
           guide={guide}
           onStatus={onStatus}
-          tool={tool}
+          tool={playback.playing ? null : tool}
           overlay={overlay}
           {...(initialZoom === undefined ? {} : { initialZoom })}
         />
-        {!sprite || rendered.error ? (
-          <div className="canvas-empty" role={rendered.error ? "alert" : undefined}>
-            <strong>{rendered.error ? "Could not render sprite" : "No sprite loaded"}</strong>
-            <p>{rendered.error ?? "A sprite will appear here when a document is loaded."}</p>
+        {!sprite || rendered.error || onionImage.error ? (
+          <div
+            className="canvas-empty"
+            role={rendered.error || onionImage.error ? "alert" : undefined}
+          >
+            <strong>
+              {rendered.error || onionImage.error ? "Could not render sprite" : "No sprite loaded"}
+            </strong>
+            <p>
+              {rendered.error ??
+                onionImage.error ??
+                "A sprite will appear here when a document is loaded."}
+            </p>
           </div>
         ) : null}
         {editError ? (
@@ -1112,7 +1243,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
                       <dt>Mode</dt>
                       <dd>{sprite?.colorMode === "indexed" ? "Indexed" : sprite ? "RGBA" : "—"}</dd>
                       <dt>Frame</dt>
-                      <dd>{sprite ? "1" : "—"}</dd>
+                      <dd>{sprite ? frameIndex + 1 : "—"}</dd>
                     </dl>
                     {palette ? (
                       <>
@@ -1147,6 +1278,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
                     palette={palette}
                     activeId={activeLayer?.id ?? ""}
                     revision={revision}
+                    frameIndex={frameIndex}
                     onSelect={selectLayer}
                     onCommand={panelCommand}
                     error={setEditError}
@@ -1187,7 +1319,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
                     palette={palette}
                     sprite={sprite}
                     project={project}
-                    revision={revision}
+                    revision={revision + selectionRevision}
                     onCommand={panelCommand}
                     error={setEditError}
                   />
@@ -1208,6 +1340,20 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
                   />
                 ) : null,
             },
+            {
+              id: "onion",
+              title: "Onion skins",
+              content: sprite ? (
+                <OnionControls
+                  sprite={sprite}
+                  settings={onion}
+                  onChange={(next) => {
+                    toolRef.current?.cancel();
+                    setOnion(next);
+                  }}
+                />
+              ) : null,
+            },
           ]}
         />
       </aside>
@@ -1215,8 +1361,49 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
       <section className="timeline-area" aria-label="Timeline">
         <div className="timeline-heading">
           <h2>Timeline</h2>
+          <span>
+            Frame <b data-testid="active-frame">{frameIndex + 1}</b> / {sprite?.frames.length ?? 0}
+          </span>
+          <label>
+            Height{" "}
+            <input
+              aria-label="Timeline height"
+              type="range"
+              min={112}
+              max={440}
+              step={8}
+              value={timelineHeight}
+              onChange={(event) => setTimelineHeight(Number(event.currentTarget.value))}
+            />
+          </label>
+          <AnimationPreview image={rendered.image} />
         </div>
-        <div className="timeline-empty" />
+        {sprite ? (
+          <Timeline
+            sprite={sprite}
+            frameIndex={frameIndex}
+            layerId={activeLayer?.id ?? ""}
+            revision={revision}
+            onSelect={selectCell}
+            onCommand={panelCommand}
+            error={setEditError}
+            playing={playback.playing}
+            onPause={playback.pause}
+            onTogglePlay={() => {
+              toolRef.current?.cancel();
+              editor.select(null);
+              playback.toggle();
+            }}
+            loop={loop}
+            onLoop={setLoop}
+            speed={speed}
+            onSpeed={setSpeed}
+            tagName={tagName}
+            onTag={setTagName}
+          />
+        ) : (
+          <div className="timeline-empty" />
+        )}
       </section>
       <footer className="status-bar" role="status" aria-label="Pixel status" aria-live="off">
         <span className="coordinate-status">

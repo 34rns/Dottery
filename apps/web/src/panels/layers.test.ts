@@ -91,6 +91,19 @@ function pixels(project: Project, id: string) {
 }
 
 describe("Layers panel command generation", () => {
+  test("new layers target the active animation frame without creating a frame-zero cel", () => {
+    const { project, history } = fixture();
+    history.execute({ type: "AddFrame", params: { spriteId: "sprite" } });
+    const action = addLayerAction(sprite(project), "image", undefined, 1);
+    history.execute(action.command);
+    expect(
+      sprite(project)
+        .cels.filter((cel) => cel.layerId === action.selectId)
+        .map((cel) => cel.frameIndex),
+    ).toEqual([1]);
+    history.undo();
+    expect(sprite(project).layers.some((layer) => layer.id === action.selectId)).toBe(false);
+  });
   test.each(["rgba", "indexed"] as const)(
     "new %s layers have paintable transparent frame-zero cels in one undo step",
     (mode) => {

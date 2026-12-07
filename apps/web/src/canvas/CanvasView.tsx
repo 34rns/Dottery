@@ -41,6 +41,7 @@ export type CanvasViewHandle = {
 
 export type CanvasViewProps = {
   image: RasterImage | null;
+  displayImage?: RasterImage | null;
   initialZoom?: number;
   pixelGrid: boolean;
   guide: GuideGrid;
@@ -68,7 +69,7 @@ function sameStatus(a: CanvasStatus | null, b: CanvasStatus): boolean {
 }
 
 export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
-  const { image, initialZoom, pixelGrid, guide, tool, overlay, onStatus } = props;
+  const { image, displayImage, initialZoom, pixelGrid, guide, tool, overlay, onStatus } = props;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<Controller | null>(null);
@@ -319,7 +320,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         measure();
         const hover = hoverPixel();
         if (ready && renderer) {
-          const preview = activeTool?.drawOverlay() ?? null;
+          const preview = activeTool?.drawOverlay() ?? current.current.displayImage ?? null;
           if (loadedPreview !== preview) {
             renderer.setPreview(preview);
             loadedPreview = preview;
@@ -694,9 +695,18 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
   }, []);
 
   useEffect(() => {
-    current.current = { image, initialZoom, pixelGrid, guide, tool, overlay, onStatus };
+    current.current = {
+      image,
+      displayImage,
+      initialZoom,
+      pixelGrid,
+      guide,
+      tool,
+      overlay,
+      onStatus,
+    };
     controllerRef.current?.refresh();
-  }, [image, initialZoom, pixelGrid, guide, tool, overlay, onStatus]);
+  }, [image, displayImage, initialZoom, pixelGrid, guide, tool, overlay, onStatus]);
 
   return (
     <div ref={wrapperRef} className="canvas-view">

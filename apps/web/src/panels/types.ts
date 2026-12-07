@@ -21,6 +21,7 @@ export type LayersPanelProps = {
   palette: Palette;
   activeId: string;
   revision: number;
+  frameIndex?: number;
   onSelect: (layerId: string) => void;
   onCommand: PanelCommand;
   error: (message: string) => void;

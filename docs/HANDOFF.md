@@ -1,27 +1,27 @@
 ---
 name: dottery-handoff
-description: P12 verified completion and explicit P13 continuation
+description: P13 complete after review repairs with publication pending
 tags: [dottery, handoff, continuity]
 updated: 2026-12-07
 ---
 # Handoff
 
-P12 is complete and reviewed with all findings repaired on `p12/editor-panels`, ready for its reviewed commit. P11 remains publicly published through code48ec95f/publicationc95df10. All original panel workers and the final source reviewer finished; no agent remains active.
+P13 is complete on `p13/timeline-animation`, uncommitted at P12 code2628c15. All independent review findings are repaired and verified by main. P11 remains publicly published through code48ec95f/publicationc95df10; P12/P13 publication is pending. No remote push is claimed.
 
-**Authorization:** current user explicitly requests finishing/repairing the named session and starting the next prompt. P13 is authorized next. Stop before P14. Public repository publication authorization persists; never include local Brain or machine artifacts.
+**Authorization:** finish the resumed P13 work and reviewed publication under the existing public-repository authorization. Stop before P14; await explicit advancement. Never publish local Brain, machine artifacts or credentials.
 
-## Verified P12 state
+## Verified state
 
-- Native color/HSV/RGBA/recent/ramp, palette editing/import/export/library/indexed conversion, layer hierarchy/thumbnails/properties/reorder, sprite size/grid/aspect and transient resize/dock controls are integrated with shared command History. Minimal SetSpriteProperties is factory42; existing palette/compositor helpers have public subpaths. No dependency/model/raster algorithm rewrite.
-- Fresh final1491unit tests/54files,71Chromiumcases,lint177,native root/all-package typechecks,all five builds,frozen ignore-scripts install,built public imports/42factories and24document metadata/link/prompt/parity/path checks pass. Actual desktop/narrow/color/layer renders inspected; in-app console has no errors. Vite reports601.93kBminified chunk warning.
-- KI-029 fixed Chromium document scrolling after overflow:clip alone failed. Final independent review found four more defects; main reproduced all4RED, repaired them and passed the same4cases plus the full71suite: missing-target Undo requires explicit layer choice, palette changes/history reconcile indexed choices, null selection clears without a paint target, Fit content removes browser-written native height. KI-030–033 and [[TESTING]] record evidence. No finding deferred or independent post-repair source acceptance invented.
+- Frame/cel/tag timeline tools, duration ranges, drag/keyboard reorder, reverse/ping-pong/integer tween, RAF/tag/loop/speed playback, per-layer under/over onion skins and floating1/2/4preview integrate with frame-aware targets and shared History. No dependency or core implementation change; existing timeline helpers gain a public subpath.
+- Final1558unit tests/59files,81Chromiumcases,lint191,native root/all-package typechecks,fivebuilds,frozenignore-scriptsinstall and built timeline/42factory imports pass. Actual desktop/375pxrenders inspected; in-app console has no errors. Vite635.53kBchunk warning remains.
+- Independent review reproduced transform/duration dialogs editing later playback frames and removed selected tags breaking Play. Main observed all3regressionsRED, repaired them, and passed the full81suite. Existing skip-link case caught Enter intercepting links and also passes after repair. No finding deferred; no independent post-repair source acceptance invented. Details: [[TESTING]], KI-034–036.
 
-## Next steps
+## Exact next step
 
-1. Review staged P12 files and commit. Publication status is distinct; do not claim a push before checking it.
-2. Run P13 startup protocol, follow [[PROMPT_PACK]] lines263–271 and implement timeline/playback only. Do not repeat P12 implementation/review. P13 has not started at this checkpoint.
-3. Verify/checkpoint/commit the new prompt and complete authorized reviewed publication. Stop before P14.
+1. Finish documentation metadata/link/path/prompt/parity verification and bounded final documentation audit; preserve all source bytes already verified. [[2026-12-07-p13-timeline-animation]] tracks scope.
+2. Explicitly stage/review P13 files, commit, fast-forward main with reviewed P12/P13, publish and verify exact local/remote/GitHub SHA plus a clean boundary. Then record publication without changing product/test/build bytes.
+3. Stop before P14 and wait for the user. No implementation or source-review worker remains active.
 
-Commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @dottery/web test:e2e`. Existing `pnpm dev` server serves5173; Playwright owns4173. Reload discards unsaved edits; saving/autosave remain later scope. Other engines, physical input/display changes and peak heap remain unverified.
+Commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @dottery/web test:e2e`. Existing `pnpm dev` serves5173; Playwright owns4173. Reload discards unsaved edits; save/autosave are later scope. Other engines, physical input/display changes, maximum-document latency and peak heap remain unverified.
 
-Related: [[TASKS]], [[TESTING]], [[DECISIONS]], [[KNOWN_ISSUES]], [[2026-12-07-p12-editor-panels]].
+Related: [[TASKS]], [[TESTING]], [[DECISIONS]], [[KNOWN_ISSUES]], [[2026-12-07-p13-timeline-animation]].

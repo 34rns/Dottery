@@ -13,6 +13,7 @@
       "@dottery/core/transform": ["../../packages/core/src/transform/index.ts"],
       "@dottery/core/color": ["../../packages/core/src/color/index.ts"],
       "@dottery/core/palette": ["../../packages/core/src/palette/index.ts"],
+      "@dottery/core/timeline": ["../../packages/core/src/timeline/index.ts"],
       "@dottery/core/compositor": ["../../packages/core/src/compositor/index.ts"],
       "@dottery/core/formats": ["../../packages/core/src/formats/index.ts"]
     }

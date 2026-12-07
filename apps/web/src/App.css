@@ -114,7 +114,10 @@ h4 {
   height: 100dvh;
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) var(--inspector-width, 256px);
-  grid-template-rows: 36px 36px minmax(0, 1fr) 112px 26px;
+  grid-template-rows: 36px 36px minmax(0, 1fr) minmax(
+      80px,
+      min(var(--timeline-height, 250px), 48dvh)
+    ) 26px;
 }
 .menu-bar {
   grid-column: 1 / -1;
@@ -879,15 +882,277 @@ h4 {
   border-top: 1px solid #111317;
   background: #1c1f24;
   min-height: 0;
+  min-width: 0;
+  overflow: auto;
 }
 .timeline-heading {
-  height: 30px;
-  padding: 7px 12px;
+  min-height: 30px;
+  padding: 3px 12px;
   border-bottom: 1px solid #2c3139;
   color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.timeline-heading > label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.timeline-heading input {
+  width: 70px;
 }
 .timeline-empty {
   height: calc(100% - 30px);
+}
+.timeline-panel {
+  min-width: 0;
+  font-size: 12px;
+}
+.timeline-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.timeline-toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.timeline-toolbar select {
+  max-width: 150px;
+  min-height: 26px;
+}
+.timeline-toolbar input[type="range"] {
+  width: 72px;
+}
+.timeline-toolbar output {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.timeline-frame-tools {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.timeline-frame-tools :where(button) {
+  flex-shrink: 0;
+}
+.timeline-grid {
+  width: 100%;
+  overflow: auto;
+}
+.timeline-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: max-content;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-table :is(th, td) {
+  padding: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  min-width: var(--timeline-cell-width);
+  width: var(--timeline-cell-width);
+  text-align: center;
+}
+.timeline-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 144px;
+  width: 144px;
+  max-width: 144px;
+  background: var(--panel);
+  text-align: left;
+  padding-inline: 6px;
+}
+.timeline-table th:first-child button {
+  justify-content: flex-start;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.timeline-frame-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  padding: 3px 0;
+  touch-action: none;
+}
+.timeline-frame-header small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.timeline-frame-drag {
+  width: 100%;
+  min-height: 20px;
+  padding: 0;
+  cursor: grab;
+}
+.timeline-cel {
+  width: 100%;
+  min-height: 30px;
+  border-radius: 0;
+  color: var(--muted);
+}
+.timeline-table .selected {
+  background: #30343d;
+}
+.timeline-cel.active,
+.timeline-frame-header[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+  background: #453b32;
+}
+.timeline-cel.linked {
+  color: #99b4dc;
+}
+.timeline-tags {
+  width: max-content;
+  min-width: 100%;
+  gap: 2px 0;
+  padding-block: 3px;
+}
+.timeline-tags-label {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+  padding: 5px 10px;
+}
+.timeline-tag {
+  color: var(--tag-color);
+  border: 1px solid var(--tag-color);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.timeline-settings {
+  padding: 6px 10px;
+}
+.timeline-settings :where(summary) {
+  cursor: pointer;
+  padding-block: 4px;
+}
+.timeline-tag-form,
+.timeline-tween-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.timeline-settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.timeline-settings :is(input, select),
+.timeline-duration-dialog input {
+  max-width: 180px;
+  min-height: 28px;
+  padding: 3px 6px;
+}
+.timeline-settings input[type="number"] {
+  width: 80px;
+}
+.timeline-tween-form small {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.timeline-duration-dialog {
+  width: min(320px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+}
+.timeline-duration-dialog::backdrop {
+  background: #0008;
+}
+.timeline-duration-dialog :is(p, label) {
+  display: block;
+  margin-block: 12px;
+}
+.animation-preview {
+  z-index: 10;
+  width: 360px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px #0006;
+}
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.preview-handle {
+  flex: 1;
+  cursor: move;
+}
+.preview-toolbar .select-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  white-space: nowrap;
+}
+.preview-toolbar .select-field select {
+  width: 52px;
+  flex-shrink: 0;
+  margin: 0;
+}
+.preview-viewport {
+  background: repeating-conic-gradient(#3d424b 0% 25%, #292d34 0% 50%) 0 0 / 8px 8px;
+}
+.preview-help,
+.preview-error {
+  display: block;
+  padding: 8px;
+  color: var(--muted);
+}
+.preview-error {
+  color: #ffb7b7;
+}
+.onion-controls :where(summary) {
+  cursor: pointer;
+  padding-block: 8px;
+}
+.onion-controls fieldset {
+  min-width: 0;
+  border: 1px solid var(--border);
+  margin: 8px 0;
+  padding: 8px;
+}
+.onion-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.onion-fields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+}
+.onion-layers .check-field {
+  display: flex;
+  gap: 6px;
+  margin-block: 5px;
 }
 .status-bar {
   grid-column: 1 / -1;
@@ -970,7 +1235,10 @@ h4 {
 @media (max-width: 760px) {
   .editor-shell {
     grid-template-columns: 44px minmax(0, 1fr);
-    grid-template-rows: 36px 36px minmax(0, 1fr) 80px 26px;
+    grid-template-rows: 36px 36px minmax(0, 1fr) minmax(
+        80px,
+        min(var(--timeline-height, 250px), 42dvh)
+      ) 26px;
   }
   .editor-shell[data-dock="left"] {
     grid-template-columns: 44px minmax(0, 1fr);

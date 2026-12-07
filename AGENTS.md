@@ -7,7 +7,7 @@ The headless TypeScript core owns pixel math, document edits, history, and forma
 The React editor and MCP bridge work on the same live project through a local daemon.
 Precise integer grids, deterministic commands, and verifiable output are mandatory.
 
-P12 adds native color/palette/layer/properties panels with shared history and transient dock settings. Repository handoff owns current verification and explicit advancement; never silently fall back to another drawing layer when an explicit target disappears.
+P13 adds command-backed frame/cel/tag timeline editing, transient playback/onion skins and a floating exact preview. P12 provides native inspector panels and dock settings. Repository handoff owns current verification and explicit advancement; never silently fall back to another drawing layer when an explicit target disappears. Pause playback before edit dialogs capture a frame.
 Repository documents are the project memory; P2–P8 implement the headless model, raster, commands/history, selection/symmetry, color, structure/compositor/playback and formats/CLI. P9 adds the exact canvas/navigation; P10 adds manual drawing with isolated previews and core-command history; P11 adds selection/clipboard/transforms and symmetry/tiled drawing UI. See docs/HANDOFF.md for verified status and authorization.
 
 Claude Code: read this entire file before working. `CLAUDE.md` is a copy of this file; keep them identical.

@@ -318,6 +318,36 @@ test("coalesces preview paints, caches their identity and samples status from co
   }
 });
 
+test("onion display stays separate from committed status and yields to gesture previews", () => {
+  const source = raster();
+  source.data.set([11, 22, 33, 44]);
+  const display = raster();
+  display.data.set([255, 0, 0, 255]);
+  const drawing = tool(),
+    status = vi.fn();
+  const mounted = mount(100, 100, {
+    image: source,
+    displayImage: display,
+    initialZoom: 2,
+    tool: drawing,
+    onStatus: status,
+  });
+  try {
+    expect(hooks.setPreview.mock.lastCall).toEqual([display]);
+    input(mounted.canvas, "pointermove");
+    mounted.flush();
+    expect(status.mock.lastCall?.[0].color).toEqual({ r: 11, g: 22, b: 33, a: 44 });
+    input(mounted.canvas, "pointerdown");
+    mounted.flush();
+    expect(hooks.setPreview.mock.lastCall?.[0]).not.toBe(display);
+    input(mounted.canvas, "pointerup");
+    mounted.flush();
+    expect(hooks.setPreview.mock.lastCall).toEqual([display]);
+  } finally {
+    mounted.dispose();
+  }
+});
+
 test.each([
   "pointercancel",
   "lostpointercapture",
