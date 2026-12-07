@@ -1,0 +1,53 @@
+import { type Project, projectSchema } from "../model/schemas.js";
+import { applyCanvasCommand } from "./canvas.js";
+import { applyCelCommand } from "./cel.js";
+import { applyFrameCommand } from "./frame.js";
+import { applyLayerCommand } from "./layer.js";
+import { parseStructureCommand, type StructureCommandData } from "./schemas.js";
+
+export { type StructureCommandData, structureParamSchemas } from "./schemas.js";
+
+/** Internal command stage only: caller supplies an isolated clone and owns commit/lock checks. */
+export function applyStructureCommand(project: Project, input: StructureCommandData): void {
+  const command = parseStructureCommand(input);
+  projectSchema.parse(project);
+  const spriteId =
+    "target" in command.params ? command.params.target.spriteId : command.params.spriteId;
+  const sprite = project.sprites.find((sprite) => sprite.id === spriteId);
+  if (!sprite) throw new RangeError("Sprite does not exist");
+  switch (command.type) {
+    case "AddLayer":
+    case "RemoveLayer":
+    case "DuplicateLayer":
+    case "RenameLayer":
+    case "ReorderLayer":
+    case "SetLayerProperties":
+      applyLayerCommand(project, sprite, command);
+      break;
+    case "AddFrame":
+    case "RemoveFrame":
+    case "DuplicateFrame":
+    case "MoveFrame":
+    case "SetFrameDuration":
+    case "CreateTag":
+    case "EditTag":
+    case "DeleteTag":
+      applyFrameCommand(sprite, command);
+      break;
+    case "SetCel":
+    case "DeleteCel":
+    case "LinkCel":
+    case "UnlinkCel":
+    case "MoveCel":
+      applyCelCommand(sprite, command);
+      break;
+    case "MergeDown":
+    case "Flatten":
+    case "TrimSprite":
+    case "ResizeCanvas":
+    case "ScaleSprite":
+      applyCanvasCommand(project, sprite, command);
+      break;
+  }
+  projectSchema.parse(project);
+}

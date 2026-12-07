@@ -11,6 +11,7 @@ import {
   createProject,
   createRgbaBuffer,
   createSprite,
+  createTag,
 } from "../model/factories.js";
 import { deserializeProject, serializeProject } from "../model/serialization.js";
 import { toAscii } from "../raster/ascii.js";
@@ -179,6 +180,61 @@ describe("commands and deterministic sparse patches", () => {
         },
       },
       { type: "Batch", params: { commands: [pixels(), pixels(1, 2, 2)] } },
+      { type: "AddLayer", params: { spriteId: "sprite", layer: createLayer({ id: "new" }) } },
+      { type: "RemoveLayer", params: { spriteId: "sprite", layerId: "owner" } },
+      {
+        type: "DuplicateLayer",
+        params: { spriteId: "sprite", layerId: "owner", ids: [{ sourceId: "owner", id: "copy" }] },
+      },
+      { type: "RenameLayer", params: { spriteId: "sprite", layerId: "owner", name: "Ink" } },
+      {
+        type: "ReorderLayer",
+        params: { spriteId: "sprite", layerId: "owner", index: 0, parentId: null },
+      },
+      {
+        type: "SetLayerProperties",
+        params: { spriteId: "sprite", layerId: "owner", opacity: 128 },
+      },
+      { type: "AddFrame", params: { spriteId: "sprite", index: 1 } },
+      { type: "RemoveFrame", params: { spriteId: "sprite", frameIndex: 0 } },
+      { type: "DuplicateFrame", params: { spriteId: "sprite", frameIndex: 0 } },
+      { type: "MoveFrame", params: { spriteId: "sprite", from: 0, to: 1 } },
+      { type: "SetFrameDuration", params: { spriteId: "sprite", frameIndex: 0, durationMs: 75 } },
+      {
+        type: "CreateTag",
+        params: { spriteId: "sprite", tag: createTag({ name: "run", from: 0, to: 1 }) },
+      },
+      {
+        type: "EditTag",
+        params: {
+          spriteId: "sprite",
+          name: "run",
+          tag: createTag({ name: "walk", from: 1, to: 1, direction: "reverse", repeat: 2 }),
+        },
+      },
+      { type: "DeleteTag", params: { spriteId: "sprite", name: "run" } },
+      {
+        type: "SetCel",
+        params: { target, buffer: serializeBuffer(createIndexedBuffer(1, 1, new Uint8Array([1]))) },
+      },
+      { type: "DeleteCel", params: { target } },
+      {
+        type: "LinkCel",
+        params: {
+          target: { ...target, frameIndex: 1 },
+          source: { layerId: "owner", frameIndex: 0 },
+        },
+      },
+      { type: "UnlinkCel", params: { target: { ...target, layerId: "link", frameIndex: 1 } } },
+      { type: "MoveCel", params: { target, x: 0, y: 0 } },
+      { type: "MergeDown", params: { spriteId: "sprite", layerId: "link" } },
+      { type: "Flatten", params: { spriteId: "sprite", layerId: "flat" } },
+      { type: "TrimSprite", params: { spriteId: "sprite" } },
+      {
+        type: "ResizeCanvas",
+        params: { spriteId: "sprite", width: 5, height: 6, anchor: "center" },
+      },
+      { type: "ScaleSprite", params: { spriteId: "sprite", factor: 2 } },
     ];
     expect(Object.keys(registry).sort()).toEqual(inputs.map((input) => input.type).sort());
     for (const input of inputs) {
@@ -187,6 +243,12 @@ describe("commands and deterministic sparse patches", () => {
       expect(JSON.parse(serialized)).toEqual(input);
       const a = sample();
       const b = sample();
+      for (const project of [a, b]) {
+        if (input.type === "EditTag" || input.type === "DeleteTag")
+          project.sprites[0]!.tags = [createTag({ name: "run", from: 0, to: 1 })];
+        if (input.type === "MergeDown")
+          project.sprites[0]!.layers.splice(2, 0, createLayer({ id: "lower" }));
+      }
       if (["RemapPalette", "ClearRegion", "Transform", "AdjustColors"].includes(input.type)) {
         a.sprites[0]!.cels[0]!.buffer.data[5] = 1;
         b.sprites[0]!.cels[0]!.buffer.data[5] = 1;

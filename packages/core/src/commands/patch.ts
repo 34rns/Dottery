@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getLayerVersion, touchLayer } from "../compositor/versions.js";
 import { cloneProject } from "../model/clone.js";
 import { type Cel, celKey, type Project, projectSchema, type Sprite } from "../model/schemas.js";
 import { deserializeProject, serializeProject } from "../model/serialization.js";
@@ -242,16 +243,34 @@ export function applyPatch(project: Project, input: unknown): void {
     projectSchema.parse(working);
     const writes = patch.changes.map((change) => {
       if (change.kind !== "pixels") throw new Error("Expected pixel change");
+      const resolved = resolveTarget(project, change.target);
       return {
         change,
-        live: resolveTarget(project, change.target).buffer,
+        sprite: resolved.sprite,
+        live: resolved.buffer,
         staged: resolveTarget(working, change.target).buffer,
       };
     });
+    const revisions = new Map<Sprite, Set<string>>();
+    for (const { sprite, live } of writes) {
+      let layers = revisions.get(sprite);
+      if (!layers) {
+        layers = new Set();
+        revisions.set(sprite, layers);
+      }
+      for (const cel of sprite.cels) if (cel.buffer.data === live.data) layers.add(cel.layerId);
+    }
+    // Revision overflow must reject before any live byte changes.
+    for (const [sprite, layers] of revisions)
+      for (const layerId of layers)
+        if (getLayerVersion(sprite, layerId) === Number.MAX_SAFE_INTEGER)
+          throw new RangeError("Layer revision exceeds safe integer");
     const ignored = new Set<number>();
     for (const { change, live, staged } of writes)
       for (const pixel of change.pixels)
         write(live, pixel.index, read(staged, pixel.index), ignored);
+    for (const [sprite, layers] of revisions)
+      for (const layerId of layers) touchLayer(sprite, layerId);
   }
 }
 

@@ -6,6 +6,8 @@ import { floodFill } from "../raster/fill.js";
 import { equal, type PixelColor, read } from "../raster/internal.js";
 import { ellipse, rectangle } from "../raster/shapes.js";
 import { line } from "../raster/stroke.js";
+import { applyStructureCommand } from "../structure/index.js";
+import { structureParamSchemas } from "../structure/schemas.js";
 import {
   applyPixelColorCommand,
   applyStructuralColorCommand,
@@ -19,13 +21,19 @@ import {
   type CommandData,
   type CommandType,
   decodeBuffer,
+  type LeafCommandData,
   parseCommand,
+  type StructureCommandData,
 } from "./schemas.js";
 import { resolveTarget, targetKey } from "./target.js";
 import { transformCommand } from "./transform.js";
 
 export type Command = CommandData & { apply(project: Project): Patch };
 const dataByCommand = new WeakMap<Command, CommandData>();
+
+function isStructureCommand(command: LeafCommandData): command is StructureCommandData {
+  return Object.hasOwn(structureParamSchemas, command.type);
+}
 
 export function commandData(input: unknown): CommandData {
   if (input !== null && typeof input === "object") {
@@ -53,6 +61,11 @@ function applyCommand(project: Project, data: CommandData): Patch {
     if (isStructuralColorCommand(command)) {
       structural = true;
       applyStructuralColorCommand(working, command);
+      return;
+    }
+    if (isStructureCommand(command)) {
+      structural = true;
+      applyStructureCommand(working, command);
       return;
     }
     const resolved = resolveTarget(working, command.params.target);
@@ -208,4 +221,28 @@ export const registry: Readonly<Record<CommandType, (params: unknown) => Command
   ReplaceColor: (params: unknown) => createCommand({ type: "ReplaceColor", params }),
   AdjustColors: (params: unknown) => createCommand({ type: "AdjustColors", params }),
   Batch: (params: unknown) => createCommand({ type: "Batch", params }),
+  AddLayer: (params: unknown) => createCommand({ type: "AddLayer", params }),
+  RemoveLayer: (params: unknown) => createCommand({ type: "RemoveLayer", params }),
+  DuplicateLayer: (params: unknown) => createCommand({ type: "DuplicateLayer", params }),
+  RenameLayer: (params: unknown) => createCommand({ type: "RenameLayer", params }),
+  ReorderLayer: (params: unknown) => createCommand({ type: "ReorderLayer", params }),
+  SetLayerProperties: (params: unknown) => createCommand({ type: "SetLayerProperties", params }),
+  AddFrame: (params: unknown) => createCommand({ type: "AddFrame", params }),
+  RemoveFrame: (params: unknown) => createCommand({ type: "RemoveFrame", params }),
+  DuplicateFrame: (params: unknown) => createCommand({ type: "DuplicateFrame", params }),
+  MoveFrame: (params: unknown) => createCommand({ type: "MoveFrame", params }),
+  SetFrameDuration: (params: unknown) => createCommand({ type: "SetFrameDuration", params }),
+  CreateTag: (params: unknown) => createCommand({ type: "CreateTag", params }),
+  EditTag: (params: unknown) => createCommand({ type: "EditTag", params }),
+  DeleteTag: (params: unknown) => createCommand({ type: "DeleteTag", params }),
+  SetCel: (params: unknown) => createCommand({ type: "SetCel", params }),
+  DeleteCel: (params: unknown) => createCommand({ type: "DeleteCel", params }),
+  LinkCel: (params: unknown) => createCommand({ type: "LinkCel", params }),
+  UnlinkCel: (params: unknown) => createCommand({ type: "UnlinkCel", params }),
+  MoveCel: (params: unknown) => createCommand({ type: "MoveCel", params }),
+  MergeDown: (params: unknown) => createCommand({ type: "MergeDown", params }),
+  Flatten: (params: unknown) => createCommand({ type: "Flatten", params }),
+  TrimSprite: (params: unknown) => createCommand({ type: "TrimSprite", params }),
+  ResizeCanvas: (params: unknown) => createCommand({ type: "ResizeCanvas", params }),
+  ScaleSprite: (params: unknown) => createCommand({ type: "ScaleSprite", params }),
 });

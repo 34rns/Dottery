@@ -22,5 +22,6 @@ export {
   MAX_BATCH_DEPTH,
   MAX_COMMANDS,
   type SerializedBuffer,
+  type StructureCommandData,
   serializeBuffer,
 } from "./schemas.js";

@@ -15,6 +15,7 @@ import {
 import { validatePaletteOperation } from "../palette/index.js";
 import { validateMask } from "../raster/pattern.js";
 import { deserializeSelection, type SerializedSelection } from "../selection/index.js";
+import { type StructureCommandData, structureParamSchemas } from "../structure/schemas.js";
 import { validateSymmetry, validateTileMode } from "../symmetry/index.js";
 import { validateTransformOperation } from "../transform/index.js";
 import { copyJson, type JsonValue } from "./json.js";
@@ -118,6 +119,7 @@ const shapeParams = z.strictObject({
   options: shape.optional(),
 });
 export const paramSchemas = {
+  ...structureParamSchemas,
   SetPixels: z.strictObject({
     target: targetSchema,
     context: context.optional(),
@@ -227,8 +229,9 @@ export type PixelColorCommandData = Extract<
 >;
 export type DrawingCommandData = Exclude<
   LeafCommandData,
-  StructuralColorCommandData | PixelColorCommandData | { type: "Transform" }
+  StructureCommandData | StructuralColorCommandData | PixelColorCommandData | { type: "Transform" }
 >;
+export type { StructureCommandData } from "../structure/schemas.js";
 export type CommandData = LeafCommandData | { type: "Batch"; params: { commands: CommandData[] } };
 export type CommandType = CommandData["type"];
 const envelope = z.strictObject({ type: z.string(), params: z.unknown() });

@@ -6,6 +6,24 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P7 complete after scoped and final review
+
+- **Changed:** new core structure/compositor/timeline modules and tests; 24 strict command factories (39 total), raw pixel revision hooks and integration tests; test-helper build exclusion and inherited P6 test-only typing correction. Updated actual contracts, README/agent parity, task/verification/plan/handoff records. Models, dependencies, package-root API, apps and transports stay compatible.
+- **Repairs:** main observed the two timeline contract regressions fail before exact BigInt cycle/remainder handling and removal of the frame cap. Strict build-boundary validation then observed helper emission; production now excludes helpers and the two generated artifacts are removed. D-032/KI-007–KI-009 record these repairs. No review finding is deferred.
+- **Verified:** main full lint (112 files), native typecheck, 793 tests/34 files, all five builds and frozen install pass. Rebuilt independent 588 structure/replay/undo, 2520 rational render and 72824 timing cases pass. Production inputs/artifacts exclude tests/helpers (207/98), source scans/four built imports and docs/prompt/parity/path checks pass. Fresh final reviewer reports specification compliance with no material findings and separately passes 30 targeted cases plus strict production boundary.
+- **Not verified/next:** maximum-size throughput/aggregate heap, cumulative frame render work, other platforms and future UI/adapters/native formats; indexed bakes remain palette-lossy and pair merge isolates blend context. No agent remains active. Review/stage/commit/publication and final private memory are next under standing authorization, then stop before P8.
+
+## 2026-12-07: P7 resumed implementation and review checkpoint
+
+- **Recovery:** resumed the named session's actual records and preserved existing task work. Compositor and timeline existed; structure/command implementation had never started. Fresh baseline passed 646 tests in 28 files. Bounded agents implemented structure helpers and command/history/cache integration with disjoint ownership; all 24 commands and 39 registry factories now exist.
+- **Verified:** main freshly passes `pnpm lint` (112 files), native `pnpm typecheck`, `pnpm test` (793/793 in 34 files), `pnpm build` (all five), frozen install, and rebuilt independent 588 structure/replay/undo, 2520 exact-rational render and 72824 timing references. Docs record D-029–D-032 and actual APIs/limits; no model/dependency/root-export/app changes.
+- **Review/remaining:** scoped review found two timeline limits inconsistent with the plan/model; both observed RED then GREEN after exact BigInt time/cycle handling and removal of the frame cap. Whole-P7 review is active. A stricter production-boundary check observed a test helper emitted in production; bounded build exclusion repair is pending. Commit/publication and final memory remain unfinished. P8 is gated.
+
+## 2026-12-07: P7 authorized and started
+
+- **Authorization/baseline:** user said “next prompt” after verified P6 publication. P7 only; stop before P8. Startup handoff/tasks/decisions/conventions, clean Git/log at `fefbbcf` and `pnpm test` (559/559 in 25 files) pass. Created `p7/structure-compositor`.
+- **Plan:** [[2026-12-07-p7-structure-compositor]] defines 24 undoable structure commands, isolated-group RGBA compositing with indexed expansion/onion skins and runtime revision cache, plus pure variable-duration/tag playback. Reuse root patches and integer blend/scale helpers, no persisted model/dependency/UI changes. Bounded builder check is active; no P7 behavior verified at this checkpoint.
+
 ## 2026-12-07: P6 publication verified
 
 - **Published:** reviewed code `fda3b45ea3557465585b121ea254f900fd80acfa` (`P6: color palettes and indexed image tools`) was fast-forwarded into `main`, retested with `pnpm test` (559/559 in 25 files), and pushed to public `https://github.com/34rns/Dottery`. Local Git, remote Git ref and GitHub Git-ref API exactly match; the code publication boundary was clean. This follow-up records publication in handoff/tasks/testing/plan/log only.

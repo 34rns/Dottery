@@ -22,7 +22,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P4 | Commands and undo/redo | | Add serializable commands, invertible patches, registry, transactions, and bounded history. |
 | [x] | P5 | Selection and symmetry | | Add masks, selection-aware commands, transforms, symmetry, and wrap drawing. |
 | [x] | P6 | Color, palettes, indexed mode | | Add color math, palettes, indexed conversion, quantization, dithering, and adjustments. |
-| [ ] | P7 | Layers, frames, cels, tags | | Add undoable structure editing, deterministic compositing, and playback timing. |
+| [x] | P7 | Layers, frames, cels, tags | | Add undoable structure editing, deterministic compositing, and playback timing. |
 | [ ] | P8 | File formats and export | | Add native/PNG/sheet/GIF/APNG formats, round trips, slicing, and CLI export. |
 | [ ] | P9 | Web app shell and canvas renderer | | Build the editor shell and exact integer-zoom Canvas 2D renderer. |
 | [ ] | P10 | Drawing tools input | | Wire pointer tools and previews through core commands with gap-free strokes. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P6 color/palettes/indexed tools, published as `fda3b45` under [[2026-12-07-p6-color-palettes]], with 559 passing tests, lint/typecheck/builds and independent references. Both findings from fresh review were reproduced and fixed with 35 regressions; no finding remains open. The user authorized P5 completion then P6; P7 and later await new explicit authorization.
+Current completed task: P7 under [[2026-12-07-p7-structure-compositor]], based on public P6 `fefbbcf`. All 793 tests, lint/typecheck/builds and independent references pass; fresh whole-P7 review has no material findings. Reviewed commit/publication closeout follows under standing authorization. P8 and later await new explicit authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

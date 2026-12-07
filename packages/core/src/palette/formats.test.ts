@@ -17,7 +17,7 @@ const read = (input: string | Uint8Array, format: PaletteFormat) =>
   importPalette(input, format, "imported", "Imported");
 
 // Test-only PNG builder: lets malformed-container fixtures retain valid chunk CRCs.
-function chunk(type: string, data = new Uint8Array()): Uint8Array {
+function chunk(type: string, data: Uint8Array = new Uint8Array()): Uint8Array {
   const bytes = new Uint8Array(data.length + 12);
   const view = new DataView(bytes.buffer);
   view.setUint32(0, data.length);
