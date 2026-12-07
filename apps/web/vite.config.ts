@@ -6,6 +6,12 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      "@dottery/core/commands": fileURLToPath(
+        new URL("../../packages/core/src/commands/index.ts", import.meta.url),
+      ),
+      "@dottery/core/raster": fileURLToPath(
+        new URL("../../packages/core/src/raster/index.ts", import.meta.url),
+      ),
       "@dottery/core/formats": fileURLToPath(
         new URL("../../packages/core/src/formats/index.ts", import.meta.url),
       ),

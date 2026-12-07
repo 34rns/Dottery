@@ -1,7 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.js";
-import { createColorTestProject } from "./demo.js";
+import {
+  createColorTestProject,
+  createDrawingTestProject,
+  createNamedDrawingTestProject,
+} from "./demo.js";
 import "./App.css";
 
 const container = document.getElementById("root");
@@ -15,7 +19,11 @@ const fixture = testOptions?.get("fixture");
 const testProject =
   fixture === "4x4" || fixture === "alpha"
     ? createColorTestProject(fixture === "alpha")
-    : undefined;
+    : fixture === "drawing"
+      ? createDrawingTestProject()
+      : fixture === "named" || fixture === "indexed"
+        ? createNamedDrawingTestProject(fixture === "indexed")
+        : undefined;
 const zoomText = testOptions?.get("zoom");
 const testZoom =
   zoomText && /^[1-9]\d*$/.test(zoomText) && Number(zoomText) <= 1024

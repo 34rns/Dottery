@@ -3,7 +3,7 @@ import { type GuideGrid, type Point, pixelScale, RULER_SIZE, type View } from ".
 
 export type RenderOptions = { pixelGrid: boolean; guide: GuideGrid; hover: Point | null };
 type Box = { left: number; top: number; right: number; bottom: number };
-type Source = { canvas: HTMLCanvasElement; width: number; height: number };
+type Source = { canvas: HTMLCanvasElement; width: number; height: number; image: RasterImage };
 const MAX_SIDE = 16384;
 const MAX_PIXELS = 16_777_216;
 
@@ -166,11 +166,13 @@ function rulerAxis(
 
 export function createCanvasRenderer(canvas: HTMLCanvasElement): {
   setImage(image: RasterImage | null): void;
+  setPreview(image: RasterImage | null): void;
   paint(view: View, options: RenderOptions): void;
   dispose(): void;
 } {
   const context = context2d(canvas);
   let source: Source | null = null;
+  let preview: Source | null = null;
   let checkerCanvas: HTMLCanvasElement | null = null;
   let checker: CanvasPattern | null = null;
   let disposed = false;
@@ -203,31 +205,60 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
     }
   }
 
+  function upload(image: RasterImage): Source {
+    validateImage(image);
+    const next = canvas.ownerDocument.createElement("canvas");
+    try {
+      next.width = image.width;
+      next.height = image.height;
+      const nextContext = context2d(next);
+      nextContext.imageSmoothingEnabled = false;
+      // createImageData owns the bytes, including hidden RGB and nonzero byte offsets.
+      const pixels = nextContext.createImageData(image.width, image.height);
+      pixels.data.set(image.data);
+      nextContext.putImageData(pixels, 0, 0);
+    } catch (error) {
+      release(next);
+      throw error;
+    }
+    return { canvas: next, width: image.width, height: image.height, image };
+  }
+
+  function clearPreview(): void {
+    if (preview) release(preview.canvas);
+    preview = null;
+  }
+
   return {
     setImage(image) {
       assertActive();
+      if (image === source?.image) return;
       if (image === null) {
         if (source) release(source.canvas);
         source = null;
+        clearPreview();
+        return;
+      }
+      const next = upload(image);
+      if (source) release(source.canvas);
+      source = next;
+      clearPreview();
+    },
+
+    setPreview(image) {
+      assertActive();
+      if (image === preview?.image) return;
+      if (image === null) {
+        clearPreview();
         return;
       }
       validateImage(image);
-      const next = canvas.ownerDocument.createElement("canvas");
-      try {
-        next.width = image.width;
-        next.height = image.height;
-        const nextContext = context2d(next);
-        nextContext.imageSmoothingEnabled = false;
-        // createImageData owns the bytes, including hidden RGB and nonzero byte offsets.
-        const pixels = nextContext.createImageData(image.width, image.height);
-        pixels.data.set(image.data);
-        nextContext.putImageData(pixels, 0, 0);
-      } catch (error) {
-        release(next);
-        throw error;
+      if (!source || image.width !== source.width || image.height !== source.height) {
+        throw new RangeError("Preview must match the committed sprite dimensions");
       }
-      if (source) release(source.canvas);
-      source = { canvas: next, width: image.width, height: image.height };
+      const next = upload(image);
+      clearPreview();
+      preview = next;
     },
 
     paint(view, options) {
@@ -284,7 +315,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
           const sw = Math.min(source.width, Math.ceil((box.right - view.panX) / scale)) - sx;
           const sh = Math.min(source.height, Math.ceil((box.bottom - view.panY) / scale)) - sy;
           context.drawImage(
-            source.canvas,
+            (preview ?? source).canvas,
             sx,
             sy,
             sw,
@@ -360,6 +391,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
     dispose() {
       if (disposed) return;
       if (source) release(source.canvas);
+      clearPreview();
       if (checkerCanvas) release(checkerCanvas);
       source = null;
       checkerCanvas = null;

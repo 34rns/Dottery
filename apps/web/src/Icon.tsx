@@ -4,6 +4,10 @@ type IconName =
   | "eraser"
   | "selection"
   | "line"
+  | "rectangle"
+  | "ellipse"
+  | "picker"
+  | "gradient"
   | "fill"
   | "plus"
   | "minus"
@@ -18,6 +22,10 @@ const paths: Record<IconName, string> = {
   eraser: "m4 14 9-9 7 7-9 9H9l-5-5v-2Zm5-5 7 7M11 21h10",
   selection: "M5 9V5h4m6 0h4v4m0 6v4h-4m-6 0H5v-4",
   line: "m5 19 14-14M4 18h2v2H4v-2Zm14-14h2v2h-2V4Z",
+  rectangle: "M4 5h16v14H4V5Z",
+  ellipse: "M21 12a9 7 0 1 1-18 0 9 7 0 0 1 18 0Z",
+  picker: "m14 4 6 6m-2-8 4 4-13 13H5v-4L18 2ZM3 21l2-2",
+  gradient: "M4 4h16v16H4V4Zm4 0v16m4-16v16m4-16v16",
   fill: "m5 10 7-7 9 9-8 8-9-9 1-1Zm-1 1h17M6 3l7 7M4 17c0 2-2 3-2 5a2 2 0 0 0 4 0c0-2-2-3-2-5Z",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",

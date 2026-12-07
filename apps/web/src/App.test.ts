@@ -15,10 +15,21 @@ test("the editor exposes its workspace, navigation, view settings and status", (
   expect(html).toContain("Guide grid");
 });
 
-test("future drawing tools remain disabled while canvas navigation is available", () => {
+test("drawing tools and settings are available while selection remains planned", () => {
   const html = renderToStaticMarkup(createElement(App));
-  expect(html).toMatch(/<button(?=[^>]*aria-label="Pencil")(?=[^>]*disabled="")[^>]*>/);
+  expect(html).toMatch(/<button(?=[^>]*aria-label="Pencil")(?![^>]*disabled="")[^>]*>/);
   expect(html).toMatch(/<button(?=[^>]*aria-label="Pan")(?=[^>]*aria-pressed="true")[^>]*>/);
+  expect(html).toMatch(/<button(?=[^>]*aria-label="Selection")(?=[^>]*disabled="")[^>]*>/);
+  for (const name of [
+    "Brush size",
+    "Brush shape",
+    "Primary color",
+    "Secondary color",
+    "Undo",
+    "Redo",
+  ])
+    expect(html).toContain(`aria-label="${name}"`);
+  expect(html).not.toContain(">View only<");
 });
 
 test("an empty project has a useful view-only empty state", () => {

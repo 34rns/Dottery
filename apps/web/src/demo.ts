@@ -1,5 +1,6 @@
 import {
   createCel,
+  createIndexedBuffer,
   createLayer,
   createPalette,
   createProject,
@@ -48,7 +49,7 @@ function projectFromPixels(
   });
 }
 
-/** Original read-only sample; building initial data is separate from editing a live document. */
+/** Original sample; building initial data is separate from editing a live document. */
 export function createDemoProject(): Project {
   const colors: Record<string, Color> = {
     ".": [0, 0, 0, 0],
@@ -123,4 +124,56 @@ export function createColorTestProject(alpha = false): Project {
     [[0, 0, 0, 0], ...colors],
     new Uint8ClampedArray(colors.flatMap((color) => [...color])),
   );
+}
+
+/** Empty fixture is reachable only through the explicit e2e boot mode. */
+export function createDrawingTestProject(): Project {
+  return projectFromPixels(
+    "Drawing reference",
+    16,
+    16,
+    [
+      [0, 0, 0, 0],
+      [54, 90, 90, 255],
+      [207, 134, 68, 255],
+    ],
+    new Uint8ClampedArray(16 * 16 * 4),
+  );
+}
+
+/** Named palette references exercise metadata at the drawing adapter boundary. */
+export function createNamedDrawingTestProject(indexed = false): Project {
+  const palette = createPalette({
+    id: "named-palette",
+    colors: [
+      { name: "Clear", r: 0, g: 0, b: 0, a: 0 },
+      { name: "Ink", r: 54, g: 90, b: 90, a: 255 },
+      { name: "Clay", r: 207, g: 134, b: 68, a: 255 },
+    ],
+  });
+  const layer = createLayer({ id: "named-layer", name: "Artwork" });
+  return createProject({
+    id: "named-project",
+    name: "Named drawing reference",
+    createdAt: "2026-12-07T00:00:00.000Z",
+    palettes: [palette],
+    sprites: [
+      createSprite({
+        id: "named-sprite",
+        name: "Named drawing reference",
+        width: 16,
+        height: 16,
+        paletteId: palette.id,
+        colorMode: indexed ? "indexed" : "rgba",
+        layers: [layer],
+        cels: [
+          createCel({
+            layerId: layer.id,
+            frameIndex: 0,
+            buffer: indexed ? createIndexedBuffer(16, 16) : createRgbaBuffer(16, 16),
+          }),
+        ],
+      }),
+    ],
+  });
 }

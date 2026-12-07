@@ -6,6 +6,30 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P10 resumed after final combined-pressure repair
+
+- **Recovery:** the referenced parent stopped at its provider 100-turn limit. Recovered completed documentation acceptance and source rereview, which accepted the original four repairs but found Shift plus pressure-sensitive Pencil shrinking on zero-pressure release. The worker completed a shared Line/Pencil/Eraser repair afterward; no implementation was duplicated.
+- **Changed:** added a native Shift-Pencil release browser regression to the existing Line case, recorded KI-024, and refreshed testing/session handoff documentation. Headless implementations remain unchanged. Prior accepted manifest matches 29 of 32 files; the three differences are tools source/tests and the browser regression.
+- **Verified:** fresh 1266 unit tests/47 files, 41 Chromium tests, lint on 154 files, native root/all-package typechecks, five builds, frozen ignore-scripts installation and built public commands/raster/formats imports pass. Current 1000×700 in-app render inspected with no overflow, alerts or console errors. Physical hardware, other engines and peak memory remain unverified.
+- **Final acceptance:** bounded independent reviewer passes 136 focused tests and exact Line/Pencil/Eraser probes covering preview/commit equality, raw paths, changed endpoints/modifiers, malformed releases, no-ops and undo/redo. All five findings are accepted with no material concern. Updated README, architecture, decisions, project brief, testing, issues, tasks, plan and handoff status; source hashes remain frozen. Reviewed commit/publication and exact SHA/clean-tree verification are next. Stop before P11.
+
+## 2026-12-07: P10 final review defects repaired and acceptance rerun
+
+- **Review/repairs:** final reviewer reproduced pressure-Line zero-release shrink, modifier-held Escape rejection, named palette color rejection and Shift-pencil retained arms. All four are repaired at their shared tool/canvas boundaries. Worker regressions observed RED→GREEN:4Shift/2pressure/6named plus3modifier lifecycle cases. Main actual-browser cases observe Shift/Ctrl-Escape/named failures before the repaired pass. No headless implementation change or finding deferral.
+- **Verified:** fresh1199unit tests/47files, lint154, native root/all-package typechecks, five builds,40Chromiumbrowser tests, frozen ignore-scripts install, builtpublicsubpathimports and strictcoreboundary220/120 pass. Browser acceptance contains21P10cases plus all19P9cases. [[TESTING]] records exact evidence types and limitations.
+- **Docs/next:** initial independent documentation audit matched31originalcandidate hashes and requested two low-severity corrections; center-limit and project-brief status now corrected. Source bounded repair rereview and final documentation delta acceptance remain pending, followed by commit/publication. Stop beforeP11.
+
+## 2026-12-07: P10 implementation and browser acceptance verified
+
+- **Changed:** added tool interface/engine and51tests, native coalesced pointer routing/capture and isolated renderer previews, same-sized commit camera retention, App history/revision/undo shortcuts, accessible tool/brush/color controls, public commands/raster subpaths with aliases, e2e drawing fixture and16browser drawing checks. No headless algorithm/model/history implementation or dependency change.
+- **Verified:** fresh1172unit tests/47files, lint154files, native root/all-package typechecks, all five builds, frozen ignore-scripts install and35Chromiumtests pass. Built public subpath imports and22document prompt/parity/link/path checks pass. Desktop/narrow screenshots inspected and in-app desktop console is clear. [[TESTING]] separates real browser output from synthetic lifecycle evidence and records the resource-contention test timeout/quantization-oracle correction.
+- **Repairs:** Pan+Alt guard fixed after both button regressions failed; original exact65,536sample release regression fixed by tool worker. Inherited browser resize-test race was observed directly and now awaits painted zoom. Final source review is active; documentation audit and publication remain pending. Both implementers are finished. P11 remains gated.
+
+## 2026-12-07: P10 authorized and implementation started
+
+- **Startup:** P9 publication record `b0275af816cc55441e7a693172b1d3a9ab78009b` matches local/remote/GitHub. Re-read canonical handoff/tasks/decisions/conventions and Git state; fresh1100unit tests/46files pass. Created `p10/drawing-input`; one temporary handoff-only recovery note was preserved.
+- **Plan/work:** [[2026-12-07-p10-drawing-input]] and D-039 define standalone raster previews, core-command commit-on-release and one gesture/undo entry. Two bounded workers own tools and canvas folders; main owns public subpaths/aliases, controls, browser acceptance and docs. Local UI guidance confirms visible/unobscured keyboard focus. No P10 test result or feature is yet claimed verified; P11 remains gated.
+
 ## 2026-12-07: P9 publication verified
 
 - **Published:** reviewed P9 code `74b8543850bee56d7ce0069818cf03347a837488` was fast-forwarded into main and pushed to public `34rns/Dottery`. Local Git, remote main and GitHub Git-ref API match exactly; the publication boundary is clean. This follow-up records publication only.

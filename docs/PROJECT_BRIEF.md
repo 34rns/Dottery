@@ -10,7 +10,7 @@ Dottery is a local, open-source pixel art editor usable manually and through AI 
 
 ## Current status and boundaries
 
-P0 established documentation; P1 added the workspace and minimal web page now showing Dottery. P2 provides models/snapshots; P3 raster algorithms; P4 commands/history; P5 selection, transforms, symmetry and tile wrapping; P6 color/palette/indexed tools. P7 adds undoable layers/frames/cels/tags, canvas geometry, merge/flatten, nested-group compositing, onion skins, revision caching and pure playback; 793 repository tests pass across the complete core scope. The editor interfaces below remain **planned** even where core algorithms exist. See [[TASKS]] and [[HANDOFF]] for scope and authorization. No remote AI service, paid dependency, cloud account, desktop wrapper, or hosted editor is required.
+P1–P10 provide the workspace, headless pixel/document/history/format APIs, exact web canvas/navigation and reviewed manual drawing input. The lists below describe the overall target scope, including implemented and future interfaces; they are not a completion checklist. See [[TASKS]], [[HANDOFF]] and [[TESTING]] for current verified behavior and authorization. No remote AI service, paid dependency, cloud account, desktop wrapper, or hosted editor is required.
 
 ## Drawing
 

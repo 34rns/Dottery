@@ -1,11 +1,15 @@
-import type { Project } from "@dottery/core";
+import { cloneProject, type Project, type RGBA } from "@dottery/core";
+import { type CommandData, History } from "@dottery/core/commands";
 import { renderFrames } from "@dottery/core/formats";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/CanvasView.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
 import { Icon } from "./Icon.js";
 import { IntegerField } from "./IntegerField.js";
+import { ToolControls } from "./ToolControls.js";
+import { createDrawingTool } from "./tools/drawing.js";
+import type { ToolSettings } from "./tools/types.js";
 
 type AppProps = { project?: Project; initialZoom?: number };
 const GUIDE: GuideGrid = { enabled: false, spacingX: 8, spacingY: 8, offsetX: 0, offsetY: 0 };
@@ -15,7 +19,25 @@ function colorHex(color: NonNullable<CanvasStatus["color"]>): string {
 }
 
 export function App({ project: initialProject, initialZoom }: AppProps) {
-  const [project] = useState(() => initialProject ?? createDemoProject());
+  const [project] = useState(() =>
+    initialProject ? cloneProject(initialProject) : createDemoProject(),
+  );
+  const [history] = useState(() => new History(project));
+  const [revision, setRevision] = useState(0);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [settings, setSettings] = useState<ToolSettings>(() => {
+    const palette = project.palettes.find((item) => item.id === project.sprites[0]?.paletteId);
+    return {
+      name: "pan",
+      size: 1,
+      shape: "square",
+      pixelPerfect: false,
+      pressure: false,
+      filled: false,
+      primary: palette?.colors[1] ?? palette?.colors[0] ?? { r: 54, g: 90, b: 90, a: 255 },
+      secondary: palette?.colors[2] ?? palette?.colors[0] ?? { r: 207, g: 134, b: 68, a: 255 },
+    };
+  });
   const [pixelGrid, setPixelGrid] = useState(true);
   const [guide, setGuide] = useState<GuideGrid>(() => ({ ...GUIDE }));
   const [panelsOpen, setPanelsOpen] = useState(false);
@@ -30,7 +52,73 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const canvasApi = useRef<CanvasViewHandle | null>(null);
   const panelsButton = useRef<HTMLButtonElement | null>(null);
   const sprite = project.sprites[0];
+  const cel = sprite?.cels.find(
+    (item) =>
+      item.frameIndex === 0 &&
+      sprite.layers.some((layer) => layer.id === item.layerId && layer.type === "image"),
+  );
+  const commit = useCallback(
+    (command: CommandData, label: string) => {
+      history.execute(command, { label });
+      setEditError(null);
+      setRevision((value) => value + 1);
+    },
+    [history],
+  );
+  const pick = useCallback((color: RGBA, secondary: boolean) => {
+    setSettings((previous) => ({ ...previous, [secondary ? "secondary" : "primary"]: color }));
+  }, []);
+  const tool = useMemo(
+    () =>
+      sprite && cel
+        ? createDrawingTool({
+            project,
+            target: { spriteId: sprite.id, layerId: cel.layerId, frameIndex: 0 },
+            getSettings: () => settings,
+            commit,
+            pick,
+            error: setEditError,
+          })
+        : null,
+    [project, sprite, cel, settings, commit, pick],
+  );
+  const navigateHistory = useCallback(
+    (redo: boolean) => {
+      tool?.cancel();
+      try {
+        if (redo) history.redo();
+        else history.undo();
+        setRevision((value) => value + 1);
+        setEditError(null);
+      } catch (error) {
+        setEditError(error instanceof Error ? error.message : "Could not change history");
+      }
+    },
+    [tool, history],
+  );
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.altKey ||
+        (event.target instanceof Element &&
+          event.target.closest("input,select,textarea,[contenteditable=true]"))
+      )
+        return;
+      const key = event.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      event.preventDefault();
+      navigateHistory(key === "y" || event.shiftKey);
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [navigateHistory]);
   const rendered = useMemo(() => {
+    // History mutates through core commands; its revision invalidates this owned composite.
+    void revision;
+    const sprite = project.sprites[0];
     if (!sprite) return { image: null, error: null };
     try {
       return {
@@ -40,7 +128,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     } catch (error) {
       return { image: null, error: error instanceof Error ? error.message : "Invalid sprite" };
     }
-  }, [project, sprite]);
+  }, [project, revision]);
   const onStatus = useCallback((next: CanvasStatus) => {
     setStatus((previous) =>
       previous.x === next.x &&
@@ -92,14 +180,25 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           >
             File
           </button>
-          <button
-            type="button"
-            disabled
-            className="future-menu"
-            title="Editing is not available in this view"
-          >
-            Edit
-          </button>
+          <details className="menu-popover">
+            <summary>Edit</summary>
+            <div className="menu-content">
+              <button
+                type="button"
+                disabled={history.undoCount === 0}
+                onClick={() => navigateHistory(false)}
+              >
+                Undo <kbd>Ctrl Z</kbd>
+              </button>
+              <button
+                type="button"
+                disabled={history.redoCount === 0}
+                onClick={() => navigateHistory(true)}
+              >
+                Redo <kbd>Ctrl Shift Z</kbd>
+              </button>
+            </div>
+          </details>
           <button
             type="button"
             disabled
@@ -143,10 +242,14 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
                 <dd>Actual size</dd>
               </dl>
               <p>Keyboard shortcuts work when the canvas is focused.</p>
+              <p>
+                Select a drawing tool, then drag to preview and release to apply. Alt-click picks a
+                color. Escape cancels.
+              </p>
             </div>
           </details>
         </nav>
-        <span className="view-only">View only</span>
+        <span className="view-only">{history.undoCount > 0 ? "Edited" : "Local document"}</span>
         <button
           className="icon-button panel-toggle"
           type="button"
@@ -169,6 +272,26 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           {sprite ? `${sprite.width} × ${sprite.height} px` : ""}
         </span>
         <div className="canvas-actions">
+          <button
+            type="button"
+            className="button compact"
+            aria-label="Undo"
+            title={history.undoLabel ? `Undo ${history.undoLabel}` : "Undo"}
+            disabled={history.undoCount === 0}
+            onClick={() => navigateHistory(false)}
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            className="button compact"
+            aria-label="Redo"
+            title={history.redoLabel ? `Redo ${history.redoLabel}` : "Redo"}
+            disabled={history.redoCount === 0}
+            onClick={() => navigateHistory(true)}
+          >
+            ↷
+          </button>
           <button
             className="icon-button"
             type="button"
@@ -220,36 +343,45 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
       </div>
 
       <aside className="tool-rail" aria-label="Tools">
-        <button
-          className="tool-button selected"
-          type="button"
-          aria-label="Pan"
-          aria-pressed="true"
-          title="Pan canvas"
-        >
-          <Icon name="pan" />
-        </button>
-        <span className="tool-divider" />
         {(
           [
+            ["pan", "Pan"],
             ["pencil", "Pencil"],
             ["eraser", "Eraser"],
-            ["selection", "Selection"],
             ["line", "Line"],
+            ["rectangle", "Rectangle"],
+            ["ellipse", "Ellipse"],
             ["fill", "Fill"],
+            ["picker", "Color picker"],
+            ["gradient", "Gradient"],
           ] as const
         ).map(([icon, label]) => (
           <button
             key={label}
-            className="tool-button"
+            className={`tool-button${settings.name === icon ? " selected" : ""}`}
             type="button"
             aria-label={label}
-            disabled
-            title={`${label} — drawing tools coming soon`}
+            aria-pressed={settings.name === icon}
+            disabled={!cel}
+            title={label}
+            onClick={() => {
+              tool?.cancel();
+              setSettings((previous) => ({ ...previous, name: icon }));
+            }}
           >
             <Icon name={icon} />
           </button>
         ))}
+        <span className="tool-divider" />
+        <button
+          type="button"
+          className="tool-button"
+          aria-label="Selection"
+          disabled
+          title="Selection tools coming soon"
+        >
+          <Icon name="selection" />
+        </button>
         <span className="rail-spacer" />
         <button
           className="tool-button"
@@ -275,12 +407,25 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           pixelGrid={pixelGrid}
           guide={guide}
           onStatus={onStatus}
+          tool={tool}
           {...(initialZoom === undefined ? {} : { initialZoom })}
         />
         {!sprite || rendered.error ? (
           <div className="canvas-empty" role={rendered.error ? "alert" : undefined}>
             <strong>{rendered.error ? "Could not render sprite" : "No sprite loaded"}</strong>
             <p>{rendered.error ?? "A sprite will appear here when a document is loaded."}</p>
+          </div>
+        ) : null}
+        {editError ? (
+          <div className="drawing-error" role="alert">
+            <span>{editError}</span>
+            <button
+              type="button"
+              aria-label="Dismiss drawing error"
+              onClick={() => setEditError(null)}
+            >
+              ×
+            </button>
           </div>
         ) : null}
       </main>
@@ -310,6 +455,15 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             ×
           </button>
         </div>
+        <ToolControls
+          settings={settings}
+          onChange={(next) => {
+            tool?.cancel();
+            setSettings(next);
+          }}
+          colors={palette?.colors ?? []}
+          indexed={sprite?.colorMode === "indexed"}
+        />
         <section className="panel-section">
           <h3>Display</h3>
           <label className="toggle-row">

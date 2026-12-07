@@ -160,6 +160,68 @@ function fills(context: FakeContext, style: unknown) {
 }
 
 describe("native source ownership and lifecycle", () => {
+  test("replaces the displayed composite with an owned cached preview and keeps guides", () => {
+    const { renderer, context, offscreens } = setup();
+    const committed = image();
+    const preview = image();
+    preview.data.set([19, 29, 39, 0]);
+    renderer.setImage(committed);
+    renderer.setImage(committed);
+    renderer.setPreview(preview);
+    renderer.setPreview(preview);
+    preview.data.fill(255);
+    renderer.paint(view, {
+      ...options,
+      pixelGrid: true,
+      guide: { ...options.guide, enabled: true },
+      hover: { x: 1, y: 1 },
+    });
+    const uploads = offscreens.flatMap((canvas) =>
+      (canvas.context?.calls ?? []).filter((call) => call.kind === "upload"),
+    );
+    expect(uploads).toHaveLength(2);
+    expect(uploads[1]?.data?.slice(0, 4)).toEqual(new Uint8ClampedArray([19, 29, 39, 0]));
+    const draws = context.calls.filter((call) => call.kind === "image");
+    expect(draws).toHaveLength(1);
+    expect(draws[0]?.source).toBe(offscreens[1]);
+    expect(fills(context, pixelGridColor).length).toBeGreaterThan(0);
+    expect(fills(context, guideColor).length).toBeGreaterThan(0);
+    expect(fills(context, hoverColor).length).toBeGreaterThan(0);
+    expect(fills(context, "#9aa3b2").length).toBeGreaterThan(0);
+    expect(committed.data.every((byte) => byte === 0)).toBe(true);
+    context.calls.length = 0;
+    renderer.setPreview(null);
+    renderer.paint(view, options);
+    expect(offscreens[1]?.width).toBe(0);
+    expect(context.calls.find((call) => call.kind === "image")?.source).toBe(offscreens[0]);
+    renderer.dispose();
+    expect(offscreens.every((canvas) => canvas.width === 0 && canvas.height === 0)).toBe(true);
+    expect(() => renderer.setPreview(preview)).toThrow();
+  });
+
+  test("validates preview geometry atomically and clears it when committed pixels change", () => {
+    const { renderer, context, offscreens } = setup();
+    expect(() => renderer.setPreview(image())).toThrow();
+    expect(offscreens).toHaveLength(0);
+    renderer.setImage(image());
+    renderer.setPreview(image());
+    const preview = offscreens[1];
+    expect(() => renderer.setPreview(image(2, 2))).toThrow();
+    expect(() => renderer.setPreview({ ...image(), data: new Uint8ClampedArray(1) })).toThrow();
+    expect(offscreens).toHaveLength(2);
+    renderer.paint(view, options);
+    expect(context.calls.find((call) => call.kind === "image")?.source).toBe(preview);
+    renderer.setImage(image());
+    expect(preview?.width).toBe(0);
+    context.calls.length = 0;
+    renderer.paint(view, options);
+    expect(context.calls.find((call) => call.kind === "image")?.source).not.toBe(preview);
+    renderer.setPreview(image());
+    renderer.setImage(null);
+    renderer.dispose();
+    expect(offscreens.every((canvas) => canvas.width === 0 && canvas.height === 0)).toBe(true);
+  });
+
   test("uploads exact owned RGBA once, then reuses a 1:1 native source for paints", () => {
     const { renderer, context, offscreens } = setup();
     const source = image(2, 1);

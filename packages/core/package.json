@@ -11,6 +11,14 @@
     "./formats": {
       "types": "./dist/formats/index.d.ts",
       "import": "./dist/formats/index.js"
+    },
+    "./commands": {
+      "types": "./dist/commands/index.d.ts",
+      "import": "./dist/commands/index.js"
+    },
+    "./raster": {
+      "types": "./dist/raster/index.d.ts",
+      "import": "./dist/raster/index.js"
     }
   },
   "files": [

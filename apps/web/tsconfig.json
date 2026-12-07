@@ -6,6 +6,8 @@
     "types": ["vite/client", "node"],
     "paths": {
       "@dottery/core": ["../../packages/core/src/index.ts"],
+      "@dottery/core/commands": ["../../packages/core/src/commands/index.ts"],
+      "@dottery/core/raster": ["../../packages/core/src/raster/index.ts"],
       "@dottery/core/formats": ["../../packages/core/src/formats/index.ts"]
     }
   },

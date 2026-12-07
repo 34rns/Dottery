@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Architecture
 
-**Design status:** P1–P8 are complete and reviewed. P9 implements the view-only editor shell and exact canvas/navigation; 1100 unit tests, 19 browser tests and all workspace checks pass, with final review pending. Drawing input, daemon and MCP remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
+**Design status:** P1–P10 are complete and reviewed; P10 publication closeout is next. Daemon, MCP and later editor workflows remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
 
 ## Package layout
 
@@ -19,7 +19,7 @@ updated: 2026-12-07
 | `packages/cli` | Optional local export and batch entry points | Node; reuses core and daemon APIs as appropriate |
 | `docs` | Project memory, decisions, contracts, test procedures, handoffs | Markdown with frontmatter and wikilinks |
 
-These package directories now exist. Core builds ESM/declarations with the root model API and a `./formats` subpath. CLI's Node executable consumes that subpath; daemon/MCP expose only their versions. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production core excludes tests and DOM/Node ambient globals; CLI has Node types for filesystem/process access. Check configs include unit tests.
+These package directories now exist. Core builds ESM/declarations with the root model API and `./commands`, `./raster` and `./formats` subpaths. CLI's Node executable consumes formats; daemon/MCP expose only their versions. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production core excludes tests and DOM/Node ambient globals; CLI has Node types for filesystem/process access. Check configs include unit tests.
 
 ## Shared live document flow
 
@@ -60,7 +60,21 @@ Canvas composite buffers stay at 1:1 resolution. Browser rendering uses integer 
 
 `renderer.ts` uploads an owned composite into a detached 1:1 canvas and paints visible integer crops without smoothing. Screen checker cells are 8 physical pixels, independent of zoom/pan. Pixel grids appear at nominal zoom 6 or above; guide spacing/offsets are transient view settings. Grid/hover fills occupy exactly one physical pixel and clip to sprite/content bounds; rulers draw separately. Source and viewport sides cap at 16384 with at most 16,777,216 pixels. No document mutation occurs in this painter.
 
-CanvasView aligns origins and extents to both whole CSS and device grids under D-038, adapts measured pointer geometry, owns navigation/listener cleanup and exposes recoverable allocation errors. For DPR `p/q`, CSS edges use multiples of `q`, with denominator at most 64 and narrowly tolerated browser float32 noise. Unsupported ratios or a nonzero viewport smaller than a period show an error; inward alignment can use less than two periods of margin per axis. Resize shrinks dimensions before growth to protect intermediate backing allocations. The shell's drawing controls remain disabled until P10. Actual screenshot and navigation evidence is recorded separately from pure/fake-canvas tests in [[TESTING]].
+CanvasView aligns origins and extents to both whole CSS and device grids under D-038, adapts measured pointer geometry, owns navigation/listener cleanup and exposes recoverable allocation errors. For DPR `p/q`, CSS edges use multiples of `q`, with denominator at most 64 and narrowly tolerated browser float32 noise. Unsupported ratios or a nonzero viewport smaller than a period show an error; inward alignment can use less than two periods of margin per axis. Resize shrinks dimensions before growth to protect intermediate backing allocations. Actual screenshot and navigation evidence is recorded separately from pure/fake-canvas tests in [[TESTING]].
+
+## Manual drawing input (P10)
+
+App owns a cloned project and core History; the first sprite's existing image cel at frame0 is the active drawing target. Layer/frame selection belongs to later prompts. React stores tool settings and increments a revision after command/history changes; the rendered composite memo uses that revision. Tools expose pointer down/move/up, key handling, cancellation and `drawOverlay`. Transient samples and cached previews stay outside React.
+
+Tools rasterize owned standalone cel buffers with core algorithms, convert net changes into SetPixels chunks of at most65,536 samples (Batch when needed), and validate/apply that same command to an isolated project for preview. Pointer-up calls live History once; canceled/no-op gestures add no entry. Core commands enforce indexed colors and linked/ancestor locks at preview and commit. There is no direct live pixel mutation path. Coordinate mapping subtracts the addressed cel's sprite offset, preserving linked ownership. Gradient uses core Bayer4 endpoint colors over the entire cel; it introduces no new command type.
+
+The renderer keeps separate committed and preview1:1sources; previews replace the displayed sprite slot while checker/grids/rulers retain P9's exact physical scale. Status/picking read committed composite bytes. Same-size composite updates retain pan/zoom. Coalesced samples feed the tool in order before the dispatched sample. Space/middle/two-touch navigation cancels an active preview; Escape, blur, lost capture, resize, settings/tool replacement and wheel changes also discard it. Pointer-up retires its identity before release/callbacks, preventing bubbling or lost-capture from committing twice.
+
+Brush sizes are1..64; opt-in pressure uses `1 + round(pressure * (size - 1))`, interpolated between samples and quantized only at final integer brush size. Pixel-perfect removes core-defined orthogonal corners from interpolated centers. Shift lines snap to45degree directions; inclusive square/circle bounds and Ctrl-centered shapes stay integer. Indexed color controls use existing entries; picker matching uses squared RGBA distance, excludes transparent entries for visible colors, and resolves ties to the first entry. Palette editing and a full color panel remain P12.
+
+Final Shift state selects a single constrained Pencil/Eraser segment or the raw freehand samples; earlier pointer directions cannot leave extra arms in a straight preview. Pressure-enabled Line, Pencil and Eraser validate the original release sample, then retain the last contact pressure when release reports zero while accepting release position/modifiers. Freehand samples remain raw. Escape cancels even while Ctrl/Alt/Meta is held. Tool color capture copies only validated RGBA channels from selected entries, preserving optional palette names in the document.
+
+Input paths cap65,536samples; pressure/pixel-perfect processing also caps interpolated centers at65,536. Ordinary strokes use core polyline's input-point and16,777,216-visit guards; document bounds still apply. Full preview reconstruction, command validation and history staging can clone project data; maximum-size latency/peak memory are unmeasured. Editing is in-memory only; reload discards changes until later save/autosave prompts.
 
 ## Standalone raster algorithms (P3)
 

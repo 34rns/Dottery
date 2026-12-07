@@ -25,7 +25,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P7 | Layers, frames, cels, tags | | Add undoable structure editing, deterministic compositing, and playback timing. |
 | [x] | P8 | File formats and export | | Add native/PNG/sheet/GIF/APNG formats, round trips, slicing, and CLI export. |
 | [x] | P9 | Web app shell and canvas renderer | | Build the editor shell and exact integer-zoom Canvas 2D renderer. |
-| [ ] | P10 | Drawing tools input | | Wire pointer tools and previews through core commands with gap-free strokes. |
+| [x] | P10 | Drawing tools input | | Wire pointer tools and previews through core commands with gap-free strokes. |
 | [ ] | P11 | Selection and transform tools UI | | Add selection/move/clipboard/transform tools, symmetry controls, and tiled drawing. |
 | [ ] | P12 | Color, layers, palette panels | | Build editable color/palette/layer/properties panels with command-backed state. |
 | [ ] | P13 | Timeline and animation playback | | Build cel timeline, tags, frame editing, onion skins, playback, and previews. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P9, published at `74b8543850bee56d7ce0069818cf03347a837488` with exact local/remote/GitHub SHA and a clean publication boundary. Final reviews and fresh 1100 unit/19 browser tests plus all workspace checks pass under [[2026-12-07-p9-shell-canvas]]. The user's explicit resume/finish/next instruction authorizes P10 next. P11 and later require new authorization.
+Current completed task: P10, with fresh 1266 unit tests/47 files, 41 Chromium tests, all workspace checks and final source/repair review passing under [[2026-12-07-p10-drawing-input]]. All five review findings are repaired and accepted; reviewed publication closeout remains next. Stop before P11; P11 and later require new authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

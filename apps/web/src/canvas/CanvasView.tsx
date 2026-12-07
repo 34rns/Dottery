@@ -1,5 +1,6 @@
 import type { RasterImage } from "@dottery/core/formats";
 import { type JSX, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { Tool, ToolSample } from "../tools/types.js";
 import {
   alignViewport,
   type CanvasLayout,
@@ -43,6 +44,7 @@ export type CanvasViewProps = {
   initialZoom?: number;
   pixelGrid: boolean;
   guide: GuideGrid;
+  tool?: Tool | null;
   onStatus?: (status: CanvasStatus) => void;
   ref?: Ref<CanvasViewHandle>;
 };
@@ -65,7 +67,7 @@ function sameStatus(a: CanvasStatus | null, b: CanvasStatus): boolean {
 }
 
 export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
-  const { image, initialZoom, pixelGrid, guide, onStatus } = props;
+  const { image, initialZoom, pixelGrid, guide, tool, onStatus } = props;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<Controller | null>(null);
@@ -96,8 +98,13 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     const gesture = new PointerNavigation();
     const deltas = new NavigationDeltas();
     const pointerIds = new Set<number>();
+    const touches = new Map<number, Point>();
+    let activeTool = current.current.tool ?? null;
+    let toolPointer: { id: number; button: number } | null = null;
+    let space = false;
     let renderer: ReturnType<typeof createCanvasRenderer> | null = null;
     let loadedImage: RasterImage | null | undefined;
+    let loadedPreview: RasterImage | null | undefined;
     let view: View = { zoom: 1, panX: 0, panY: 0, devicePixelRatio: 1 };
     let layout: (CanvasLayout & { dpr: number }) | null = null;
     let pointer: Point | null = null; // Latest client coordinates; hover is remapped after each camera change.
@@ -121,12 +128,35 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       }
     }
 
+    function cursor(): void {
+      canvas.style.cursor =
+        gesture.size > 0 ? "grabbing" : space || !activeTool?.active ? "grab" : "crosshair";
+    }
+
+    function clearPreview(): void {
+      if (loadedPreview !== null) renderer?.setPreview(null);
+      loadedPreview = null;
+    }
+
+    function cancelTool(release = true): void {
+      const previous = toolPointer;
+      toolPointer = null;
+      if (previous || activeTool?.drawing) activeTool?.cancel();
+      if (previous && release) {
+        touches.delete(previous.id);
+        releasePointer(previous.id);
+      }
+      clearPreview();
+    }
+
     function clearPointers(): void {
       gesture.clear();
+      cancelTool();
+      touches.clear();
       for (const id of pointerIds) releasePointer(id);
       pointer = null;
       deltas.reset();
-      canvas.style.cursor = "grab";
+      cursor();
     }
 
     function clearViewport(): void {
@@ -179,11 +209,14 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       }
       if (!renderer) renderer = createCanvasRenderer(canvas);
       const imageChanged = loadedImage !== current.current.image;
+      const dimensionsChanged =
+        loadedImage?.width !== current.current.image?.width ||
+        loadedImage?.height !== current.current.image?.height;
       const resized =
         layout !== null &&
         (layout.width !== next.width || layout.height !== next.height || layout.dpr !== dpr);
       let nextView = view;
-      if (imageChanged || layout === null) nextView = initialize(next, dpr);
+      if (dimensionsChanged || layout === null) nextView = initialize(next, dpr);
       else if (resized && layout) {
         nextView = resizeView(
           view,
@@ -196,10 +229,12 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       }
       if (imageChanged) {
         renderer.setImage(current.current.image);
+        loadedPreview = null;
         loadedImage = current.current.image;
       }
       view = nextView;
-      if (imageChanged || resized) clearPointers();
+      if (dimensionsChanged || resized) clearPointers();
+      else if (imageChanged) cancelTool();
       canvas.style.left = `${next.offsetX}px`;
       canvas.style.top = `${next.offsetY}px`;
       canvas.style.width = `${next.cssWidth}px`;
@@ -282,6 +317,11 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         measure();
         const hover = hoverPixel();
         if (ready && renderer) {
+          const preview = activeTool?.drawOverlay() ?? null;
+          if (loadedPreview !== preview) {
+            renderer.setPreview(preview);
+            loadedPreview = preview;
+          }
           renderer.paint(view, {
             pixelGrid: current.current.pixelGrid,
             guide: current.current.guide,
@@ -307,6 +347,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     }
 
     function change(next: View, resetDeltas = true): void {
+      cancelTool();
       view = next;
       gesture.rebase(view);
       if (resetDeltas) deltas.reset();
@@ -338,38 +379,90 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       if (ready) change(next, false);
     }
 
-    function pointerDown(event: PointerEvent): void {
-      // P9 has only the hand tool; left drag also covers Space+left.
-      if (
-        !ready ||
-        !loadedImage ||
-        (event.button !== 0 && event.button !== 1) ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey
-      )
-        return;
-      const client = { x: event.clientX, y: event.clientY };
-      const point = pointAt(client);
-      if (!inContent(point)) return;
+    function sample(event: PointerEvent, button: number): ToolSample {
+      const point = pointAt({ x: event.clientX, y: event.clientY });
+      return {
+        ...screenToPixel(point.x, point.y, view),
+        button,
+        pressure: event.pressure,
+        shiftKey: Boolean(event.shiftKey),
+        ctrlKey: Boolean(event.ctrlKey),
+        altKey: Boolean(event.altKey),
+      };
+    }
+
+    function capture(event: PointerEvent): void {
       event.preventDefault();
       canvas.focus({ preventScroll: true });
-      pointer = client;
-      deltas.reset();
-      gesture.start(event.pointerId, point, view);
+      pointer = { x: event.clientX, y: event.clientY };
       pointerIds.add(event.pointerId);
       try {
         canvas.setPointerCapture(event.pointerId);
       } catch {
         // Native capture can race pointer cancellation; window up/cancel also retires it.
       }
-      canvas.style.cursor = "grabbing";
+    }
+
+    function pointerDown(event: PointerEvent): void {
+      if (!ready || !loadedImage || event.metaKey || pointerIds.has(event.pointerId)) return;
+      if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
+      const client = { x: event.clientX, y: event.clientY };
+      const point = pointAt(client);
+      if (!inContent(point)) return;
+      const touch = event.pointerType === "touch";
+      if ((toolPointer || gesture.size > 0) && (!touch || touches.size === 0)) return;
+      if (touch) {
+        if (touches.size >= 2) return;
+        touches.set(event.pointerId, client);
+        if (touches.size > 1) {
+          // Keep the first touch captured while retiring its drawing gesture.
+          cancelTool(false);
+          for (const [id, position] of touches) gesture.start(id, pointAt(position), view);
+          capture(event);
+          deltas.reset();
+          cursor();
+          schedule();
+          return;
+        }
+      }
+      const pan =
+        (!activeTool?.active && !(event.altKey && activeTool)) || space || event.button === 1;
+      if (pan) {
+        if (event.button === 2 || event.ctrlKey || event.altKey) {
+          touches.delete(event.pointerId);
+          return;
+        }
+        gesture.start(event.pointerId, point, view);
+      } else {
+        if (!activeTool?.onPointerDown(sample(event, event.button))) {
+          touches.delete(event.pointerId);
+          schedule();
+          return;
+        }
+        toolPointer = { id: event.pointerId, button: event.button };
+      }
+      capture(event);
+      deltas.reset();
+      cursor();
       schedule();
     }
 
     function pointerMove(event: PointerEvent): void {
       if (!ready) return;
+      if (toolPointer && toolPointer.id !== event.pointerId) return;
       pointer = { x: event.clientX, y: event.clientY };
+      if (touches.has(event.pointerId)) touches.set(event.pointerId, pointer);
+      if (toolPointer) {
+        event.preventDefault();
+        for (const coalesced of event.getCoalescedEvents?.() ?? []) {
+          if (coalesced.pointerId === toolPointer.id) {
+            activeTool?.onPointerMove(sample(coalesced, toolPointer.button));
+          }
+        }
+        activeTool?.onPointerMove(sample(event, toolPointer.button));
+        schedule();
+        return;
+      }
       const next = gesture.move(event.pointerId, pointAt(pointer));
       if (next) {
         event.preventDefault();
@@ -379,11 +472,19 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     }
 
     function pointerEnd(event: PointerEvent): void {
-      if (!gesture.has(event.pointerId)) return;
-      gesture.end(event.pointerId, view);
+      if (toolPointer?.id === event.pointerId) {
+        // Retire before callbacks/release: pointerup also bubbles to the window.
+        const previous = toolPointer;
+        toolPointer = null;
+        if (event.type === "pointerup") activeTool?.onPointerUp(sample(event, previous.button));
+        else activeTool?.cancel();
+      } else if (gesture.has(event.pointerId)) gesture.end(event.pointerId, view);
+      else return;
+      touches.delete(event.pointerId);
       releasePointer(event.pointerId);
       if (event.pointerType === "touch" || event.type !== "pointerup") pointer = null;
-      if (gesture.size === 0) canvas.style.cursor = "grab";
+      else pointer = { x: event.clientX, y: event.clientY };
+      cursor();
       schedule();
     }
 
@@ -393,25 +494,40 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     }
 
     function wheel(event: WheelEvent): void {
-      if (!ready || !loadedImage || event.metaKey || event.altKey) return;
+      if (!ready || !loadedImage) return;
       const client = { x: event.clientX, y: event.clientY };
       const point = pointAt(client);
       if (!inContent(point)) return;
+      cancelTool();
+      schedule();
+      if (event.metaKey || event.altKey) return;
       event.preventDefault();
       pointer = client;
       change(deltas.wheel(view, event, canvas.height / view.devicePixelRatio, point), false);
     }
 
     function keyDown(event: KeyboardEvent): void {
-      if (
-        event.target !== canvas ||
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.altKey
-      )
+      if (event.target !== canvas || event.defaultPrevented || event.isComposing) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        activeTool?.onKey(event.key);
+        cancel();
         return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === " ") {
+        event.preventDefault();
+        space = true;
+        cancelTool();
+        cursor();
+        schedule();
+        return;
+      }
+      if (activeTool?.onKey(event.key)) {
+        event.preventDefault();
+        schedule();
+        return;
+      }
       const actions: Record<string, () => void> = {
         ArrowLeft: () => panBy(-32, 0),
         ArrowRight: () => panBy(32, 0),
@@ -422,8 +538,6 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         "-": () => setZoom(stepZoom(view.zoom, -1)),
         "0": fit,
         "1": () => setZoom(1),
-        " ": () => {},
-        Escape: cancel,
       };
       const action = actions[event.key];
       if (action) {
@@ -433,6 +547,30 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     }
 
     function cancel(): void {
+      space = false;
+      clearPointers();
+      schedule();
+    }
+
+    function keyUp(event: KeyboardEvent): void {
+      if (event.key !== " ") return;
+      space = false;
+      cursor();
+    }
+
+    function contextMenu(event: MouseEvent): void {
+      if (
+        ready &&
+        loadedImage &&
+        (activeTool?.active || (activeTool && event.altKey)) &&
+        !space &&
+        event.button === 2 &&
+        inContent(pointAt({ x: event.clientX, y: event.clientY }))
+      )
+        event.preventDefault();
+    }
+
+    function viewportChanged(): void {
       clearPointers();
       schedule();
     }
@@ -449,7 +587,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
 
     function resolutionChanged(): void {
       observeResolution();
-      schedule();
+      viewportChanged();
     }
 
     const controller: Controller = {
@@ -458,20 +596,29 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       fit,
       setZoom,
       panBy,
-      refresh: schedule,
+      refresh: () => {
+        const next = current.current.tool ?? null;
+        if (activeTool !== next) {
+          clearPointers();
+          activeTool = next;
+          cursor();
+        } else if (loadedImage !== current.current.image) cancelTool();
+        schedule();
+      },
       retry: () => {
         clearPointers();
         renderer?.dispose();
         renderer = null;
         loadedImage = undefined;
+        loadedPreview = undefined;
         schedule();
       },
     };
     controllerRef.current = controller;
-    const observer = new ResizeObserver(schedule);
+    const observer = new ResizeObserver(viewportChanged);
     observer.observe(wrapper);
     observeResolution();
-    canvas.style.cursor = "grab";
+    cursor();
     canvas.addEventListener("pointerdown", pointerDown);
     canvas.addEventListener("pointermove", pointerMove);
     canvas.addEventListener("pointerup", pointerEnd);
@@ -480,12 +627,14 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     canvas.addEventListener("pointerleave", pointerLeave);
     canvas.addEventListener("wheel", wheel, { passive: false });
     canvas.addEventListener("keydown", keyDown);
+    canvas.addEventListener("contextmenu", contextMenu);
     canvas.addEventListener("blur", cancel);
     host.addEventListener("pointerup", pointerEnd);
     host.addEventListener("pointercancel", pointerEnd);
     host.addEventListener("blur", cancel);
-    host.addEventListener("resize", schedule);
-    host.addEventListener("scroll", schedule, true);
+    host.addEventListener("keyup", keyUp);
+    host.addEventListener("resize", viewportChanged);
+    host.addEventListener("scroll", viewportChanged, true);
     document.addEventListener("visibilitychange", visibility);
     schedule();
 
@@ -502,12 +651,14 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       canvas.removeEventListener("pointerleave", pointerLeave);
       canvas.removeEventListener("wheel", wheel);
       canvas.removeEventListener("keydown", keyDown);
+      canvas.removeEventListener("contextmenu", contextMenu);
       canvas.removeEventListener("blur", cancel);
       host.removeEventListener("pointerup", pointerEnd);
       host.removeEventListener("pointercancel", pointerEnd);
       host.removeEventListener("blur", cancel);
-      host.removeEventListener("resize", schedule);
-      host.removeEventListener("scroll", schedule, true);
+      host.removeEventListener("keyup", keyUp);
+      host.removeEventListener("resize", viewportChanged);
+      host.removeEventListener("scroll", viewportChanged, true);
       document.removeEventListener("visibilitychange", visibility);
       clearViewport();
       renderer?.dispose();
@@ -516,9 +667,9 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
   }, []);
 
   useEffect(() => {
-    current.current = { image, initialZoom, pixelGrid, guide, onStatus };
+    current.current = { image, initialZoom, pixelGrid, guide, tool, onStatus };
     controllerRef.current?.refresh();
-  }, [image, initialZoom, pixelGrid, guide, onStatus]);
+  }, [image, initialZoom, pixelGrid, guide, tool, onStatus]);
 
   return (
     <div ref={wrapperRef} className="canvas-view">

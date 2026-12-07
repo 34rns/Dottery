@@ -155,8 +155,9 @@ test("fit uses the largest integer and resize preserves the content center", asy
         return 4 * scale <= fitted.width - ruler && 4 * scale <= fitted.height - ruler;
       })
       .at(-1) ?? 1;
-  expect(fitted.zoom).toBe(expected);
+  await expect(page.getByTestId("sprite-canvas")).toHaveAttribute("data-zoom", String(expected));
   await page.getByLabel("Zoom", { exact: true }).selectOption("16");
+  await expect(page.getByTestId("sprite-canvas")).toHaveAttribute("data-zoom", "16");
   const before = await geometry(page);
   await page.setViewportSize({ width: 1253, height: 853 });
   await expect.poll(async () => (await geometry(page)).width).not.toBe(before.width);

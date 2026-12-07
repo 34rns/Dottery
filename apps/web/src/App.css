@@ -280,6 +280,8 @@ h4 {
   margin: 0 4px;
 }
 .tool-rail {
+  overflow-y: auto;
+  min-height: 0;
   grid-column: 1;
   grid-row: 3 / 5;
   background: var(--panel);
@@ -398,6 +400,91 @@ h4 {
 }
 .guide-fields:disabled {
   opacity: 0.5;
+}
+.brush-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+.select-field,
+.color-field {
+  display: block;
+  color: #c3c9d4;
+  font-size: 12px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.select-field select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  margin-top: 5px;
+  padding: 3px 5px;
+}
+.color-input {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+}
+.color-input i {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border);
+  flex: none;
+}
+.color-input input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 3px 7px;
+  font-variant-numeric: tabular-nums;
+}
+.color-input input[aria-invalid="true"] {
+  border-color: #e89683;
+}
+.color-field small {
+  display: block;
+  color: #f0ad9c;
+  margin-top: 5px;
+}
+.drawing-swatches {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.drawing-swatches button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-color: #89909c;
+}
+.drawing-error {
+  position: absolute;
+  top: 30px;
+  left: 28px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  color: #f0ad9c;
+  background: var(--panel);
+  border: 1px solid #e89683;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.drawing-error button {
+  margin-left: auto;
+  width: 28px;
+  height: 28px;
+  flex: none;
 }
 .integer-field {
   min-width: 0;
