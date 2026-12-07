@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P13, with all review findings repaired. Final1558unit tests/59files,81Chromiumtests,lint191,native typechecks,fivebuilds,frozeninstall and built timeline imports/42factories pass. See [[2026-12-07-p13-timeline-animation]]. Stop before P14 and wait for explicit advancement. Commit/publication status is recorded in [[HANDOFF]].
+Current completed task: P13, reviewed/repaired/published as code70f862a on main, including P12code2628c15. Exact local/remote/GitHub SHA and clean publication boundary verified. Final1558unit tests/59files,81Chromiumtests,lint191,native typechecks,fivebuilds,frozeninstall and built timeline imports/42factories pass. Final documentation audit accepts39hashes/25metadata records without required corrections. See [[2026-12-07-p13-timeline-animation]]. Stop before P14 and wait for explicit advancement; [[HANDOFF]] owns continuation.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

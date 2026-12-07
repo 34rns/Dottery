@@ -1,14 +1,14 @@
 ---
 name: dottery-handoff
-description: P13 complete after review repairs with publication pending
+description: P13 complete reviewed repaired and published; P14 awaits authorization
 tags: [dottery, handoff, continuity]
 updated: 2026-12-07
 ---
 # Handoff
 
-P13 is complete on `p13/timeline-animation`, uncommitted at P12 code2628c15. All independent review findings are repaired and verified by main. P11 remains publicly published through code48ec95f/publicationc95df10; P12/P13 publication is pending. No remote push is claimed.
+P13 is complete, reviewed, repaired and published on `main` as code `70f862a69cd57708ef6122fba0e54d7fdb657093`, including reviewed P12 code `2628c15`. Local Git, remote main and GitHub's Git-ref API match exactly at the clean publication boundary. All39published candidate hashes match the final audited content. This follow-up records publication only; product/test/build bytes are unchanged.
 
-**Authorization:** finish the resumed P13 work and reviewed publication under the existing public-repository authorization. Stop before P14; await explicit advancement. Never publish local Brain, machine artifacts or credentials.
+**Authorization:** the resumed P13 work and reviewed publication are finished. Stop before P14 and await explicit advancement. Never publish local Brain, machine artifacts or credentials.
 
 ## Verified state
 
@@ -18,9 +18,10 @@ P13 is complete on `p13/timeline-animation`, uncommitted at P12 code2628c15. All
 
 ## Exact next step
 
-1. Finish documentation metadata/link/path/prompt/parity verification and bounded final documentation audit; preserve all source bytes already verified. [[2026-12-07-p13-timeline-animation]] tracks scope.
-2. Explicitly stage/review P13 files, commit, fast-forward main with reviewed P12/P13, publish and verify exact local/remote/GitHub SHA plus a clean boundary. Then record publication without changing product/test/build bytes.
-3. Stop before P14 and wait for the user. No implementation or source-review worker remains active.
+1. Wait for the user to explicitly authorize P14. No implementation, source-review or documentation worker remains active.
+2. On advancement, run the session-start protocol and follow [[PROMPT_PACK]] P14 only. Do not repeat P13 implementation/reviews/publication.
+
+Final independent documentation audit accepted all39candidate hashes and13changed Markdown files without a required correction. It checked25metadata records,240wikilinks,12local targets,twoanchors,agent parity and unchanged prompt/headless implementations. Execution results were reused; it did not reaccept source after repairs. Main checks this status-only publication delta. [[2026-12-07-p13-timeline-animation]] and [[TESTING]] own the evidence and limits.
 
 Commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @dottery/web test:e2e`. Existing `pnpm dev` serves5173; Playwright owns4173. Reload discards unsaved edits; save/autosave are later scope. Other engines, physical input/display changes, maximum-document latency and peak heap remain unverified.
 

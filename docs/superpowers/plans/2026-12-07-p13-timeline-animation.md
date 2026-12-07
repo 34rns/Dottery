@@ -44,7 +44,7 @@ Files shared `animation/types.ts`, App/CanvasView/styles, LayersPanel helpers/pr
 - [x] Frame-aware drawing/selection/clipboard target and rendered composite; safe target reconciliation on structural history. Layer additions/thumbnails use active frame. All UI callbacks use shared commit boundary.
 - [x] Expose timeline subpath. Integrate playback, tags/loop/speed and keyboard comma/period/Enter without stealing form/selection-Enter events. Main CanvasView receives separate display image while hover/tools read committed bytes; preserve detached gesture previews.
 - [x] Expand/resizable timeline; horizontal scroll and keyboard alternatives fit375px. Integrated browser tests cover4distinct frames/durations, observed pixel sequence/timing, pause/undo, tags, links, onion and preview; real-History ASCII unit tests cover integer tween offsets/content/locks.
-- [ ] Run lint/typecheck/tests/build/frozen install/public imports/full browser; inspect desktop/narrow; final independent bounded review, repair actual findings with RED→GREEN, update docs/Brain, staged review/commit/publication. Stop P14.
+- [x] Run lint/typecheck/tests/build/frozen install/public imports/full browser; inspect desktop/narrow; final independent bounded review, repair actual findings with RED→GREEN, update docs/Brain, staged review/commit/publication. Stop P14.
 
 ## Review focus
 
@@ -61,4 +61,4 @@ Related: [[HANDOFF]], [[TASKS]], [[DECISIONS]], [[TESTING]].
 - Recovered both completed workers; main fresh1558unit tests/59files and81Chromiumcases pass. Lint191, native typechecks, fivebuilds, frozeninstall and built timeline/42factory imports pass. No dependency/core implementation rewrite.
 - Final source review reproduced edit-dialog frame drift and stale selected playback tags. Main's3regressions observedRED then pass in final81suite. Existing skip-link regression alsoRED→GREEN after Enter leaves links alone. No finding deferred and no independent post-repair source acceptance invented.
 - Timing instrumentation starts at actual Play; prior pre-click locator delay falsely inflated the first interval. Pixel sequence and duration−90ms/+150mstolerance are unchanged. Main inspected desktop/375pxrenders and a clear in-app console. Physical hardware/other engines/peak heap remain unverified.
-- Final docs audit, reviewed commit/publication and exactSHA/clean-tree verification remain pending. Stop before P14.
+- Final documentation audit accepted39candidate hashes/25metadata records without required corrections. Reviewed code70f862a (including P12code2628c15) published on main; exact local/remote/GitHub SHA and clean boundary pass. Main owns the status-only publication record, with product/test/build bytes unchanged. Stop before P14; all workers finished.
