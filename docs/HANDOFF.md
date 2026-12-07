@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Handoff
 
-State: P7 is complete, verified and reviewed on `p7/structure-compositor` from public P6 `fefbbcf`. All 793 tests in 34 files, lint, native typecheck, five builds, frozen install and independent references pass. Scoped playback and production-helper defects are repaired; fresh whole-P7 review finds no material issues. Reviewed commit/publication closeout is next. See [[2026-12-07-p7-structure-compositor]].
+State: P7 is complete, reviewed and published as `04a3a9ce1121cd43d07cf8dd0ab1d4dac1dc0412` on public `34rns/Dottery`/`main`, after fast-forward from `p7/structure-compositor`. Integrated main tests pass 793/793; local Git, remote Git ref and GitHub API match the exact code SHA with a clean publication boundary. This documentation follow-up records publication. See [[2026-12-07-p7-structure-compositor]].
 
 **Authorization:** the user's “next prompt” advances from complete P6 to P7 only. Stop before P8. Reviewed project publication remains authorized.
 
@@ -19,8 +19,8 @@ State: P7 is complete, verified and reviewed on `p7/structure-compositor` from p
 
 ## Exact next step
 
-1. Review/stage/commit only completed P7 files, publish under standing authorization, verify exact local/remote/GitHub SHA and clean tree, then record publication. Feature implementation, checks and reviews are finished; do not redispatch them.
-2. Stop before P8. Advancement awaits the user's explicit instruction; resume/new chat alone does not authorize it.
+1. Wait for the user's explicit instruction before P8. Resume/new chat alone does not authorize advancement; P7 implementation, reviews and publication are finished and must not be redispatched.
+2. Once authorized, follow startup protocol and P8 in [[PROMPT_PACK]] for native/general image formats, exports and CLI work. No P8 implementation has started.
 
 Commands: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`. No preview server is needed for headless P7.
 

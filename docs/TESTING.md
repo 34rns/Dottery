@@ -144,6 +144,8 @@ Freshly rebuilt supplementary references:
 
 These are bounded independent correctness checks, not exhaustive fuzzing or performance evidence. An initial structure-oracle expectation incorrectly shifted a tag start on insertion exactly at that start; it was corrected against the already documented inclusive insertion rule before the passing run. No production change was made for that oracle error. Repository docs/prompt/parity/path/API/dependency checks pass; models, root package API, dependency pins and apps/transports are unchanged. No live browser run is needed for headless P7; the existing web heading remains the P1 shell.
 
+Reviewed P7 code `04a3a9ce1121cd43d07cf8dd0ab1d4dac1dc0412` was fast-forwarded into main, retested (793/793 in 34 files) and published. Local Git, remote Git ref and GitHub API exactly match the code SHA; the publication boundary was clean. The publication-record follow-up changes documentation only.
+
 Limits: output/cache/render byte and visit guards are described in [[ARCHITECTURE]]; aggregate staging/process/GC heap, maximum-size throughput, cumulative render visits across frames, other platforms/Node versions, actual UI/daemon/MCP/CLI, native persistence and final licensing remain unverified/later scope. Indexed bakes can lose palette colors and pair merging bakes isolated blend context.
 
 ## Planned test layers

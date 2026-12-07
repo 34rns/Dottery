@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P7 under [[2026-12-07-p7-structure-compositor]], based on public P6 `fefbbcf`. All 793 tests, lint/typecheck/builds and independent references pass; fresh whole-P7 review has no material findings. Reviewed commit/publication closeout follows under standing authorization. P8 and later await new explicit authorization.
+Current completed task: P7, published as `04a3a9c` under [[2026-12-07-p7-structure-compositor]]. All 793 tests, lint/typecheck/builds and independent references pass; fresh whole-P7 review has no material findings. Integrated main tests pass 793/793 and local/remote/GitHub refs match the code SHA exactly. P8 and later await new explicit authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

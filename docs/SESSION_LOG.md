@@ -6,6 +6,12 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P7 publication verified
+
+- **Published:** reviewed P7 code `04a3a9ce1121cd43d07cf8dd0ab1d4dac1dc0412` (`P7: structure editing compositor and playback`) was fast-forwarded into `main`, retested with `pnpm test` (793/793 in 34 files), and pushed to public `34rns/Dottery`. Local Git, remote Git ref and GitHub Git-ref API match the exact code SHA; the publication boundary was clean. This follow-up records publication in canonical/private memory.
+- **Scope:** 24 new structural commands, nested compositor/onion/cache and pure playback are complete with all recorded fixes/checks/review. No UI deployment, package release, PR or P8 implementation is claimed. Maximum-size performance/heap, future adapters/formats and final license remain as documented.
+- **Next:** stop before P8 and wait for explicit advancement. No agent remains active; P7 work must not be redispatched.
+
 ## 2026-12-07: P7 complete after scoped and final review
 
 - **Changed:** new core structure/compositor/timeline modules and tests; 24 strict command factories (39 total), raw pixel revision hooks and integration tests; test-helper build exclusion and inherited P6 test-only typing correction. Updated actual contracts, README/agent parity, task/verification/plan/handoff records. Models, dependencies, package-root API, apps and transports stay compatible.
