@@ -6,6 +6,12 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P11 publication verified
+
+- **Published:** reviewed code `48ec95feecc3be6401a81581d306bb90bc41633e` was committed, fast-forwarded into main and pushed to public `34rns/Dottery`. Local Git, remote main and GitHub's Git-ref API match exactly; the publication boundary is clean. All 42 published candidate files match the verified manifest; source/test/build bytes remain unchanged after final checks.
+- **Scope/evidence:** 1443 unit tests/51 files, 55 Chromium cases, lint166, native typechecks, five builds, frozen install, built public imports and production/document boundary checks pass. Source findings and audit corrections are repaired as recorded; the resize-preview limit remains disclosed. This follow-up changes publication status only. No package release or hosted deployment occurred.
+- **Next:** stop before P12 and wait for explicit advancement. No implementation, review or audit worker remains active.
+
 ## 2026-12-07: P11 documentation accepted and completion recorded
 
 - **Audit:** independent read-only documentation audit accepts after correcting two stale handoff claims: selection workflows are implemented and AddSprite is the sole core behavior extension. It verifies 40 candidate hashes, 23 document metadata records, 223 actual wikilinks, local Markdown links, agent parity, unchanged prompt and 26 public Markdown path/credential scans. Main checks the subsequent status/ledger-only delta; no product bytes changed.

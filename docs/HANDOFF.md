@@ -6,9 +6,9 @@ updated: 2026-12-07
 ---
 # Handoff
 
-State: P11 is complete and reviewed on `p11/selection-transform` under [[2026-12-07-p11-selection-transform]]. Review/browser findings are repaired with observed regressions. Fresh final 1443 unit tests/51 files, 55 Chromium cases, lint166 files, native typechecks, all five builds, frozen install and built public imports pass. The documentation audit is accepted after the requested handoff corrections. Commit and reviewed publication remain. Current HEAD is P10 publication record `c0aea44e738cfaa6501d52454f3b72c12cd7c471`.
+State: P11 is complete, reviewed and published on main at code `48ec95feecc3be6401a81581d306bb90bc41633e` under [[2026-12-07-p11-selection-transform]]. Local Git, remote main and GitHub's Git-ref API match exactly, with a clean publication boundary. Fresh final 1443 unit tests/51 files, 55 Chromium cases, lint166 files, native typechecks, all five builds, frozen install and built public imports pass. Review findings are repaired and the documentation audit's requested handoff corrections are applied. This follow-up records publication only.
 
-**Authorization:** complete P11 and reviewed publication; stop before P12. The current user instruction explicitly advances beyond P10. No P12 work is authorized.
+**Authorization:** P11 and its reviewed publication are complete. Stop before P12 and wait for the user's explicit advancement; a resume request alone is not permission to start P12.
 
 ## Verified state
 
@@ -21,8 +21,8 @@ State: P11 is complete and reviewed on `p11/selection-transform` under [[2026-12
 
 Resolved regression: the floating-paste transform case now passes after a cancellation stack identified Strict Mode effect cleanup, not scrolling, as the remaining cause. Explicit dialog close owns cancellation; idle focus and Edit transforms preserve floating data. Independent review's pasted-layer clipping and transform-blur issues are also repaired; the resized-scale preview limit is disclosed. KI-025–028 and [[TESTING]] separate independent review from main's final repair checks. No active implementation/review/audit worker remains.
 
-1. Explicitly stage/review/commit/publish the verified P11 files and verify exact local/remote/GitHub SHA equality and clean tree. All P9/P10 browser tests remain green; existing format/resource/hardware limits remain.
-2. Record publication and finish private closeout, then stop before P12. Do not repeat implementations or reviews already recorded or advance without the user's explicit instruction.
+1. Wait for explicit P12 authorization. Do not repeat P11 implementation, reviews or publication. All workers are finished; source repairs and documentation corrections are recorded in [[TESTING]] and KI-025–028.
+2. On explicit advancement, run the session-start protocol and follow P12 in [[PROMPT_PACK]]. The 42 published candidate files match the verified manifest; product/test/build bytes remain unchanged after final checks. Saving/autosave, timeline, expanded panels, daemon/MCP and distribution remain later scope.
 
 Commands: `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @dottery/web test:e2e`. `pnpm dev` serves the editor locally; Playwright owns its separate e2e server.
 

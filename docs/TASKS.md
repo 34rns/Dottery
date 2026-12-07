@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P11, reviewed with reproduced findings repaired and final 1443 unit tests/51 files, 55 Chromium tests and all workspace checks passing. The documentation audit is accepted after correcting stale handoff claims. Commit and reviewed publication remain under [[2026-12-07-p11-selection-transform]]. Stop before P12; no P12 work is authorized.
+Current completed task: P11, published at `48ec95feecc3be6401a81581d306bb90bc41633e` with exact local Git/remote main/GitHub SHA equality and a clean publication boundary. Review findings are repaired; final 1443 unit tests/51 files, 55 Chromium tests and all workspace checks pass. The documentation audit is accepted after correcting stale handoff claims. See [[2026-12-07-p11-selection-transform]]. Stop before P12; no P12 work is authorized.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].
