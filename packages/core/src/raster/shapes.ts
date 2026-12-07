@@ -1,5 +1,5 @@
 import type { PixelBuffer } from "../model/schemas.js";
-import { ellipseBoundary, ellipseSpans } from "./geometry.js";
+import { ellipseSamples, rectangleSamples } from "./geometry.js";
 import {
   clipped,
   integer,
@@ -39,19 +39,12 @@ export function rectangle(
   const bounds = prepare(buffer, area, color, options);
   const visible = clipped(buffer, bounds);
   const changed = new Set<number>();
-  for (let y = visible.y; y < visible.y + visible.height; y++) {
-    for (let x = visible.x; x < visible.x + visible.width; x++) {
-      if (
-        options.filled ||
-        x === bounds.x ||
-        y === bounds.y ||
-        x === bounds.x + bounds.width - 1 ||
-        y === bounds.y + bounds.height - 1
-      ) {
-        plot(buffer, x, y, color, changed);
-      }
-    }
-  }
+  rectangleSamples(
+    bounds,
+    options.filled ?? false,
+    (x, y) => plot(buffer, x, y, color, changed),
+    visible,
+  );
   return changed;
 }
 
@@ -75,23 +68,12 @@ function ellipsePixels(
   integer(bounds.width, "ellipse width", 0, 8192);
   integer(bounds.height, "ellipse height", 0, 8192);
   const changed = new Set<number>();
-  if (options.filled) {
-    const rows = ellipseSpans(bounds.width, bounds.height);
-    for (const [y, [left, right]] of rows) {
-      if (bounds.y + y < 0 || bounds.y + y >= buffer.height) continue;
-      for (
-        let x = Math.max(0, bounds.x + left);
-        x <= Math.min(buffer.width - 1, bounds.x + right);
-        x++
-      ) {
-        plot(buffer, x, bounds.y + y, color, changed);
-      }
-    }
-  } else {
-    ellipseBoundary(bounds.width, bounds.height, (x, y) =>
-      plot(buffer, bounds.x + x, bounds.y + y, color, changed),
-    );
-  }
+  ellipseSamples(
+    bounds,
+    options.filled ?? false,
+    (x, y) => plot(buffer, x, y, color, changed),
+    clipped(buffer, bounds),
+  );
   return changed;
 }
 

@@ -6,6 +6,7 @@ import { floodFill } from "../raster/fill.js";
 import { equal, type PixelColor, read } from "../raster/internal.js";
 import { ellipse, rectangle } from "../raster/shapes.js";
 import { line } from "../raster/stroke.js";
+import { drawWithContext, hasDrawingContext, MAX_MAPPED_WORK } from "./drawing.js";
 import { freezeJson, type JsonValue } from "./json.js";
 import { applyPatch, type Patch, type PixelChange } from "./patch.js";
 import {
@@ -16,6 +17,7 @@ import {
   parseCommand,
 } from "./schemas.js";
 import { resolveTarget, targetKey } from "./target.js";
+import { transformCommand } from "./transform.js";
 
 export type Command = CommandData & { apply(project: Project): Patch };
 const dataByCommand = new WeakMap<Command, CommandData>();
@@ -31,12 +33,19 @@ export function commandData(input: unknown): CommandData {
 function applyCommand(project: Project, data: CommandData): Patch {
   const working = cloneProject(project);
   const touched = new Map<string, { target: CelTarget; indices: Set<number> }>();
+  let mappedWork = 0;
+  const reserve = (work: number) => {
+    mappedWork += work;
+    if (!Number.isSafeInteger(mappedWork) || mappedWork > MAX_MAPPED_WORK)
+      throw new RangeError("Command exceeds 16777216 mapped sample visits");
+  };
   const run = (command: CommandData): void => {
     if (command.type === "Batch") {
       for (const child of command.params.commands) run(child);
       return;
     }
-    const { sprite, buffer, target } = resolveTarget(working, command.params.target);
+    const resolved = resolveTarget(working, command.params.target);
+    const { sprite, buffer, target } = resolved;
     const palette = working.palettes.find((candidate) => candidate.id === sprite.paletteId);
     const validateColor = (color: PixelColor) => {
       if (
@@ -53,55 +62,64 @@ function applyCommand(project: Project, data: CommandData): Patch {
       return source;
     };
     let changed: Set<number>;
-    switch (command.type) {
-      case "SetPixels": {
-        changed = new Set();
-        for (const pixel of command.params.pixels) {
-          validateColor(pixel.color);
-          for (const index of setPixel(buffer, pixel.x, pixel.y, pixel.color)) changed.add(index);
+    if (command.type === "Transform") changed = transformCommand(command, resolved);
+    else if (hasDrawingContext(command.params.context))
+      changed = drawWithContext(command, resolved, validateColor, sourceBuffer, reserve);
+    else
+      switch (command.type) {
+        case "SetPixels": {
+          changed = new Set();
+          for (const pixel of command.params.pixels) {
+            validateColor(pixel.color);
+            for (const index of setPixel(buffer, pixel.x, pixel.y, pixel.color)) changed.add(index);
+          }
+          break;
         }
-        break;
+        case "DrawLine": {
+          const { from, to, color, options } = command.params;
+          validateColor(color);
+          const brush = options?.brush;
+          changed = line(buffer, from, to, color, {
+            mask: options?.mask,
+            brush:
+              brush?.kind === "custom"
+                ? { kind: "custom", buffer: sourceBuffer(decodeBuffer(brush.buffer)) }
+                : brush,
+          });
+          break;
+        }
+        case "DrawRect":
+        case "DrawEllipse": {
+          const { rect, color, options } = command.params;
+          validateColor(color);
+          changed = (command.type === "DrawRect" ? rectangle : ellipse)(
+            buffer,
+            rect,
+            color,
+            options,
+          );
+          break;
+        }
+        case "FloodFill": {
+          const { seed, color, options } = command.params;
+          validateColor(color);
+          changed = floodFill(buffer, seed, color, options);
+          break;
+        }
+        case "ClearRegion":
+          changed = fillRect(
+            buffer,
+            command.params.rect,
+            buffer.colorMode === "indexed" ? 0 : { r: 0, g: 0, b: 0, a: 0 },
+            command.params.mask,
+          );
+          break;
+        case "PasteBuffer": {
+          const { buffer: source, x, y, options } = command.params;
+          changed = blit(buffer, sourceBuffer(decodeBuffer(source)), x, y, options);
+          break;
+        }
       }
-      case "DrawLine": {
-        const { from, to, color, options } = command.params;
-        validateColor(color);
-        const brush = options?.brush;
-        changed = line(buffer, from, to, color, {
-          mask: options?.mask,
-          brush:
-            brush?.kind === "custom"
-              ? { kind: "custom", buffer: sourceBuffer(decodeBuffer(brush.buffer)) }
-              : brush,
-        });
-        break;
-      }
-      case "DrawRect":
-      case "DrawEllipse": {
-        const { rect, color, options } = command.params;
-        validateColor(color);
-        changed = (command.type === "DrawRect" ? rectangle : ellipse)(buffer, rect, color, options);
-        break;
-      }
-      case "FloodFill": {
-        const { seed, color, options } = command.params;
-        validateColor(color);
-        changed = floodFill(buffer, seed, color, options);
-        break;
-      }
-      case "ClearRegion":
-        changed = fillRect(
-          buffer,
-          command.params.rect,
-          buffer.colorMode === "indexed" ? 0 : { r: 0, g: 0, b: 0, a: 0 },
-          command.params.mask,
-        );
-        break;
-      case "PasteBuffer": {
-        const { buffer: source, x, y, options } = command.params;
-        changed = blit(buffer, sourceBuffer(decodeBuffer(source)), x, y, options);
-        break;
-      }
-    }
     const key = targetKey(target);
     let changes = touched.get(key);
     if (!changes) {
@@ -163,5 +181,6 @@ export const registry: Readonly<Record<CommandType, (params: unknown) => Command
   FloodFill: (params: unknown) => createCommand({ type: "FloodFill", params }),
   ClearRegion: (params: unknown) => createCommand({ type: "ClearRegion", params }),
   PasteBuffer: (params: unknown) => createCommand({ type: "PasteBuffer", params }),
+  Transform: (params: unknown) => createCommand({ type: "Transform", params }),
   Batch: (params: unknown) => createCommand({ type: "Batch", params }),
 });

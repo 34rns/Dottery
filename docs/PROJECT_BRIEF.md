@@ -2,7 +2,7 @@
 name: dottery-project-brief
 description: Product goals and planned feature scope for the Dottery editor
 tags: [dottery, product, scope]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 # Project brief
 
@@ -10,7 +10,7 @@ Dottery is a local, open-source pixel art editor usable manually and through AI 
 
 ## Current status and boundaries
 
-P0 established documentation; P1 added the workspace, version exports, smoke tests, and a minimal web page now showing Dottery. P2 provides the headless model and snapshots; P3 provides standalone raster algorithms; P4 adds serializable commands, atomic patches, and bounded history with 228 passing repository tests. The editor features below remain **planned**. See [[TASKS]] for the sequence and [[HANDOFF]] for the authorized stopping point. No remote AI service, paid dependency, cloud account, desktop wrapper, or hosted editor is required for this scaffold.
+P0 established documentation; P1 added the workspace and minimal web page now showing Dottery. P2 provides models/snapshots; P3 raster algorithms; P4 commands/history; P5 selection masks, selection-aware drawing, transforms, symmetry, and tile wrapping, with 342 passing repository tests. The editor interfaces below remain **planned** even where core algorithms exist. See [[TASKS]] and [[HANDOFF]] for scope and authorization. No remote AI service, paid dependency, cloud account, desktop wrapper, or hosted editor is required.
 
 ## Drawing
 

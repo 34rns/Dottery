@@ -105,10 +105,18 @@ export class History {
     const strokeFamily = data.type === "SetPixels" || data.type === "DrawLine";
     let stroke: Stroke | undefined;
     if (strokeFamily && settings.mergeKey !== undefined) {
-      const { target, buffer } = resolveTarget(this.#project, data.params.target);
+      const { target, buffer, addressed } = resolveTarget(this.#project, data.params.target);
       stroke = {
         key: settings.mergeKey,
-        target: JSON.stringify([targetKey(target), buffer.colorMode, buffer.width, buffer.height]),
+        target: JSON.stringify([
+          targetKey(target),
+          buffer.colorMode,
+          buffer.width,
+          buffer.height,
+          addressed.x,
+          addressed.y,
+          data.params.context ?? null,
+        ]),
       };
     }
     if (patch.changes.length === 0) {

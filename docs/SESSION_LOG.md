@@ -2,9 +2,37 @@
 name: dottery-session-log
 description: Newest-first session history with explicit verification boundaries
 tags: [dottery, sessions, continuity]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 # Session log
+
+## 2026-12-07: P5 completion after review repair
+
+- **Changed:** P5 selection/transform/symmetry modules and tests, command/raster mapping integration, Transform registry/history context boundaries, and project documentation. Added coupled selection Rotsprite after recovered review; D-022–D-024 record actual APIs and limits.
+- **Review evidence:** both sparse multicolor defects fail before the fix in indexed/RGBA; 18 regressions pass afterward. Fresh repair reviewer reports ready with no material findings. The prior broad review additionally matched 10,000 flood and 2,500 wand reference cases.
+- **Verified:** fresh `pnpm lint`, `pnpm typecheck`, `pnpm test` (342/342 in 19 files), `pnpm build` (all five targets), 4,414 independent built probes, 180 ordinary rotations, and 240 coupled sparse rotations with exact JSON replay/inversion pass. ES-only production boundary, document metadata/links, matching agent files, prompt byte integrity and path/credential-pattern scans pass.
+- **Not verified:** maximum-size throughput/process heap, other OS/Node engines, actual editor input/UI or future adapters/native formats; license remains provisional. Selection rotation uses a combined 64 MiB tuple scratch budget rather than independent passes.
+- **Next:** commit and publish reviewed P5, verify remote SHA, then implement the explicitly authorized P6. Stop before P7.
+
+## 2026-12-07: P5 resumed; P6 authorized
+
+- **Authorization:** finish the named session's active P5, then start and complete P6. This supersedes the earlier P6 gate only; stop before P7.
+- **Recovery:** prior session reached its provider turn limit. Recovered the completed read-only review rather than duplicating the original implementation. Fresh baseline passes `pnpm test` (324/324), `pnpm lint`, and `pnpm typecheck`.
+- **Review finding:** sparse multicolor selection Rotsprite independently scales content and membership, losing transformed pixels and clearing unrelated destinations. A bounded worker owns the coupled-sampling fix and regression tests; closeout remains pending.
+
+## 2026-12-07: P5 selection and symmetry (in progress)
+
+- **Authorization:** the user's “next prompt” advances from completed P4 to P5 only. P6 remains gated.
+- **Baseline:** clean `main` at `35043c7`; session-start Git/log and `pnpm test` confirm 228 tests in 14 files. Created `p5/selection-symmetry`.
+- **Plan:** [[2026-12-07-p5-selection-symmetry]] specifies packed sprite-space selection masks, pure bounds-only movement, exact transforms and genuine 8x Scale2x-based arbitrary rotation, serialized draw context, command-level symmetry/wrapping, and a fixed-cel Transform command. Selection/settings remain explicit transient editor state captured by each descriptor; no hidden global or project snapshot change.
+- **Work split:** one bounded worker owns new selection/transform/symmetry helpers/tests; another owns command/raster integration/tests. Main owns docs, independent built probes, fresh whole-P5 review, and publication closeout. Helpers/integration have explicit shared interfaces; workers do not stage/commit/publish or advance prompts.
+- **Verified:** the 228-test starting baseline only. P5 behavior is not implemented/verified/claimed complete at this checkpoint. Main must collect actual APIs/results, run independent checks/review, fix material findings, and finish project memory/publication before stopping.
+
+### P5 implementation and verification checkpoint
+
+- Both workers completed within ownership with no staging/commits/publication. Main inspected actual APIs and passes `pnpm test` (324/324), lint, typecheck, all builds, ES-only production boundary, and documentation/source-boundary checks.
+- Independent built verification passes 4,414 mask/mapping/transform/context/atomicity/compatibility probes plus 180 arbitrary Rotsprite comparisons. Compatibility uses separately compiled original public P4 `35043c7`; geometry uses that original raster. See [[TESTING]] for counts, scope, digest, and oracle self-check correction.
+- D-022/D-023 and architecture describe implemented selection context, fixed-cel Transform vs resized helpers, addressed offsets, source geometry before wrapping/clipping, deterministic sampling, and conservative work limits. Fresh whole-P5 read-only review is running; review/fixes and final memory/commit/publication remain pending.
 
 ## 2026-12-06: P4 publication verified
 

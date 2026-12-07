@@ -108,7 +108,7 @@ describe("commands and deterministic sparse patches", () => {
     expect(serializeProject(project)).toBe(before);
   });
 
-  test("all eight registry factories produce JSON-replayable commands", () => {
+  test("all nine registry factories produce JSON-replayable commands", () => {
     const inputs = [
       pixels(),
       {
@@ -159,6 +159,7 @@ describe("commands and deterministic sparse patches", () => {
           options: { mode: "normal", opacity: 255 },
         },
       },
+      { type: "Transform", params: { target, operation: { type: "flip", axis: "horizontal" } } },
       { type: "Batch", params: { commands: [pixels(), pixels(1, 2, 2)] } },
     ];
     expect(Object.keys(registry).sort()).toEqual(inputs.map((input) => input.type).sort());

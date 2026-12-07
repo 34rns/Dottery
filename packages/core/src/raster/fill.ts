@@ -1,3 +1,4 @@
+import { cloneBuffer } from "../model/clone.js";
 import type { PixelBuffer } from "../model/schemas.js";
 import {
   clipped,
@@ -48,57 +49,83 @@ export function floodFill(
   color: PixelColor,
   options: FloodOptions = {},
 ): Set<number> {
+  validateColor(buffer, color);
+  const changed = new Set<number>();
+  visitFloodPixels(buffer, seed, options, (x, y) =>
+    write(buffer, y * buffer.width + x, color, changed),
+  );
+  return changed;
+}
+
+/** Immutable-source scanline visitor; optional toroidal neighbors preserve four-connectivity. */
+export function visitFloodPixels(
+  buffer: PixelBuffer,
+  seed: Point,
+  options: FloodOptions,
+  visit: (x: number, y: number) => void,
+  wrapX = false,
+  wrapY = false,
+): void {
   validateBuffer(buffer);
   point(seed);
-  validateColor(buffer, color);
   validateOptions(options);
   const tolerance = options.tolerance === undefined ? 0 : options.tolerance;
   integer(tolerance, "tolerance", 0, 255);
   if (options.contiguous !== undefined && typeof options.contiguous !== "boolean")
     throw new TypeError("contiguous must be boolean");
   validateMask(options.mask);
-  const changed = new Set<number>();
-  if (seed.x < 0 || seed.y < 0 || seed.x >= buffer.width || seed.y >= buffer.height) return changed;
-  const target = read(buffer, seed.y * buffer.width + seed.x);
+  if (typeof wrapX !== "boolean" || typeof wrapY !== "boolean")
+    throw new TypeError("Wrap flags must be boolean");
+  const normalizeX = (x: number) =>
+    wrapX ? ((x % buffer.width) + buffer.width) % buffer.width : x;
+  const normalizeY = (y: number) =>
+    wrapY ? ((y % buffer.height) + buffer.height) % buffer.height : y;
+  const start = { x: normalizeX(seed.x), y: normalizeY(seed.y) };
+  if (start.x < 0 || start.y < 0 || start.x >= buffer.width || start.y >= buffer.height) return;
+  const source = cloneBuffer(buffer);
+  const target = read(source, start.y * buffer.width + start.x);
   const visited = new Uint8Array(buffer.width * buffer.height);
   const matches = (x: number, y: number): boolean => {
+    x = normalizeX(x);
+    y = normalizeY(y);
     if (x < 0 || y < 0 || x >= buffer.width || y >= buffer.height) return false;
     const index = y * buffer.width + x;
-    return !visited[index] && within(read(buffer, index), target, tolerance);
+    return !visited[index] && within(read(source, index), target, tolerance);
   };
   const replace = (x: number, y: number) => {
+    x = normalizeX(x);
+    y = normalizeY(y);
     const index = y * buffer.width + x;
     visited[index] = 1;
-    if (covered(options.mask, x, y)) write(buffer, index, color, changed);
+    if (covered(options.mask, x, y)) visit(x, y);
   };
   if (options.contiguous === false) {
     for (let y = 0; y < buffer.height; y++)
       for (let x = 0; x < buffer.width; x++) {
         if (matches(x, y)) replace(x, y);
       }
-    return changed;
+    return;
   }
-  const stack: Point[] = [{ ...seed }];
+  const stack: Point[] = [start];
   while (stack.length) {
     const current = stack.pop() as Point;
     if (!matches(current.x, current.y)) continue;
     let left = current.x;
     let right = current.x;
-    while (matches(left - 1, current.y)) left--;
-    while (matches(right + 1, current.y)) right++;
+    while (right - left + 1 < buffer.width && matches(left - 1, current.y)) left--;
+    while (right - left + 1 < buffer.width && matches(right + 1, current.y)) right++;
     let above = false;
     let below = false;
     for (let x = left; x <= right; x++) {
       replace(x, current.y);
       const nextAbove = matches(x, current.y - 1);
       const nextBelow = matches(x, current.y + 1);
-      if (nextAbove && !above) stack.push({ x, y: current.y - 1 });
-      if (nextBelow && !below) stack.push({ x, y: current.y + 1 });
+      if (nextAbove && !above) stack.push({ x: normalizeX(x), y: normalizeY(current.y - 1) });
+      if (nextBelow && !below) stack.push({ x: normalizeX(x), y: normalizeY(current.y + 1) });
       above = nextAbove;
       below = nextBelow;
     }
   }
-  return changed;
 }
 
 /** Nonnegative rectangle; projects integer pixel centers onto from->to, clamps to [0,1].

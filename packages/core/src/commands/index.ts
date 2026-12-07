@@ -18,6 +18,7 @@ export {
   type CelTarget,
   type CommandData,
   type CommandType,
+  type DrawingContext,
   MAX_BATCH_DEPTH,
   MAX_COMMANDS,
   type SerializedBuffer,

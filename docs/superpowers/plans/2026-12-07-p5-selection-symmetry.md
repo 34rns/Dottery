@@ -1,0 +1,55 @@
+---
+name: dottery-p5-plan
+description: P5 selection masks, exact transforms, mapped drawing and replay implementation ledger
+tags: [dottery, plan, p5]
+updated: 2026-12-07
+---
+# P5 Selection and Symmetry Implementation Plan
+
+**Goal:** Complete PROMPT 5 only: packed selections, selection/content movement, exact and arbitrary rotations, selection-aware commands, symmetry, and tile wrapping, with ASCII goldens.
+
+**Architecture:** Pure mask/transform helpers own standalone results; JSON command context captures the active sprite-space mask/symmetry/wrap settings for deterministic P4 execution and history. Selection is transient editor state, not a new persisted project field; moving selection bounds alone returns a mask without editing pixels. All content edits still use commands and patches. Existing snapshots remain compatible.
+
+**Tech stack:** Existing strict TypeScript/Zod/Vitest/ES2022 only, no dependencies or UI/transport changes.
+
+**Spec:** [[PROMPT_PACK]] lines 154–165; D-004/D-006/D-015 through D-021. The user's “next prompt” on 2026-12-07 authorizes P5. Routine implementation choices below are agent decisions; P6 remains gated.
+
+## Global constraints and interfaces
+
+- A runtime `SelectionMask` is `{width,height,data:Uint8Array}` with one packed bit per row-major pixel, least-significant bit first; sides 1..2048, exact byte length `ceil(width*height/8)`, unused tail bits zero, non-shared backing. Helpers own returned bytes. `SerializedSelection` replaces data with canonical base64 and adds `encoding:"base64"`. An absent context mask means unrestricted; a present empty mask allows no drawing.
+- Public local barrels: `selection/index.ts`, `transform/index.ts`, and `symmetry/index.ts`. `selection` exports mask types/validation/encoding, `createSelection`, `cloneSelection`, `selectionContains`, `selectionBounds`, rectangle/ellipse/polygon/wand/color-range constructors, boolean combination, inversion, clear, and selection-only translation. Rectangle extents follow P3 signed counting; shapes clip; polygon uses integer vertices and pixel-center even/odd fill including boundaries. Wand uses 4-connectivity or global matching, inclusive P3 max-channel/index tolerance. Color range selects one supplied color by the same metric. No palette conversion.
+- `transform/index.ts` exports validated `TransformOperation` and `transformBuffer(buffer, operation):PixelBuffer`. Operations: `{type:"flip",axis:"horizontal"|"vertical"}`, `{type:"rotate",degrees:90|180|270}`, `{type:"scale",factor:integer>=1}`, `{type:"shift",dx,dy,wrapX?,wrapY?}`, `{type:"rotsprite",degrees:number}`. Right-angle rotations are clockwise in screen coordinates; integer scale returns multiplied dimensions; shift retains dimensions. Transform outputs own storage; zero-fill exposure; RGBA hidden channels remain exact.
+- Rotsprite: apply Scale2x three times (8x), inverse-map rotation with nearest-neighbor sampling, downsample center samples at 8x. Document Scale2x neighbor comparisons, center/bounds conventions, deterministic nearest rounding, work/scratch limits, and exact handling of quarter turns. Scratch arrays may exceed normal 2048 output sides but must have a bounded preflight; final output still obeys P2 dimensions. Do not silently substitute ordinary low-resolution rotation.
+- `symmetry/index.ts` exports `Symmetry` (`none`, `horizontal` with `axisX2`, `vertical` with `axisY2`, `both` with both axes, `radial` with `centerX2,centerY2,count`), `TileMode` (`none|x|y|both`), `mapDrawingPoint(point,width,height,symmetry?,tile?):Point[]`. Axes/centers are doubled signed integers. Horizontal mirrors x, vertical mirrors y. Radial count 2..64, canonical increasing spoke order; snap exact quarter turns and otherwise floor(v+0.5). Reflect/rotate before optional positive-modulo wrapping, then clip to sprite bounds, and deduplicate each source pixel's mapped destinations so symmetry-axis alpha does not accumulate.
+- Each existing drawing command gains optional `params.context:{selection?:SerializedSelection,symmetry?:Symmetry,tile?:TileMode}`. Batch children carry their own contexts. Capture the active mask in descriptors; no hidden global state. Transform sprite-space using the addressed cel's offsets before canonicalizing to its shared owner. Selection tests apply to mapped destination pixels. Wrapping happens before clipping, including negative/outside samples and thick/custom stamps. Original no-context P4 results must stay byte-identical.
+- Source rasterization must include plotted coordinates outside the cel/sprite before mapping; do not draw into a clipped scratch buffer and then mirror/wrap. Reuse P3 geometry/brush/composite math, extracting a shared sample visitor if needed; avoid a second independent shape algorithm. Explicit deterministic bounds must prevent huge mapped shapes or strokes monopolizing execution. Flood traversal reads an immutable source, respects four-connected matching (toroidal neighbors in tile axes), and selection restricts writes without breaking traversal; symmetry is applied to fill output samples.
+- Add a JSON `Transform` command `{target,operation,scope?:"layer"|"selection",selection?:SerializedSelection}`. Scope defaults to layer, using whole addressed cel buffer; selection scope requires a sprite-sized mask and uses its bounding box mapped to cel-local. Clear selected source pixels, transform content and a parallel membership mask, paste transformed membership at the same region anchor (shift uses dx/dy), clipping to the existing cel. Content moves may leave the old selection bounds; do not clip destination against the source mask. Selection-only moves remain pure mask operations. Transforming a layer here edits existing cel pixels/canvas; resizing sprite/cel structure is P7. Helper results retain full transformed dimensions. Empty selection is a no-op.
+- Context dimensions/mode/palette/locks validate before committed changes; all affected shared cels obey D-021 locks. History stroke compatibility includes context to prevent merging strokes across changed selections/settings. Transform, Batch, undo/redo, and transaction boundaries close merging. Preserve atomicity, patch identities, strict JSON, current no-op/retention behavior and source prompt text.
+
+## Review focus
+
+1. Empty/absent masks, bit tails, malformed data, and mismatched dimensions must not silently permit drawing.
+2. Offset/linked cels must map through the addressed cel's sprite position while respecting all shared-content locks and exact undo.
+3. Wrapped off-canvas strokes/stamps and symmetry-axis duplicate alpha must match their unclipped source geometry; selection applies after mapping.
+4. Selection transforms must preserve unselected pixels and transparent membership, including sparse masks, overlap, clipping, and quarter-turn dimensions.
+5. Rotsprite/large shapes must reject invalid/oversized work atomically, and JSON replay/history must remain deterministic across new settings.
+
+## Work ledger
+
+- [x] **Task 1 — standalone masks/transforms/symmetry:** tests first for every listed operation and ASCII goldens, malformed/ownership/work-boundary cases; implement local modules and barrels. Consumes P2 buffers/P3 geometry; produces interfaces above. Run targeted tests/lint/typecheck.
+- [x] **Task 2 — command integration:** test each drawing command against absent/empty/sparse selections, offset links, all mirror/radial/tile modes, custom alpha and outside geometry. Implement context validation/mapped raster execution, Transform command, and history compatibility. Test JSON replay, atomic failures, exact apply/undo/redo and byte-preservation; run full checks.
+- [x] **Task 3 — independent verification/review:** main runs lint/typecheck/tests/build, independent built ESM replay/hash and reference geometry checks, ES-only production boundary and docs integrity; fresh read-only whole-P5 review. Fix material findings with observed failing-then-passing regressions.
+- [ ] **Task 4 — closeout:** record actual signatures/rounding/work limits in architecture/decisions/testing, update README/tasks/log/handoff/private Brain, review and commit only P5 files, publish reviewed result under standing authorization, verify exact remote ref/clean worktree, stop before P6.
+
+## Execution and checkpoint
+
+- Start: clean `main` at `35043c7`; session-start suite passes 228 tests in 14 files. Created `p5/selection-symmetry`.
+- Two bounded workers may implement separate file ownership: pure helper modules (Task 1) and command/raster integration (Task 2), using the contracts above; main owns docs/independent checks/final review/integration. No worker commits, publishes, or advances prompts.
+- Ruling: explicit serialized command context carries the active selection/settings, with pure selection state outside persisted Project; this keeps replay self-contained and avoids changing P2 snapshot data for transient editor state. Fixed-cel Transform commands clip output; standalone helpers provide resized results. P7 owns structural canvas/cel resizing.
+- Workers completed within file ownership, with no staging/commits/publication. Actual helper APIs match the plan plus additive `prepareDrawingMapper`. Integration adds `DrawingContext`, Transform, and shared sample visitors; model/root exports/dependencies/apps remain unchanged.
+- Main fresh checks pass 324 tests in 18 files, lint, typecheck, and all five builds. Independent built verification passes 1,561 mask cases, 800 mapping cases, 965 exact transform cases, 288 command/replay/atomicity cases, and 800 byte/patch compatibility comparisons against separately compiled public P4. A separate primary-spec Scale2x oracle matches 180 arbitrary indexed/RGBA rotations (digest in [[TESTING]]). One oracle self-check had an incorrect hand-expected corner value; corrected against the primary rule before its use. No product change was needed.
+- Production type boundary and docs metadata/links/parity/prompt-byte/path/credential-pattern checks pass. Fresh read-only whole-P5 review is running; do not mark P5 complete or publish until material findings are handled.
+- Resumed after the prior provider turn limit. User explicitly authorized finishing P5 then P6; stop before P7. Recovered review found sparse multicolor selection Rotsprite data loss. Both fixtures failed before a coupled 33-bit membership/color sampling fix; 18 regressions now pass, bringing the suite to 342 tests in 19 files. Main freshly passes lint/typecheck/all builds, reruns all 4,414 probes and 180 ordinary rotations, and matches 240 sparse rotations against an independent tuple reference with JSON replay/inversion. D-024 records the correction and combined scratch budget. Fresh repair review and publication remain pending.
+- Fresh read-only repair review reports ready with no material findings. Production and document integrity checks pass; final project memory is updated for P5 commit/publication, then authorized P6.
+
+Related: [[HANDOFF]], [[TASKS]], [[DECISIONS]], [[ARCHITECTURE]], [[TESTING]].

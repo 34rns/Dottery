@@ -1,4 +1,48 @@
-import { integer } from "./internal.js";
+import { integer, type Rect } from "./internal.js";
+
+export type PointVisitor = (x: number, y: number) => void;
+
+/** Shared source samples; an optional visible rectangle only trims iteration, never geometry. */
+export function rectangleSamples(
+  bounds: Rect,
+  filled: boolean,
+  plot: PointVisitor,
+  visible: Rect = bounds,
+): void {
+  if (bounds.width === 0 || bounds.height === 0) return;
+  for (let y = visible.y; y < visible.y + visible.height; y++) {
+    for (let x = visible.x; x < visible.x + visible.width; x++) {
+      if (
+        filled ||
+        x === bounds.x ||
+        y === bounds.y ||
+        x === bounds.x + bounds.width - 1 ||
+        y === bounds.y + bounds.height - 1
+      )
+        plot(x, y);
+    }
+  }
+}
+
+export function ellipseSamples(
+  bounds: Rect,
+  filled: boolean,
+  plot: PointVisitor,
+  visible?: Rect,
+): void {
+  if (filled) {
+    for (const [y, [left, right]] of ellipseSpans(bounds.width, bounds.height)) {
+      const absoluteY = bounds.y + y;
+      if (visible && (absoluteY < visible.y || absoluteY >= visible.y + visible.height)) continue;
+      for (
+        let x = Math.max(bounds.x + left, visible?.x ?? -Infinity);
+        x <= Math.min(bounds.x + right, visible ? visible.x + visible.width - 1 : Infinity);
+        x++
+      )
+        plot(x, absoluteY);
+    }
+  } else ellipseBoundary(bounds.width, bounds.height, (x, y) => plot(bounds.x + x, bounds.y + y));
+}
 
 /** Midpoint ellipse in an inclusive integer bounding box, including even-sized centers.
  * Extents are capped at 8192: bounded work and exact Number integer intermediates.

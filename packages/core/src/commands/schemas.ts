@@ -11,6 +11,9 @@ import {
   rgbaSchema,
 } from "../model/schemas.js";
 import { validateMask } from "../raster/pattern.js";
+import { deserializeSelection, type SerializedSelection } from "../selection/index.js";
+import { validateSymmetry, validateTileMode } from "../symmetry/index.js";
+import { validateTransformOperation } from "../transform/index.js";
 import { copyJson, type JsonValue } from "./json.js";
 
 export const MAX_COMMANDS = 1024;
@@ -77,6 +80,16 @@ const brush = z.union([
   z.strictObject({ kind: z.literal("custom"), buffer: bufferSchema }),
 ]);
 const shape = z.strictObject({ filled: z.boolean().optional() });
+const selection = z.unknown().transform((input): SerializedSelection => {
+  deserializeSelection(input);
+  return input as SerializedSelection;
+});
+const context = z.strictObject({
+  selection: selection.optional(),
+  symmetry: z.unknown().transform(validateSymmetry).optional(),
+  tile: z.unknown().transform(validateTileMode).optional(),
+});
+export type DrawingContext = z.infer<typeof context>;
 const mask = z
   .strictObject({
     pattern: z.strictObject({
@@ -96,6 +109,7 @@ const mask = z
   });
 const shapeParams = z.strictObject({
   target: targetSchema,
+  context: context.optional(),
   rect,
   color: colorSchema,
   options: shape.optional(),
@@ -103,10 +117,12 @@ const shapeParams = z.strictObject({
 export const paramSchemas = {
   SetPixels: z.strictObject({
     target: targetSchema,
+    context: context.optional(),
     pixels: z.array(point.extend({ color: colorSchema })).max(65536),
   }),
   DrawLine: z.strictObject({
     target: targetSchema,
+    context: context.optional(),
     from: point,
     to: point,
     color: colorSchema,
@@ -119,6 +135,7 @@ export const paramSchemas = {
   ),
   FloodFill: z.strictObject({
     target: targetSchema,
+    context: context.optional(),
     seed: point,
     color: colorSchema,
     options: z
@@ -131,6 +148,7 @@ export const paramSchemas = {
   }),
   ClearRegion: z.strictObject({
     target: targetSchema,
+    context: context.optional(),
     rect: point.extend({
       width: z.number().int().min(0).max(1_000_000),
       height: z.number().int().min(0).max(1_000_000),
@@ -139,6 +157,7 @@ export const paramSchemas = {
   }),
   PasteBuffer: z.strictObject({
     target: targetSchema,
+    context: context.optional(),
     buffer: bufferSchema,
     x: coordinate,
     y: coordinate,
@@ -146,6 +165,17 @@ export const paramSchemas = {
       .strictObject({ mode: blendModeSchema.optional(), opacity: byte.optional() })
       .optional(),
   }),
+  Transform: z
+    .strictObject({
+      target: targetSchema,
+      operation: z.unknown().transform(validateTransformOperation),
+      scope: z.enum(["layer", "selection"]).optional(),
+      selection: selection.optional(),
+    })
+    .refine(
+      (params) => params.scope !== "selection" || params.selection !== undefined,
+      "Selection scope requires a selection mask",
+    ),
 };
 export type LeafCommandData = {
   [K in keyof typeof paramSchemas]: { type: K; params: z.infer<(typeof paramSchemas)[K]> };

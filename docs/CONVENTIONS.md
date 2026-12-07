@@ -2,7 +2,7 @@
 name: dottery-conventions
 description: Code, documentation, package, and contribution conventions
 tags: [dottery, conventions, workflow]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 # Conventions
 
@@ -29,7 +29,7 @@ P1 supplies a pnpm workspace for `packages/*` and `apps/*`. Install the pinned m
 | --- | --- |
 | `pnpm dev` | Start only `@dottery/web` on `127.0.0.1:5173`; fail if that port is occupied. No daemon starts yet. |
 | `pnpm build` | Run all five workspace builds: four ESM/declaration outputs and the Vite production bundle. |
-| `pnpm test` | Run the root Vitest suite once: package/render smoke tests plus core model, snapshot, ASCII raster, command, patch, and history tests. |
+| `pnpm test` | Run the root Vitest suite once: package/render smoke plus core model/snapshot, raster, command/history, selection, transform, symmetry, and context tests. |
 | `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, and the generated lockfile. |
 | `pnpm typecheck` | Check root Vitest config, then all five packages, including tests and the web Vite config; emit nothing. |
 | `pnpm format` | Format the same supported source/configuration scope without rewriting project prose or prompt text. |
@@ -45,6 +45,8 @@ P3 raster functions are organized behind `packages/core/src/raster/index.ts`; th
 P4 commands/history use `packages/core/src/commands/index.ts`, also without changing package-root exports. Use plain `{type,params}` JSON descriptors or the frozen runtime objects returned by `createCommand`/registry factories; nested Batch children are descriptors. Omit optional JSON members rather than passing `undefined`. Existing image-cel targets use cel-local coordinates; source buffers use `serializeBuffer`. All layers sharing edited bytes and their ancestors must be unlocked. History callers supply explicit stroke merge keys and transaction labels, and must not mutate project state behind history. Generic structural patch paths refer to serialized snapshot JSON, not runtime typed arrays. See D-020/D-021 and [[ARCHITECTURE]] for locks, conflicts, identity guarantees, transactions, and retained-byte accounting.
 
 ## Documentation and commits
+
+P5 uses local `selection`, `transform`, and `symmetry` barrels. Selection helpers operate on owned packed masks; document edits use commands with explicit serialized drawing context or Transform. Capture the active mask/settings in the descriptor rather than consulting external mutable state during apply. Keep sprite-space mask/axes distinct from cel-local command inputs and dither phase. Use addressed cel offsets before canonicalizing shared pixels. Transform's resized helper output and fixed-cel command clipping are distinct contracts; later structural resizing must not silently change them. See D-022/D-023 and [[ARCHITECTURE]] for exact sampling and work limits.
 
 - Docs use YAML frontmatter (`name`, `description`, `tags`, `updated`) and related wikilinks. The original prompt text is retained in [[PROMPT_PACK]].
 - Keep planned capabilities clearly separate from verified behavior. [[MCP_TOOLS]] becomes the tool contract only as schemas land.

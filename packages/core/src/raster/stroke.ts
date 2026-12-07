@@ -51,6 +51,37 @@ function prepare(buffer: PixelBuffer, color: PixelColor, brush: Brush): Prepared
   };
 }
 
+function brushSamples(
+  center: Point,
+  color: PixelColor,
+  brush: PreparedBrush,
+  visit: (x: number, y: number, color: PixelColor, composite: boolean) => void,
+  mask?: RasterMask,
+  clip?: PixelBuffer,
+) {
+  const x0 = center.x - Math.floor(brush.width / 2);
+  const y0 = center.y - Math.floor(brush.height / 2);
+  for (
+    let y = Math.max(clip ? 0 : y0, y0);
+    y < Math.min(clip?.height ?? Infinity, y0 + brush.height);
+    y++
+  ) {
+    const row = brush.rows?.get(y - y0);
+    if (brush.rows && !row) continue;
+    const left = row ? row[0] : 0;
+    const right = row ? row[1] : brush.width - 1;
+    for (
+      let x = Math.max(clip ? 0 : x0 + left, x0 + left);
+      x <= Math.min(clip ? clip.width - 1 : Infinity, x0 + right);
+      x++
+    ) {
+      if (!covered(mask, x, y)) continue;
+      const source = brush.source ? read(brush.source, (y - y0) * brush.width + x - x0) : color;
+      visit(x, y, source, brush.source !== undefined);
+    }
+  }
+}
+
 function paint(
   buffer: PixelBuffer,
   center: Point,
@@ -59,18 +90,13 @@ function paint(
   changed: Set<number>,
   mask?: RasterMask,
 ) {
-  const x0 = center.x - Math.floor(brush.width / 2);
-  const y0 = center.y - Math.floor(brush.height / 2);
-  for (let y = Math.max(0, y0); y < Math.min(buffer.height, y0 + brush.height); y++) {
-    const row = brush.rows?.get(y - y0);
-    if (brush.rows && !row) continue;
-    const left = row ? row[0] : 0;
-    const right = row ? row[1] : brush.width - 1;
-    for (let x = Math.max(0, x0 + left); x <= Math.min(buffer.width - 1, x0 + right); x++) {
-      if (!covered(mask, x, y)) continue;
+  brushSamples(
+    center,
+    color,
+    brush,
+    (x, y, source, composite) => {
       const index = y * buffer.width + x;
-      const source = brush.source ? read(brush.source, (y - y0) * brush.width + x - x0) : color;
-      if (!brush.source) write(buffer, index, source, changed);
+      if (!composite) write(buffer, index, source, changed);
       else if (typeof source === "number") {
         if (source !== 0) write(buffer, index, source, changed);
       } else
@@ -80,8 +106,10 @@ function paint(
           compositeUnchecked(read(buffer, index) as RGBA, source, "normal", 255),
           changed,
         );
-    }
-  }
+    },
+    mask,
+    buffer,
+  );
 }
 
 /** Brush top-left = center - floor(size/2), so even sizes extend one extra pixel left/up.
@@ -112,7 +140,13 @@ interface Segment {
   last: number;
 }
 
-function segment(a: Point, b: Point, buffer: PixelBuffer, brush: PreparedBrush): Segment {
+function segment(
+  a: Point,
+  b: Point,
+  buffer: PixelBuffer,
+  brush: PreparedBrush,
+  uncut = false,
+): Segment {
   const horizontal = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
   let start = a;
   let end = b;
@@ -131,9 +165,49 @@ function segment(a: Point, b: Point, buffer: PixelBuffer, brush: PreparedBrush):
     minor: Math.abs(delta),
     sign: Math.sign(delta),
     horizontal,
-    first: Math.max(0, -origin - (size - 1 - Math.floor(size / 2))),
-    last: Math.min(major, bound - 1 + Math.floor(size / 2) - origin),
+    first: uncut ? 0 : Math.max(0, -origin - (size - 1 - Math.floor(size / 2))),
+    last: uncut ? major : Math.min(major, bound - 1 + Math.floor(size / 2) - origin),
   };
+}
+
+function visitCenters(segments: Segment[], visit: (center: Point) => void): void {
+  const centers = new Set<string>();
+  for (const current of segments) {
+    for (let i = current.first; i <= current.last; i++) {
+      const minor =
+        current.major === 0
+          ? 0
+          : Math.floor((i * current.minor + Math.floor(current.major / 2)) / current.major);
+      const x = current.start.x + (current.horizontal ? i : current.sign * minor);
+      const y = current.start.y + (current.horizontal ? current.sign * minor : i);
+      const key = `${x},${y}`;
+      if (centers.has(key)) continue;
+      centers.add(key);
+      visit({ x, y });
+    }
+  }
+}
+
+/** Uncut P3 stroke samples for command mapping. Preflight includes the full symmetry orbit. */
+export function visitLineSamples(
+  buffer: PixelBuffer,
+  from: Point,
+  to: Point,
+  color: PixelColor,
+  options: StrokeOptions,
+  orbitSize: number,
+  visit: (x: number, y: number, color: PixelColor, composite: boolean) => void,
+): void {
+  point(from);
+  point(to);
+  validateOptions(options);
+  validateMask(options.mask);
+  const brush = prepare(buffer, color, options.brush ?? DEFAULT_BRUSH);
+  const current = segment(from, to, buffer, brush, true);
+  const visits = (current.major + 1) * brush.width * brush.height * orbitSize;
+  if (visits > MAX_STROKE_WORK) throw new RangeError("Mapped stroke exceeds 16777216 visits");
+  if (brush.width === 0 || brush.height === 0) return;
+  visitCenters([current], (center) => brushSamples(center, color, brush, visit, options.mask));
 }
 
 /** Canonical major-axis Bresenham; half ties advance the minor axis, independent of direction.
@@ -169,21 +243,7 @@ export function polyline(
   );
   if (visits > MAX_STROKE_WORK) throw new RangeError("Stroke exceeds 16777216 stamp-pixel visits");
   const original = brush.source ? cloneBuffer(buffer) : undefined;
-  const centers = new Set<string>();
-  for (const current of segments) {
-    for (let i = current.first; i <= current.last; i++) {
-      const minor =
-        current.major === 0
-          ? 0
-          : Math.floor((i * current.minor + Math.floor(current.major / 2)) / current.major);
-      const x = current.start.x + (current.horizontal ? i : current.sign * minor);
-      const y = current.start.y + (current.horizontal ? current.sign * minor : i);
-      const key = `${x},${y}`;
-      if (centers.has(key)) continue;
-      centers.add(key);
-      paint(buffer, { x, y }, color, brush, changed, options.mask);
-    }
-  }
+  visitCenters(segments, (center) => paint(buffer, center, color, brush, changed, options.mask));
   if (original) {
     for (const index of changed) {
       if (equal(read(original, index), read(buffer, index))) changed.delete(index);

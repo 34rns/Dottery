@@ -2,7 +2,7 @@
 name: dottery-testing
 description: Honest verification status and the planned pixel and integration test strategy
 tags: [dottery, testing, quality]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 # Testing
 
@@ -83,6 +83,26 @@ These supplementary cases are separate from the Vitest count, not exhaustive fuz
 Large-document throughput/peak heap, other platforms/Node versions, UI input, daemon/MCP/CLI integration, native formats, and licensing remain unverified or assigned to later prompts. The history memory budget measures serialized retained entries, not total runtime heap.
 
 Reviewed code commit `4e6d8ed373f773e89d36aed47807d29129488d08` was fast-forwarded into `main`, retested (228/228), and pushed. The exact local SHA matches both the remote Git ref and GitHub Git-ref API; the post-push worktree was clean. The publication follow-up changes documentation only.
+
+## P5 verification
+
+Fresh resumed `pnpm test` passes 342 tests in 19 files, including 114 new P5 cases over the 228-test P4 baseline. `pnpm lint`, `pnpm typecheck`, and all five `pnpm build` targets pass. Original raster tests remain green after extracting shared source-sample visitors. The workers separately recorded missing-module/feature RED stages and behavioral RED-to-GREEN fixes for resizable/invalid mask views and nearly-quarter/tiny Rotsprite angles; initial missing-module errors are not behavioral assertion evidence.
+
+Pure ASCII goldens cover rectangle/ellipse/polygon selections, contiguous/global/tolerance color matching, boolean/invert/clear/bounds movement, flips, each exact quarter turn, integer scaling, independent-axis shifts, true 8x Scale2x rotations, every symmetry mode, half-pixel axes, and wrapping. Context tests cover all seven draw commands with absent/empty/sparse masks, offset/linked cels, source geometry before mapping, dither, custom alpha/deduplication, toroidal flood connectivity, sparse/transparent/overlapping content movement, Transform clipping, invalid/over-budget late Batch children, sharing/locks, replay/inversion, and history context boundaries.
+
+Independent main-session plain-Node checks import built modules and compare against separate array/queue/coordinate references:
+
+- 1,561 mask cases: all packed tail sizes over 1..9-side masks, boolean combinations, inversion, codec ownership, translated clipping/wrapping, queue-reference wand connectivity, and numeric color ranges.
+- 800 point-mapping cases: mirror axes, both axes, exact radial quarter spokes, each tile mode, outside samples, orbit deduplication.
+- 965 exact-transform cases: literal RGBA order/hidden-channel fixtures and independently indexed flips, quarter turns, scale, wrapped/unwrapped shifts, and exact Rotsprite quarter fastpaths.
+- 288 command cases: sprite-space SetPixels through offset owner/link targets, selection/destination mapping, JSON command/patch replay, SHA-256 apply/undo/redo equality, stable buffer/link identities, all empty-selection draw commands, 100 shape/stroke source-geometry probes, transparent selection shifts, radial-center alpha, toroidal fills, and invalid/over-budget atomicity.
+- 800 compatibility cases: compile the original P4 core from public `35043c7` in an isolated local folder, then compare every original command's patch and full snapshot with P5 for no context/empty context, both modes, original off-canvas/linked cel behavior, custom stamps, blends, and nested Batch.
+
+These 4,414 checks are supplementary, not extra Vitest tests or exhaustive fuzzing. An independent [primary-spec Scale2x](https://www.scale2x.it/algorithm) reference also matches 180 arbitrary-angle indexed/RGBA rotations with exact output bytes and repeat determinism. Combined rotation output SHA-256 is `b9ed0773cbd9c767ad577276e52d4a240c33847f1e535420881a35ba648c4d2e`. An initial oracle self-check used an incorrect literal for matching right/down neighbors; the expectation was corrected from the primary rule before running product comparisons, without a product change.
+
+Recovered independent review found sparse multicolor selection rotation could clear unrelated destinations and drop selected colors. Both reported fixtures failed in indexed/RGBA before the coupled-membership correction (D-024); 18 added regressions now cover complete ASCII output, selected transparency, hidden RGB, JSON replay/inversion/history, ownership and atomic scratch rejection. Main independently observed a failing sparse case against the original built code, then all 240 sparse indexed/RGBA rotations match a separate string-tuple Scale2x/rotation reference after rebuild, including exact JSON replay/inversion. Output SHA-256 is `fe4c458c724f5ca994e80be36735848cff64c4b0ae2ac073c15e2331b14cf7e1`. The 4,414 earlier probes and 180 ordinary Rotsprite cases were rerun successfully with the same rotation digest.
+
+Production file-list validation excludes DOM libraries, Node ambient types, and tests. Document metadata/wikilinks, agent parity, source prompt byte integrity, path/credential-pattern scans, and unchanged model/package-root/dependency/app boundaries pass. A fresh read-only reviewer verifies the repair with no material findings; publication closeout remains next. Large-document performance/aggregate heap, other platforms/Node versions, actual selection UI/editor input, future adapters/native persistence, and final licensing remain unverified/later work.
 
 ## Planned test layers
 

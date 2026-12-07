@@ -2,7 +2,7 @@
 name: dottery-tasks
 description: Ordered one-prompt task checklist and explicit advancement boundary
 tags: [dottery, tasks, progress]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 # Tasks
 
@@ -20,7 +20,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P2 | Data model | | Implement headless typed models, factories, Zod validation, cloning, and serialization. |
 | [x] | P3 | Pixel primitives and shape algorithms | | Implement deterministic integer raster tools with readable ASCII golden tests. |
 | [x] | P4 | Commands and undo/redo | | Add serializable commands, invertible patches, registry, transactions, and bounded history. |
-| [ ] | P5 | Selection and symmetry | | Add masks, selection-aware commands, transforms, symmetry, and wrap drawing. |
+| [x] | P5 | Selection and symmetry | | Add masks, selection-aware commands, transforms, symmetry, and wrap drawing. |
 | [ ] | P6 | Color, palettes, indexed mode | | Add color math, palettes, indexed conversion, quantization, dithering, and adjustments. |
 | [ ] | P7 | Layers, frames, cels, tags | | Add undoable structure editing, deterministic compositing, and playback timing. |
 | [ ] | P8 | File formats and export | | Add native/PNG/sheet/GIF/APNG formats, round trips, slicing, and CLI export. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current completed task: P4 commands/history (`4e6d8ed`), published on public `34rns/Dottery`/`main`. All 228 tests, lint, typecheck, builds, built replay/hash checks, and the independent review's lock-bypass regressions pass. Publication closeout is recorded in [[HANDOFF]] and [[SESSION_LOG]]. Stop here; P5 and later await new explicit authorization.
+Current completed task: P5 selection/symmetry under [[2026-12-07-p5-selection-symmetry]], with 342 passing tests, lint/typecheck/builds, independent references and clean repair review. Publication closeout is next. On 2026-12-07 the user explicitly authorized finishing P5 and then P6 in this session. P7 and later await new explicit authorization.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

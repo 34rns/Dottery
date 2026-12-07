@@ -22,7 +22,7 @@ export function isLocked(sprite: Sprite, layerId: string): boolean {
 export function resolveTarget(
   project: Project,
   target: CelTarget,
-): { target: CelTarget; sprite: Sprite; cel: Cel; buffer: PixelBuffer } {
+): { target: CelTarget; sprite: Sprite; cel: Cel; addressed: Cel; buffer: PixelBuffer } {
   const sprite = project.sprites.find((candidate) => candidate.id === target.spriteId);
   if (sprite?.layers.find((layer) => layer.id === target.layerId)?.type !== "image")
     throw new Error("Target must reference an existing image layer");
@@ -48,6 +48,7 @@ export function resolveTarget(
   return {
     sprite,
     cel: owner,
+    addressed: selected,
     buffer: owner.buffer,
     target: { spriteId: sprite.id, layerId: owner.layerId, frameIndex: owner.frameIndex },
   };

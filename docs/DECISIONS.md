@@ -2,7 +2,7 @@
 name: dottery-decisions
 description: Numbered architectural decisions and explicit supersession rules
 tags: [dottery, decisions, architecture]
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 # Decisions
 
@@ -101,5 +101,23 @@ History defaults to 100 entries and a 64 MiB budget of UTF-8 serialized retained
 ## D-021: Locks protect every cel sharing edited bytes
 
 Accepted on 2026-12-06 after P4 independent review. This supersedes D-020's selected/owner-only lock check: every cel sharing the owner's byte array, including sibling links and their ancestor groups, must be unlocked before pixel mutation. Selecting an unlocked owner or link must not change locked linked content. The shared target resolver enforces this for commands, raw patch replay, undo/redo, and transaction rollback. Eight mode/lock/target regressions failed before this fix and pass afterward, including unchanged snapshots, identities, stacks, and memory checks. The stricter rule may require unlocking another linked layer before editing shared content; that is intentional protection, consistent with structural patch locks.
+
+## D-022: Explicit selection context and sprite-space mapping
+
+Accepted on 2026-12-07 as the P5 implementation contract; verification is tracked in [[2026-12-07-p5-selection-symmetry]]. Selection is transient editor state represented by a packed row-major LSB-first 1-bit mask over the sprite. It is not added to persisted Project snapshots. Pure selection operations return owned masks; selection-only movement does not edit pixels. To make drawing replay independent of mutable editor state, each drawing descriptor captures its active mask, symmetry, and tile settings in optional JSON `params.context`. An absent mask is unrestricted; a present empty mask allows no writes. Serialized masks use canonical base64, exact length, and zero unused tail bits.
+
+Commands keep their cel-local input coordinates. Mapping first adds the addressed cel's sprite offset, reflects/rotates using doubled integer axes/centers, wraps enabled axes, clips to sprite bounds, tests the destination selection, then maps back to the addressed cel's shared owner bytes. D-021 locks still protect all affected links. Ordinary P4 commands without context retain their prior behavior. Stroke merging must distinguish changes in drawing context and addressed offsets. This extends D-020's merge compatibility; other history/patch guarantees remain in force. UI state ownership and interaction are later prompts.
+
+## D-023: P5 exact transforms, Rotsprite sampling, and mapped-work bounds
+
+Accepted on 2026-12-07 in P5. Standalone transforms return owned buffers with final sides at most 2048; clockwise quarter turns swap dimensions, integer scale replicates pixels, shifts zero-fill or wrap, and colors/hidden RGBA channels remain exact. Arbitrary Rotsprite uses three canonical Scale2x passes to 8x, inverse nearest rotation around geometric centers, and the higher center sample `(8*x+4,8*y+4)`. Round ties toward positive infinity with `floor(v+.5)`; document framing and the conservative per-call 64 MiB scratch/output preflight in [[ARCHITECTURE]]. Only exact degree-remainder multiples of 90 bypass supersampling.
+
+The Transform command keeps the existing cel canvas, clipping enlarged output; pure helpers return full transformed dimensions. Selection scope moves content plus membership, including transparent pixels, while unselected holes remain untouched. Selection shifts translate beyond their old bounds and optionally wrap in cel-local dimensions. Structural sprite/cel resizing remains P7. Mapped drawing emits unclipped P3 source geometry and caps conservative candidates times symmetry orbit at 16,777,216 over the entire command/Batch. Dither uses original local source coordinates; toroidal flood connectivity uses the sprite-space view. These are explicit operation limits, not throughput/heap benchmarks. This extends D-016/D-020 for P5 context without changing no-context P4 behavior.
+
+## D-024: Selection rotation carries membership with color
+
+Accepted on 2026-12-07 after recovered P5 review. This supersedes D-023's independently transformed selection membership for arbitrary Rotsprite: color-sensitive Scale2x can choose different geometry for a binary mask and multicolor content, erasing unrelated pixels or discarding valid colors. `transformSelectedBuffer` carries an exact 33-bit membership/color tuple through the same neighbor choices, rotation, and downsampling. Selected transparent zero is distinct from an unselected hole; hidden RGBA bits remain exact. Exact operations share coordinate mapping; command shifts retain translation beyond the old bounds.
+
+Tuple planes use Float64 storage and preserve all 33 integer bits exactly. The conservative 64 MiB selected-rotation preflight is `(85*sourcePixels + 64*outputPixels)*8 + outputPixels*(contentChannels+1)`, including final membership. Ordinary color-only transform output and its four-byte-plane budget remain unchanged. Both reported defects were observed failing before the fix; 18 regressions and an independent 240-case tuple reference pass afterward. The stricter combined budget can reject selection rotations previously admitted by separate per-plane checks; caller-owned document/staging memory remains outside this scratch limit.
 
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].

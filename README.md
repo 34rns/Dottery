@@ -2,7 +2,7 @@
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces will edit the same live document with precise integer pixels and undoable commands.
 
-**Status: P4 complete, with 228 passing tests. Core provides typed models, JSON/base64 snapshots, deterministic raster tools, eight serializable commands, atomic invertible patches, and bounded undo/redo with stroke merging and labeled transactions. The web app displays Dottery; editor drawing integration, daemon, and MCP behavior remain planned.**
+**Status: P5 complete, with 342 passing tests. Core provides typed models, snapshots, raster tools, selection masks, selection-aware drawing, symmetry/wrapping, exact and Rotsprite transforms, nine serializable commands, atomic patches, and bounded undo/redo. The web app displays Dottery; editor input, daemon, and MCP behavior remain planned.**
 
 The implementation will proceed through the included [prompt pack](docs/PROMPT_PACK.md), one prompt at a time. Each prompt must finish and be verified before the project owner authorizes the next.
 
@@ -32,6 +32,6 @@ pnpm typecheck
 pnpm build
 ```
 
-The four headless packages export a version constant and build ESM/declaration files. Core also exports the model/snapshot API; raster and command/history APIs have local barrels under `src/raster` and `src/commands`. See [architecture](docs/ARCHITECTURE.md) for targets, JSON commands, locks, replay, transactions, and memory accounting. The React/Vite app is deliberately minimal; the pixel editor is developed in later prompts. Core has no DOM libraries or ambient Node globals in its production TypeScript configuration. Large-document performance and peak staging memory remain unmeasured.
+The four headless packages export a version constant and build ESM/declaration files. Core also exports the model/snapshot API; raster, commands/history, selection, symmetry, and transform APIs have local barrels under `src/`. See [architecture](docs/ARCHITECTURE.md) for coordinates, sampling, JSON commands, locks, replay, and memory limits. The React/Vite app is deliberately minimal; the pixel editor is developed in later prompts. Core has no DOM libraries or ambient Node globals in its production TypeScript configuration. Large-document performance and peak staging memory remain unmeasured.
 
 Licensing is provisional: [LICENSE](LICENSE) is an explicitly non-operative MIT-intent placeholder under D-009. All packages remain private and no release is claimed. Final license text and attribution are planned for P23.
