@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Architecture
 
-**Design status:** P1–P11 are complete, reviewed and published. Daemon, MCP and later editor workflows remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
+**Design status:** P1–P12 are complete and reviewed, with P12 review findings repaired and verified by main. Daemon, MCP and later editor workflows remain planned. [[DECISIONS]] records the constraints; [[TASKS]] and [[HANDOFF]] record the current verification boundary.
 
 ## Package layout
 
@@ -22,6 +22,8 @@ updated: 2026-12-07
 These package directories now exist. Core builds ESM/declarations with the root model API and `./commands`, `./raster`, `./formats`, `./selection`, `./symmetry`, `./transform` and `./color` subpaths. CLI's Node executable consumes formats; daemon/MCP expose only their versions. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production core excludes tests and DOM/Node ambient globals; CLI has Node types for filesystem/process access. Check configs include unit tests.
 
 ## Shared live document flow
+
+P12 adds public palette/compositor subpaths and native inspector panels. Every document action routes through App's shared History callback, canceling detached gestures before structural edits. Selection of a group or empty image layer does not fall back to a different cel. Recent colors, channel drafts and dock settings are transient. Imports cap input at64KiB and guard target/history revisions; replacements explicitly remap every shared indexed user. A minimal SetSpriteProperties structural command validates name/grid/aspect against existing sprite schemas; resizing and color-mode changes reuse existing commands. Pixel aspect does not stretch the square editing raster. Panel height/order/dock controls have keyboard alternatives to dragging.
 
 1. The manual UI or MCP client expresses an intent as a validated, serializable command. MCP routes through the daemon; it never edits a separate hidden canvas.
 2. The daemon owns the live project, validates bounds/authentication/size, and orders commands. Every command carries a user or `ai:<client-name>` origin.

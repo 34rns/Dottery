@@ -1,4 +1,4 @@
-/** biome-ignore-all lint/suspicious/noArrayIndexKey: Palette indices are stable document identities; palette editing is a later prompt. */
+/** biome-ignore-all lint/suspicious/noArrayIndexKey: Palette indices identify entries, including duplicate colors. */
 import type { RGBA } from "@dottery/core";
 import { useEffect, useId, useState } from "react";
 import { IntegerField } from "./IntegerField.js";

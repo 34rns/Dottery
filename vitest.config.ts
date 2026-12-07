@@ -4,6 +4,12 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "@dottery/core/palette": fileURLToPath(
+        new URL("./packages/core/src/palette/index.ts", import.meta.url),
+      ),
+      "@dottery/core/compositor": fileURLToPath(
+        new URL("./packages/core/src/compositor/index.ts", import.meta.url),
+      ),
       "@dottery/core/selection": fileURLToPath(
         new URL("./packages/core/src/selection/index.ts", import.meta.url),
       ),

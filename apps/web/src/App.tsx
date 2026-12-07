@@ -1,14 +1,20 @@
 import { cloneProject, type Project, type RGBA } from "@dottery/core";
 import { type CelTarget, type CommandData, History } from "@dottery/core/commands";
 import { type RasterImage, renderFrames } from "@dottery/core/formats";
+import { findNearestColor } from "@dottery/core/palette";
 import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
 import type { TileMode } from "@dottery/core/symmetry";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/CanvasView.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
 import { Icon } from "./Icon.js";
 import { IntegerField } from "./IntegerField.js";
+import { ColorPanel, PalettePanel } from "./panels/ColorPalettePanels.js";
+import { plainRgba, recentColors } from "./panels/color-palette.js";
+import { LayersPanel } from "./panels/LayersPanel.js";
+import { PanelDock } from "./panels/PanelDock.js";
+import { PropertiesPanel } from "./panels/PropertiesPanel.js";
 import { readClipboardPng, writeClipboardPng } from "./selection/clipboard.js";
 import { type EditAction, EditActions } from "./selection/EditActions.js";
 import { createSelectionEditor } from "./selection/editor.js";
@@ -76,6 +82,9 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const [pixelGrid, setPixelGrid] = useState(true);
   const [guide, setGuide] = useState<GuideGrid>(() => ({ ...GUIDE }));
   const [panelsOpen, setPanelsOpen] = useState(false);
+  const [dockSide, setDockSide] = useState("right");
+  const [inspectorWidth, setInspectorWidth] = useState(256);
+  const [recent, setRecent] = useState<RGBA[]>([]);
   const [status, setStatus] = useState<CanvasStatus>({
     x: null,
     y: null,
@@ -88,17 +97,38 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const panelsButton = useRef<HTMLButtonElement | null>(null);
   const sprite =
     project.sprites.find((item) => item.id === activeTarget?.spriteId) ?? project.sprites[0];
-  const cel = sprite?.cels.find(
-    (item) =>
-      item.frameIndex === 0 &&
-      (!activeTarget ||
-        activeTarget.spriteId !== sprite.id ||
-        !sprite.cels.some(
-          (candidate) => candidate.layerId === activeTarget.layerId && candidate.frameIndex === 0,
-        ) ||
-        item.layerId === activeTarget.layerId) &&
-      sprite.layers.some((layer) => layer.id === item.layerId && layer.type === "image"),
-  );
+  const activeLayer = activeTarget?.layerId
+    ? activeTarget.spriteId === sprite?.id
+      ? sprite?.layers.find((layer) => layer.id === activeTarget.layerId)
+      : undefined
+    : (sprite?.layers.find((layer) => layer.type === "image") ?? sprite?.layers[0]);
+  const palette = project.palettes.find((item) => item.id === sprite?.paletteId);
+  const previousPalette = useRef(palette);
+  useEffect(() => {
+    const before = previousPalette.current;
+    previousPalette.current = palette;
+    if (sprite?.colorMode !== "indexed" || !palette) return;
+    const reconcile = (color: RGBA): RGBA => {
+      const hex = colorHex(color);
+      const exact = palette.colors.find((entry) => colorHex(entry) === hex);
+      const index = before?.colors.findIndex((entry) => colorHex(entry) === hex) ?? -1;
+      return plainRgba(
+        exact ??
+          palette.colors[index] ??
+          palette.colors[findNearestColor(palette, plainRgba(color))] ??
+          color,
+      );
+    };
+    setSettings((old) => ({
+      ...old,
+      primary: reconcile(old.primary),
+      secondary: reconcile(old.secondary),
+    }));
+  }, [palette, sprite?.colorMode]);
+  const cel =
+    activeLayer?.type === "image"
+      ? sprite?.cels.find((item) => item.frameIndex === 0 && item.layerId === activeLayer.id)
+      : undefined;
   targetRef.current =
     sprite && cel ? { spriteId: sprite.id, layerId: cel.layerId, frameIndex: 0 } : null;
   const getTarget = useCallback(() => {
@@ -131,8 +161,21 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     [project, getTarget, commit, changed],
   );
   const pick = useCallback((color: RGBA, secondary: boolean) => {
-    setSettings((previous) => ({ ...previous, [secondary ? "secondary" : "primary"]: color }));
+    const owned = plainRgba(color);
+    setSettings((previous) => ({ ...previous, [secondary ? "secondary" : "primary"]: owned }));
+    setRecent((previous) => recentColors([owned, ...previous]));
   }, []);
+  const selectLayer = (layerId: string) => {
+    toolRef.current?.cancel();
+    editor.select(null);
+    actionVersion.current++;
+    if (sprite) setActiveTarget({ spriteId: sprite.id, layerId, frameIndex: 0 });
+  };
+  const panelCommand = (command: CommandData, label: string) => {
+    toolRef.current?.cancel();
+    editor.select(null);
+    commit(command, label);
+  };
   const drawingTool = useMemo(
     () =>
       sprite && cel
@@ -381,7 +424,6 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         : next,
     );
   }, []);
-  const palette = project.palettes.find((item) => item.id === sprite?.paletteId);
   const swatches = useMemo(
     () => [...new Map(palette?.colors.map((color) => [colorHex(color), color] as const) ?? [])],
     [palette],
@@ -535,7 +577,11 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   }, [editAction]);
 
   return (
-    <div className="editor-shell">
+    <div
+      className="editor-shell"
+      data-dock={dockSide}
+      style={{ "--inspector-width": `${inspectorWidth}px` } as CSSProperties}
+    >
       <a className="skip-link" href="#canvas-workspace">
         Skip to canvas
       </a>
@@ -666,25 +712,16 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         {sprite && sprite.layers.filter((layer) => layer.type === "image").length > 1 ? (
           <select
             aria-label="Active layer"
-            value={cel?.layerId ?? ""}
+            value={activeLayer?.id ?? ""}
             onChange={(event) => {
-              tool?.cancel();
-              editor.select(null);
-              actionVersion.current++;
-              setActiveTarget({
-                spriteId: sprite.id,
-                layerId: event.currentTarget.value,
-                frameIndex: 0,
-              });
+              selectLayer(event.currentTarget.value);
             }}
           >
-            {sprite.layers
-              .filter((layer) => layer.type === "image")
-              .map((layer) => (
-                <option key={layer.id} value={layer.id}>
-                  {layer.name}
-                </option>
-              ))}
+            {sprite.layers.map((layer) => (
+              <option key={layer.id} value={layer.id}>
+                {layer.name}
+              </option>
+            ))}
           </select>
         ) : null}
         <div className="canvas-actions">
@@ -875,7 +912,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         }}
       >
         <div className="inspector-heading">
-          <h2>View</h2>
+          <h2>Inspector</h2>
           <button
             className="panel-close"
             type="button"
@@ -888,179 +925,291 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             ×
           </button>
         </div>
-        <ToolControls
-          settings={settings}
-          onChange={(next) => {
-            tool?.cancel();
-            setSettings(next);
-          }}
-          colors={palette?.colors ?? []}
-          indexed={sprite?.colorMode === "indexed"}
-        />
-        <SelectionControls
-          tolerance={tolerance}
-          contiguous={contiguous}
-          onWandChange={(next, connected) => {
-            tool?.cancel();
-            setTolerance(next);
-            setContiguous(connected);
-          }}
-          symmetry={symmetry}
-          onSymmetryChange={(next) => {
-            tool?.cancel();
-            actionVersion.current++;
-            setSymmetry(next);
-          }}
-          tile={tile}
-          onTileChange={(next) => {
-            tool?.cancel();
-            actionVersion.current++;
-            setTile(next);
-          }}
-          onDragAxis={() => chooseSelectionTool("axis")}
-          floating={editor.floating}
-          onCommit={() => perform(() => editor.commit())}
-          onCancel={() =>
-            perform(() => {
-              editor.cancel();
-              changed();
-            })
-          }
-          onNudge={(dx, dy) =>
-            perform(() => {
-              tool?.cancel();
-              editor.move(dx, dy, true);
-            })
-          }
-        />
-        <section className="panel-section">
-          <h3>Display</h3>
-          <label className="toggle-row">
-            <span>Pixel grid</span>
+        <div className="dock-settings">
+          <label className="select-field">
+            Dock side
+            <select
+              aria-label="Dock side"
+              value={dockSide}
+              onChange={(event) => setDockSide(event.currentTarget.value)}
+            >
+              <option value="right">Right</option>
+              <option value="left">Left</option>
+            </select>
+          </label>
+          <label className="select-field">
+            Width
             <input
-              type="checkbox"
-              checked={pixelGrid}
-              onChange={(event) => setPixelGrid(event.currentTarget.checked)}
+              aria-label="Inspector width"
+              type="range"
+              min={256}
+              max={480}
+              step={1}
+              value={inspectorWidth}
+              onChange={(event) => setInspectorWidth(Number(event.currentTarget.value))}
             />
           </label>
-          <p className="field-hint">Visible from 600% zoom.</p>
-          <label className="toggle-row">
-            <span>Guide grid</span>
-            <input
-              type="checkbox"
-              checked={guide.enabled}
-              onChange={(event) => updateGuide("enabled", event.currentTarget.checked)}
-            />
-          </label>
-          <fieldset className="guide-fields" disabled={!guide.enabled}>
-            <legend className="sr-only">Guide grid geometry</legend>
-            <IntegerField
-              label="Width"
-              name="Guide spacing X"
-              value={guide.spacingX}
-              min={1}
-              max={2048}
-              onCommit={(value) => updateGuide("spacingX", value)}
-            />
-            <IntegerField
-              label="Height"
-              name="Guide spacing Y"
-              value={guide.spacingY}
-              min={1}
-              max={2048}
-              onCommit={(value) => updateGuide("spacingY", value)}
-            />
-            <IntegerField
-              label="Offset X"
-              name="Guide offset X"
-              value={guide.offsetX}
-              min={-1000000}
-              max={1000000}
-              onCommit={(value) => updateGuide("offsetX", value)}
-            />
-            <IntegerField
-              label="Offset Y"
-              name="Guide offset Y"
-              value={guide.offsetY}
-              min={-1000000}
-              max={1000000}
-              onCommit={(value) => updateGuide("offsetY", value)}
-            />
-          </fieldset>
-        </section>
-        <section className="panel-section">
-          <h3>Navigate</h3>
-          <fieldset className="pan-pad" aria-label="Pan controls" disabled={!sprite}>
-            <button
-              type="button"
-              aria-label="Pan up"
-              onClick={() => canvasApi.current?.panBy(0, -32)}
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              aria-label="Pan left"
-              onClick={() => canvasApi.current?.panBy(-32, 0)}
-            >
-              ←
-            </button>
-            <button
-              type="button"
-              aria-label="Center canvas"
-              onClick={() => canvasApi.current?.fit()}
-            >
-              <Icon name="fit" />
-            </button>
-            <button
-              type="button"
-              aria-label="Pan right"
-              onClick={() => canvasApi.current?.panBy(32, 0)}
-            >
-              →
-            </button>
-            <button
-              type="button"
-              aria-label="Pan down"
-              onClick={() => canvasApi.current?.panBy(0, 32)}
-            >
-              ↓
-            </button>
-          </fieldset>
-          <p className="field-hint">Space + drag to pan. Scroll to zoom.</p>
-        </section>
-        <section className="panel-section document-info">
-          <h3>Document</h3>
-          <dl>
-            <dt>Sprite</dt>
-            <dd>{sprite?.name ?? "None"}</dd>
-            <dt>Size</dt>
-            <dd>{sprite ? `${sprite.width} × ${sprite.height} px` : "—"}</dd>
-            <dt>Mode</dt>
-            <dd>{sprite?.colorMode === "indexed" ? "Indexed" : sprite ? "RGBA" : "—"}</dd>
-            <dt>Frame</dt>
-            <dd>{sprite ? "1" : "—"}</dd>
-          </dl>
-          {palette ? (
-            <>
-              <h4>Document colors</h4>
-              <ul className="document-colors" aria-label="Document colors">
-                {swatches.map(([key, color]) => (
-                  <li key={key} title={key}>
-                    <span
-                      className="color-swatch"
-                      aria-hidden="true"
-                      style={{
-                        backgroundColor: `rgba(${color.r},${color.g},${color.b},${color.a / 255})`,
-                      }}
-                    />
-                    <span className="sr-only">{key}</span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </section>
+        </div>
+        <PanelDock
+          panels={[
+            {
+              id: "tools",
+              title: "Tools and view",
+              content: (
+                <>
+                  <ToolControls
+                    settings={settings}
+                    onChange={(next) => {
+                      tool?.cancel();
+                      if (colorHex(next.primary) !== colorHex(settings.primary))
+                        pick(next.primary, false);
+                      if (colorHex(next.secondary) !== colorHex(settings.secondary))
+                        pick(next.secondary, true);
+                      setSettings(next);
+                    }}
+                    colors={palette?.colors ?? []}
+                    indexed={sprite?.colorMode === "indexed"}
+                  />
+                  <SelectionControls
+                    tolerance={tolerance}
+                    contiguous={contiguous}
+                    onWandChange={(next, connected) => {
+                      tool?.cancel();
+                      setTolerance(next);
+                      setContiguous(connected);
+                    }}
+                    symmetry={symmetry}
+                    onSymmetryChange={(next) => {
+                      tool?.cancel();
+                      actionVersion.current++;
+                      setSymmetry(next);
+                    }}
+                    tile={tile}
+                    onTileChange={(next) => {
+                      tool?.cancel();
+                      actionVersion.current++;
+                      setTile(next);
+                    }}
+                    onDragAxis={() => chooseSelectionTool("axis")}
+                    floating={editor.floating}
+                    onCommit={() => perform(() => editor.commit())}
+                    onCancel={() =>
+                      perform(() => {
+                        editor.cancel();
+                        changed();
+                      })
+                    }
+                    onNudge={(dx, dy) =>
+                      perform(() => {
+                        tool?.cancel();
+                        editor.move(dx, dy, true);
+                      })
+                    }
+                  />
+                  <section className="panel-section">
+                    <h3>Display</h3>
+                    <label className="toggle-row">
+                      <span>Pixel grid</span>
+                      <input
+                        type="checkbox"
+                        checked={pixelGrid}
+                        onChange={(event) => setPixelGrid(event.currentTarget.checked)}
+                      />
+                    </label>
+                    <p className="field-hint">Visible from 600% zoom.</p>
+                    <label className="toggle-row">
+                      <span>Guide grid</span>
+                      <input
+                        type="checkbox"
+                        checked={guide.enabled}
+                        onChange={(event) => updateGuide("enabled", event.currentTarget.checked)}
+                      />
+                    </label>
+                    <fieldset className="guide-fields" disabled={!guide.enabled}>
+                      <legend className="sr-only">Guide grid geometry</legend>
+                      <IntegerField
+                        label="Width"
+                        name="Guide spacing X"
+                        value={guide.spacingX}
+                        min={1}
+                        max={2048}
+                        onCommit={(value) => updateGuide("spacingX", value)}
+                      />
+                      <IntegerField
+                        label="Height"
+                        name="Guide spacing Y"
+                        value={guide.spacingY}
+                        min={1}
+                        max={2048}
+                        onCommit={(value) => updateGuide("spacingY", value)}
+                      />
+                      <IntegerField
+                        label="Offset X"
+                        name="Guide offset X"
+                        value={guide.offsetX}
+                        min={-1000000}
+                        max={1000000}
+                        onCommit={(value) => updateGuide("offsetX", value)}
+                      />
+                      <IntegerField
+                        label="Offset Y"
+                        name="Guide offset Y"
+                        value={guide.offsetY}
+                        min={-1000000}
+                        max={1000000}
+                        onCommit={(value) => updateGuide("offsetY", value)}
+                      />
+                    </fieldset>
+                  </section>
+                  <section className="panel-section">
+                    <h3>Navigate</h3>
+                    <fieldset className="pan-pad" aria-label="Pan controls" disabled={!sprite}>
+                      <button
+                        type="button"
+                        aria-label="Pan up"
+                        onClick={() => canvasApi.current?.panBy(0, -32)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Pan left"
+                        onClick={() => canvasApi.current?.panBy(-32, 0)}
+                      >
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Center canvas"
+                        onClick={() => canvasApi.current?.fit()}
+                      >
+                        <Icon name="fit" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Pan right"
+                        onClick={() => canvasApi.current?.panBy(32, 0)}
+                      >
+                        →
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Pan down"
+                        onClick={() => canvasApi.current?.panBy(0, 32)}
+                      >
+                        ↓
+                      </button>
+                    </fieldset>
+                    <p className="field-hint">Space + drag to pan. Scroll to zoom.</p>
+                  </section>
+                  <section className="panel-section document-info">
+                    <h3>Document</h3>
+                    <dl>
+                      <dt>Sprite</dt>
+                      <dd>{sprite?.name ?? "None"}</dd>
+                      <dt>Size</dt>
+                      <dd>{sprite ? `${sprite.width} × ${sprite.height} px` : "—"}</dd>
+                      <dt>Mode</dt>
+                      <dd>{sprite?.colorMode === "indexed" ? "Indexed" : sprite ? "RGBA" : "—"}</dd>
+                      <dt>Frame</dt>
+                      <dd>{sprite ? "1" : "—"}</dd>
+                    </dl>
+                    {palette ? (
+                      <>
+                        <h4>Document colors</h4>
+                        <ul className="document-colors" aria-label="Document colors">
+                          {swatches.map(([key, color]) => (
+                            <li key={key} title={key}>
+                              <span
+                                className="color-swatch"
+                                aria-hidden="true"
+                                style={{
+                                  backgroundColor: `rgba(${color.r},${color.g},${color.b},${color.a / 255})`,
+                                }}
+                              />
+                              <span className="sr-only">{key}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : null}
+                  </section>
+                </>
+              ),
+            },
+            {
+              id: "layers",
+              title: "Layers",
+              content:
+                sprite && palette ? (
+                  <LayersPanel
+                    sprite={sprite}
+                    palette={palette}
+                    activeId={activeLayer?.id ?? ""}
+                    revision={revision}
+                    onSelect={selectLayer}
+                    onCommand={panelCommand}
+                    error={setEditError}
+                  />
+                ) : null,
+            },
+            {
+              id: "color",
+              title: "Color",
+              content: palette ? (
+                <ColorPanel
+                  primary={settings.primary}
+                  secondary={settings.secondary}
+                  recent={recent}
+                  onColor={(color, secondary = false) => {
+                    toolRef.current?.cancel();
+                    pick(color, secondary);
+                  }}
+                  palette={palette}
+                  onCommand={panelCommand}
+                  error={setEditError}
+                />
+              ) : null,
+            },
+            {
+              id: "palette",
+              title: "Palette",
+              content:
+                sprite && palette ? (
+                  <PalettePanel
+                    primary={settings.primary}
+                    secondary={settings.secondary}
+                    recent={recent}
+                    onColor={(color, secondary = false) => {
+                      toolRef.current?.cancel();
+                      pick(color, secondary);
+                    }}
+                    palette={palette}
+                    sprite={sprite}
+                    project={project}
+                    revision={revision}
+                    onCommand={panelCommand}
+                    error={setEditError}
+                  />
+                ) : null,
+            },
+            {
+              id: "properties",
+              title: "Properties",
+              content:
+                sprite && palette ? (
+                  <PropertiesPanel
+                    key={sprite.id}
+                    sprite={sprite}
+                    palette={palette}
+                    revision={revision}
+                    onCommand={panelCommand}
+                    error={setEditError}
+                  />
+                ) : null,
+            },
+          ]}
+        />
       </aside>
 
       <section className="timeline-area" aria-label="Timeline">

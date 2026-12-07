@@ -7,6 +7,7 @@ import {
   idSchema,
   layerSchema,
   MAX_BUFFER_BYTES,
+  spriteBaseSchema,
   tagSchema,
 } from "../model/schemas.js";
 import { projectSnapshotSchema } from "../model/serialization.js";
@@ -41,6 +42,12 @@ const buffer = z
   });
 
 export const structureParamSchemas = {
+  SetSpriteProperties: z.strictObject({
+    ...sprite,
+    name: spriteBaseSchema.shape.name.optional(),
+    gridSettings: spriteBaseSchema.shape.gridSettings.optional(),
+    pixelAspect: spriteBaseSchema.shape.pixelAspect.optional(),
+  }),
   AddSprite: z.strictObject({ sprite: projectSnapshotSchema.shape.sprites.element }),
   AddLayer: z.strictObject({ ...sprite, layer: layerSchema, index: index.optional() }),
   RemoveLayer: z.strictObject(layer),

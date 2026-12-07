@@ -212,6 +212,7 @@ export function deserializeCommand(json: string): Command {
 }
 
 export const registry: Readonly<Record<CommandType, (params: unknown) => Command>> = Object.freeze({
+  SetSpriteProperties: (params: unknown) => createCommand({ type: "SetSpriteProperties", params }),
   ImportSpriteSheet: (params: unknown) => createCommand({ type: "ImportSpriteSheet", params }),
   SetPixels: (params: unknown) => createCommand({ type: "SetPixels", params }),
   DrawLine: (params: unknown) => createCommand({ type: "DrawLine", params }),

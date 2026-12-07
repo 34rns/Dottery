@@ -6,6 +6,18 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P12 complete after review repairs
+
+- **Review/repairs:** independent review reproduced four integration defects. Main observed all four regression cases fail before repairing missing-target Undo fallback, stale indexed color choices, null-selection clearing on groups, and native resize Fit content reset. All four now pass; KI-030–033 record evidence. No finding is deferred and no worker remains active.
+- **Final checks:**1491unit tests/54files,71Chromiumcases,lint177,native root/all-package typecheck,fivebuilds,frozeninstall,built public palette/compositor imports/42factories and24document checks pass. Desktop/narrow and in-app frames inspected. Vite chunk-size warning, physical hardware/other engines/peak heap limits remain disclosed.
+- **Next:** review staged content and commit P12. P13 is explicitly authorized next; stop before P14. Publication status remains separate from implementation completion.
+
+## 2026-12-07: P12 recovery and integration
+
+- **Recovery/authorization:** named previous session stopped at its provider turn limit after launching two panel workers. Both workers finished; their six files and shared contracts were preserved. Current user authorizes completing/repairing P12 then P13; stop before P14.
+- **Changed:** public palette/compositor exports/aliases, minimal SetSpriteProperties structural command/tests, integrated color/palette/layer/properties panels, recent colors, safe group targets and dock controls. No dependency or raster/model algorithm rewrite. Fixed root scrolling after a reproduced native browser failure.
+- **Verified so far:**1491unit tests/54files,68Chromium tests, lint177, native typecheck, five builds, frozen install and built public imports/42factories pass. Actual desktop/narrow/color/layer renders inspected. Final independent review reproduced four additional integration defects; regression/repair work is active. P12 remains uncommitted; P13 has not started.
+
 ## 2026-12-07: P11 publication verified
 
 - **Published:** reviewed code `48ec95feecc3be6401a81581d306bb90bc41633e` was committed, fast-forwarded into main and pushed to public `34rns/Dottery`. Local Git, remote main and GitHub's Git-ref API match exactly; the publication boundary is clean. All 42 published candidate files match the verified manifest; source/test/build bytes remain unchanged after final checks.

@@ -32,6 +32,14 @@
       "types": "./dist/transform/index.d.ts",
       "import": "./dist/transform/index.js"
     },
+    "./palette": {
+      "types": "./dist/palette/index.d.ts",
+      "import": "./dist/palette/index.js"
+    },
+    "./compositor": {
+      "types": "./dist/compositor/index.d.ts",
+      "import": "./dist/compositor/index.js"
+    },
     "./color": {
       "types": "./dist/color/index.d.ts",
       "import": "./dist/color/index.js"

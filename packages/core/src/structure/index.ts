@@ -25,6 +25,11 @@ export function applyStructureCommand(project: Project, input: StructureCommandD
   const sprite = project.sprites.find((sprite) => sprite.id === spriteId);
   if (!sprite) throw new RangeError("Sprite does not exist");
   switch (command.type) {
+    case "SetSpriteProperties": {
+      const { spriteId: _, ...properties } = command.params;
+      Object.assign(sprite, properties);
+      break;
+    }
     case "AddLayer":
     case "RemoveLayer":
     case "DuplicateLayer":

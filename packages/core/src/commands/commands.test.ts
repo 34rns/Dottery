@@ -200,6 +200,10 @@ describe("commands and deterministic sparse patches", () => {
       },
       { type: "RenameLayer", params: { spriteId: "sprite", layerId: "owner", name: "Ink" } },
       {
+        type: "SetSpriteProperties",
+        params: { spriteId: "sprite", name: "Metadata", pixelAspect: { x: 2, y: 1 } },
+      },
+      {
         type: "ReorderLayer",
         params: { spriteId: "sprite", layerId: "owner", index: 0, parentId: null },
       },

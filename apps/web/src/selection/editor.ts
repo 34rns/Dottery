@@ -223,6 +223,7 @@ export function createSelectionEditor(options: SelectionEditorOptions): Selectio
     }
   };
   const currentSelection = () => {
+    if (!selection) return null;
     const sprite = options.project.sprites.find((s) => s.id === options.getTarget().spriteId);
     if (
       selection &&
@@ -447,6 +448,13 @@ export function createSelectionEditor(options: SelectionEditorOptions): Selectio
       return clipboard !== null;
     },
     select(value, notify = true) {
+      if (value === null) {
+        pending = null;
+        selection = null;
+        selectionSprite = "";
+        if (notify) options.changed();
+        return;
+      }
       attempt(() => {
         const { sprite } = addressed(options.project, options.getTarget());
         const owned = ownedMask(value);
