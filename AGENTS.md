@@ -12,17 +12,17 @@ P14 integrates static tilemaps, shared tile commands, exact deduplication/export
 P16 implements central shortcuts, browser crash recovery and measured dirty rendering/history performance. P17 adds loopback HTTP/WebSocket project ownership, shared command/history revisions and confirmed DocumentStores. Established shared sessions freeze on disconnect until resync; never silently fork. Browser recovery/preferences remain browser-local; daemon config holds authentication only. Preserve public Patch1 and exact grids. The user's later instruction authorizes completing P19–P24 in order, with verification, review and publication after each prompt. The handoff owns verification/publication status.
 Repository documents are the project memory; P2–P8 implement the headless model, raster, commands/history, selection/symmetry, color, structure/compositor/playback and formats/CLI. P9 adds the exact canvas/navigation; P10 adds manual drawing with isolated previews and core-command history; P11 adds selection/clipboard/transforms and symmetry/tiled drawing UI. See docs/HANDOFF.md for verified status and authorization.
 
-P18 provides32strict stdio MCP tools through the official SDK and existing daemon auth; P19 adds10vision tools for42total. Use explicit project/sprite/layer/frame IDs and integer cel-local edit coordinates; vision reads follow the raw cel-local or sprite-space contract in docs/MCP_TOOLS.md. All committed edits and detached batch previews use core commands/History; never replay uncertain daemon requests. docs/MCP_TOOLS.md owns exact schemas, caps, batching and client setup. P19 is published; P20 is the next authorized task.
+The MCP server exposes 61 tools, four prompts, and playbook and palette resources. Use explicit project/sprite/layer/frame IDs and integer cel-local edit coordinates. Vision reads follow the raw cel-local or sprite-space contract in `docs/MCP_TOOLS.md`. All committed edits and detached batch previews use core commands/History; never replay uncertain daemon requests. `docs/AUDIT.md` records feature evidence and `docs/TASKS.md` records follow-up gaps.
 
 Claude Code: read this entire file before working. `CLAUDE.md` is a copy of this file; keep them identical.
 
 ## Current authorization and prompt order
 
 - Follow `docs/PROMPT_PACK.md` in order. The user explicitly controls advancement.
-- The original prompt pack retains the working name PixelForge. D-019 in `docs/DECISIONS.md` maps it to Dottery, `@dottery/*`, `.dottery` files, and the local `dottery` CLI. Downloadable package distribution is planned for P23.
+- The original prompt pack retains the working name PixelForge. D-019 in `docs/DECISIONS.md` maps it to Dottery, `@dottery/*`, `.dottery` files, and the local `dottery` CLI. `pnpm pack:local` builds the local install tarball.
 - Finish exactly one task per session unless the user explicitly authorizes more.
 - P0 creates the memory system only. Do not scaffold packages, install dependencies, or write application code during P0.
-- After completing a prompt, follow the advancement authorization in docs/HANDOFF.md. P19–P24 are already authorized in order, with verification, review and publication after each; outside that authorization, wait for the user to advance. A new chat or resume request grants no additional scope.
+- After completing a prompt, follow the advancement authorization in `docs/HANDOFF.md`. The supplied pack ends at P24; backlog or registry-publication work requires explicit authorization. A new chat or resume request grants no additional scope.
 - The user authorized publishing this project to a public GitHub repository. Publish only reviewed project files; never publish local Brain notes, machine paths, credentials, or authentication output.
 - Use relevant installed skills and agents when they help the active task. Keep delegated work bounded by the same one-prompt limit. Prefer free tools and local processing.
 

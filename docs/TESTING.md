@@ -6,13 +6,19 @@ updated: 2026-12-08
 ---
 # Testing
 
+## P24 final audit verification
+
+The audit compares 41 brief bullets to source and behavior, with 29 DONE and 12 PARTIAL. Missing subfeatures and limits have backlog entries. `node scripts/check-mcp-contract.mjs` compares the complete built SDK schemas with `docs/MCP_SCHEMAS.json` and validates the 61 Markdown examples. To refresh that reference after an authorized tool change, build, run the checker with `--write`, and review the diff.
+
+Fresh `pnpm test:coverage --maxWorkers=4`: 2,203 passing tests in 98 files, 98.39% core lines and 93.67% branches. Lint checks 312 files; native typechecks and all five builds pass. The P23 113-case Chromium run and installed package smoke apply to the unchanged application. See [[AUDIT]] for grid evidence, interoperability limits and remaining verification.
+
 ## P23 conversion and local distribution
 
 The four Aseprite fixtures cover raw/compressed/linked cels, group fields, signed offsets, header timing fallback, tags, per-frame indexed palette expansion, grayscale opacity, malformed containers and native round-trip identity. The CLI fixture imports a local `.aseprite`, checks the `.dottery` result and verifies that a second import leaves both paths unchanged. Focused tests first failed without the decoder/CLI dispatch. [[ASEPRITE]] records interoperability limits.
 
 Windows workspace verification: 2,203 tests in 98 files with V8 coverage (98.39% lines, 96.63% statements, 99.63% functions, 93.67% branches), 113 Chromium cases, lint (310 files), native typecheck and all five builds passed. `pnpm install --frozen-lockfile --ignore-scripts` passes. `pnpm pack:local` emits `dottery-0.1.0.tgz` with its runtime launcher, production assets, MIT notice, web dependency notices, skill and three sample files. Regenerating the native sample and GIF produced identical bytes. The existing 748.95 kB main-chunk warning persists.
 
-A clean temporary installation verified the tarball's `npx` command and the packaged launcher with `--no-open --sample` and an ephemeral daemon/config. Actual production Chromium loaded the two-sprite project; packaged MCP discovered 61 tools, four prompts and the playbook, inspected both sample sprites, and wrote an exact red pixel visible on the canvas without changing the sample file. Missing assets and disallowed methods returned 404/405 and the daemon rejected an unauthenticated read. The system default-browser handoff, macOS packaging, Aseprite binary export and desktop wrappers were not exercised.
+A clean temporary installation verified the tarball's `npx` command and the packaged launcher with `--no-open --sample` and an ephemeral daemon/config. Actual production Chromium loaded the two-sprite project; packaged MCP discovered 61 tools, four prompts and the playbook, inspected both sample sprites, and wrote an exact red pixel visible on the canvas without changing the sample file. Missing assets and disallowed methods returned 404/405 and the daemon rejected an unauthenticated read. The [hosted P23 Ubuntu CI run](https://github.com/34rns/Dottery/actions/runs/48043280283) passed and published the `dottery-local` archive. The system default-browser handoff and macOS packaging were not exercised; Aseprite binary export and desktop wrappers are not implemented.
 
 ## P22 quality gates
 

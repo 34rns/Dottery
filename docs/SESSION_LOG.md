@@ -6,6 +6,12 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: P24 final audit and prompt-pack closeout
+
+- Compared all 41 brief items to source/test evidence, checked the six grid rules and architecture boundaries, and recorded 29 done and 12 partial items. Missing subfeatures and unverified workflows are listed by priority in [[TASKS]]. No application code changed.
+- Added `docs/AUDIT.md`, exact built `docs/MCP_SCHEMAS.json`, and `scripts/check-mcp-contract.mjs`; corrected tool summaries and architecture. Verified all 61 live schemas and all 61 examples. Native typecheck/build, lint (312 files), 2,203 coverage tests and documentation checks pass; the application matches P23's 113-case browser run. The packed install/MCP sample check is recorded in [[TESTING]].
+- P23 is published at `184dd57851eb581fc001cc4d41ace466f098203d`. P24 ends the pack; follow-up backlog and npm publication await new authorization. See [[HANDOFF]].
+
 ## 2026-12-08: P23 read-only conversion and local package verified
 
 - Source review covered Aseprite chunk/decoded bounds, palette/link behavior, the CLI no-overwrite boundary, the launcher's loopback and asset allowlist, the shared stdio entry and the installed package manifest. Documentation records unsupported Aseprite features and the Tauri/Electron comparison.
