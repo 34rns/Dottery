@@ -2,7 +2,7 @@
 name: dottery-tasks
 description: Ordered one-prompt task checklist and explicit advancement boundary
 tags: [dottery, tasks, progress]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Tasks
 
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-P16 is implemented/reviewed/verified on `p16/shortcuts-recovery-performance`:1,769tests/74files,108Chromiumcases,lint249,nativealltypechecks,fivebuilds and measured benchmarks pass. Final documentation audit/reviewed publication are the remaining closeout steps in [[HANDOFF]]. P17 remains gated and requires explicit user advancement. [[2026-12-07-p16-shortcuts-recovery-performance]] records the bounded tasks and limitations.
+P16 is complete/reviewed/verified and published on `main` at code `2e28ab0bade52ed87a500cbd433a3058403f1330`:1,769tests/74files,108Chromiumcases,lint249,nativealltypechecks,fivebuilds and measured benchmarks pass. Final documentation acceptance covers all60candidate files; exact local/remote/GitHub SHA and a clean publication boundary are verified. [[HANDOFF]] records evidence and limits. P17 remains unstarted and requires explicit user advancement. [[2026-12-07-p16-shortcuts-recovery-performance]] records the bounded tasks and limitations.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

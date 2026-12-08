@@ -1,12 +1,12 @@
 ---
 name: dottery-handoff
-description: P16 implemented reviewed and verified; final documentation audit and publication next
+description: P16 complete reviewed verified and published; P17 awaits explicit advancement
 tags: [dottery, handoff, continuity]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Handoff
 
-P16 is implemented/reviewed/verified on `p16/shortcuts-recovery-performance`, based on published P15 `b65257b49887e1eca56151d41b6fb9dfbecb4951`. The user requested finishing this interrupted task. P17 remains gated; a resume or new chat is not advancement.
+P16 is complete, reviewed, verified and published on `main`. Code commit `2e28ab0bade52ed87a500cbd433a3058403f1330` was fast-forwarded from `p16/shortcuts-recovery-performance`; exact local/remote/GitHub SHA equality and a clean publication boundary were verified. All 60 published candidate files match the accepted documentation audit. P17 remains gated; a resume or new chat is not advancement.
 
 ## Verified state
 
@@ -16,9 +16,11 @@ Plan [[2026-12-07-p16-shortcuts-recovery-performance]] and D-045–047 implement
 - Final full `pnpm --filter @dottery/web test:e2e`:108ChromiumcasesPASS without competing unit/build work. Includes actual app restart/restore/discard/error, remapping/Tab/native Save, floating pasteMove and exact cropped commit/Undo/Redo. Main inspected desktop/narrow screenshots and live console.
 - One whole-P16 read-only source review covered28production files. All three findings observed RED→GREEN in one unit/three browser regressions; no finding deferred. Fingerprints match24files; only App/App.css/CanvasView/registry have the explicit tested repair delta. No independent post-repair source reacceptance is claimed. KI-044–047 record integration/review repairs; all implementers/reviewer stopped.
 - `node scripts/benchmark-p16.mjs` main isolated run:512preview0.621/1.212msand commit1.596/2.462msmedian/p95.2048sparse/linked previewp954.857/5.791ms; startup p9521.012/32.760msexceeds16.67ms. Fixture sizes, full-plane copies, browser sample counts and limitations are in [[TESTING]]. No universal60fpsor aggregate-heap guarantee.
+- On2026-12-08, fresh `pnpm test`, `pnpm lint`, `pnpm typecheck` and `pnpm build` pass with the same counts/output sizes above. Document/built checks pass29metadata/link records,60path/credential scans,45factories and225ES-only inputs/130outputs. The108Chromium and Node benchmark results are explicitly reused for unchanged product/test/build/dependency inputs.
+- Final documentation repair re-audit resolves three stale claims in [[PROJECT_BRIEF]], [[ARCHITECTURE]] and [[TESTING]], and accepts all60candidate hashes. All implementers and auditors are stopped. Parent reviews this publication-status-only follow-up; no further independent acceptance is claimed. No package release or hosted deployment occurred.
 
 ## Exact next step
 
-Finish read-only documentation audit and any factual corrections, rerun document/built boundary checks, review exact staging, commit and publish under existing authorization. Verify exact local/remote/GitHub SHA and clean tree; record publication and update private status/handoff. Product/test/build inputs are frozen. Stop before P17. No P16 publication is claimed yet.
+Stop and wait for the user's explicit instruction to begin P17. No P16 work remains. This follow-up records publication only; product/test/build inputs are unchanged. For the next authorized task, read this handoff, [[TASKS]], [[DECISIONS]] and [[CONVENTIONS]], inspect Git state, and run `pnpm test` before coding. P17's full requirements are in [[PROMPT_PACK]].
 
 Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[TESTING]], [[KNOWN_ISSUES]].

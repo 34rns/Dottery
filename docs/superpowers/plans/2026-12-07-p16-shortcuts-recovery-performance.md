@@ -2,7 +2,7 @@
 name: dottery-p16-shortcuts-recovery-performance
 description: Authorized P16 central shortcuts, standalone recovery and measured dirty rendering plan
 tags: [dottery, plan, shortcuts, recovery, performance]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # P16 shortcuts, recovery and performance implementation plan
 
@@ -75,12 +75,14 @@ updated: 2026-12-07
 - [x] Define central action/default/label parser/dispatcher; migrate version1 to2 without lost settings, integrate settings fields and help/docs, remove duplicate fixed handlers for registered actions. Preserve gesture cancellation and pause playback before structural/file dialogs.
 - [x] Integrate RecoveryGate/main and autosave hook on committed revisions/settings interval; add real IndexedDB restart/restore/discard/error browser coverage. Pass patches from commit/undo/redo into EditorCompositor and dirty canvas prop; structural/target changes fully invalidate.
 - [x] Run whole lint/native typecheck/unit/build, then full Chromium without competing CPU checks; run benchmark and record actual numbers/limitations in [[TESTING]]. Inspect desktop/375pxrenders and console.
-- [ ] One bounded whole-P16 source review, reproduce/fix material findings with regressions, final documentation audit. Update canonical/private checkpoints and reviewed commit/publication under existing authorization. Verify exact SHA/clean boundary and stop before P17.
+- [x] One bounded whole-P16 source review, reproduce/fix material findings with regressions, final documentation audit. Update canonical/private checkpoints and reviewed commit/publication under existing authorization. Verify exact SHA/clean boundary and stop before P17.
 
 ## Execution record
 
 All three implementation workers finished without commits. Resumed parent integrated their exact APIs and observed the Strict Mode upload regression before repairing revision/target caching (KI-044). Startup1,767tests/74files; repaired root1,769tests/74files,lint249,nativealltypechecks,fivebuilds,frozeninstall and built/document boundaries pass. Final108browsercases pass after review repairs. One source reviewer inspected28production files and found Move cancellation, Tab focus theft and stale shortcut hints; one registry/three browser RED→GREEN regressions verify the repairs (KI-045–047). Final audit/publication status is in [[HANDOFF]].
 
 Main's isolated benchmark and actual fixture sizes are recorded in [[TESTING]];512previewp95=1.212msand commitp95=2.462ms.2048startup p95=21.012/32.760msis a disclosed limit, not a hidden60fpsguarantee. All compositor numerical guards remain unchanged. P17 remains gated.
+
+On2026-12-08, the final documentation repair re-audit accepts all60candidate hashes after three factual corrections. Fresh1,769unit tests/74files,lint249,nativealltypechecks,fivebuilds and document/built checks pass; prior108Chromium and Node benchmark evidence is reused for unchanged inputs. Reviewed code `2e28ab0bade52ed87a500cbd433a3058403f1330` is published on main with exact local/remote/GitHub SHA and a clean boundary. Parent reviews the publication-status-only follow-up; all implementers/auditors are finished. Stop before P17 and await explicit advancement.
 
 Related: [[HANDOFF]], [[TASKS]], [[DECISIONS]], [[TESTING]], [[CONVENTIONS]].

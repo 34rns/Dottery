@@ -2,9 +2,17 @@
 name: dottery-session-log
 description: Newest-first session history with explicit verification boundaries
 tags: [dottery, sessions, continuity]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Session log
+
+## 2026-12-08: P16 documentation accepted and publication verified
+
+- **Task:** resumed the interrupted P16 closeout; no advancement beyond P16. Recovered the terminal documentation audit and corrected three factual claims in PROJECT_BRIEF, ARCHITECTURE and TESTING. No product/test/build/dependency input changed.
+- **Documentation:** the one repair re-audit accepts all60candidate hashes, with three repaired documents fully read and unchanged audit coverage explicitly reused. All writers are stopped. Parent reviews this publication-status-only follow-up; no independent post-repair source reacceptance or follow-up audit is claimed.
+- **Verified:** fresh `pnpm test` passes1,769tests/74files; `pnpm lint` checks249files; native root/all-package `pnpm typecheck` and all five `pnpm build` targets pass. Document/built verification passes29metadata/link records,60path/credential scans,45factories/native/tile/PNG probes and225ES-only inputs/130outputs. Prior108Chromiumcases and isolated Node benchmark are reused for unchanged consumed inputs. The734.48kBbundle warning,2048gesture-startup limit and hardware/other-engine/aggregate-heap limits remain.
+- **Published:** reviewed60filecommit `2e28ab0bade52ed87a500cbd433a3058403f1330` was fast-forwarded into main and pushed. Local Git, remote main and GitHub Git-ref SHA match exactly; a clean publication boundary and every published candidate blob were verified. No package release or hosted deployment occurred.
+- **Next:** this follow-up updates HANDOFF, TASKS, TESTING, SESSION_LOG and the P16 plan only. Stop before P17 and wait for explicit advancement.
 
 ## 2026-12-07: P16 resumed, integrated, reviewed and verified
 
