@@ -45,6 +45,7 @@ export const shortcutRegistry = {
   palette8: definition("Palette color 8", "8", true),
   palette9: definition("Palette color 9", "9", true),
   panels: definition("Hide / show panels", "Tab", true),
+  references: definition("Hide / show references", "R", true),
   actualSize: definition("Actual size", "Ctrl+Alt+0", true),
   fit: definition("Fit canvas", "0", true),
   zoomIn: definition("Zoom in", "=", true, true),

@@ -1,4 +1,10 @@
-import { defaultBindings, parseBindings, type ShortcutBindings } from "../shortcuts/registry.js";
+import {
+  defaultBindings,
+  parseBinding,
+  parseBindings,
+  type ShortcutBindings,
+  shortcutActions,
+} from "../shortcuts/registry.js";
 
 export { matchesShortcut, type ShortcutAction, shortcutActions } from "../shortcuts/registry.js";
 
@@ -82,6 +88,28 @@ function color(value: unknown, label: string): string {
   return value;
 }
 
+function migrateReferenceBinding(existing: Record<string, unknown>): ShortcutBindings {
+  const candidate = { ...defaultBindings(), ...existing };
+  const used = new Set(
+    Object.entries(candidate)
+      .filter(([key]) => key !== "references")
+      .map(([, binding]) => parseBinding(binding).text),
+  );
+  const letters = Array.from("RABCDEFGHIJKLMNOPQSTUVWXYZ");
+  const available = [
+    "R",
+    ...letters.map((key) => `Shift+${key}`),
+    ...letters.map((key) => `Alt+Shift+${key}`),
+  ].find((binding) => {
+    try {
+      return !used.has(parseBinding(binding).text);
+    } catch {
+      return false;
+    }
+  });
+  return parseBindings({ ...candidate, references: available });
+}
+
 export function parsePreferences(input: unknown): EditorPreferences {
   const value = record(input, Object.keys(defaultPreferences()), "Preferences");
   if (value.version !== 1 && value.version !== 2)
@@ -95,11 +123,21 @@ export function parsePreferences(input: unknown): EditorPreferences {
   const interval = integer(value.autosaveSeconds, 0, 3600, "Recovery interval");
   if (interval > 0 && interval < 10)
     throw new Error("Recovery interval must be 0 or 10–3600 seconds.");
-  const shortcuts = parseBindings(
+  const suppliedBindings = value.shortcuts;
+  const shortcuts =
     value.version === 1
-      ? { ...defaultBindings(), ...record(value.shortcuts, legacyActions, "Shortcuts") }
-      : value.shortcuts,
-  );
+      ? migrateReferenceBinding(record(suppliedBindings, legacyActions, "Shortcuts"))
+      : suppliedBindings &&
+          typeof suppliedBindings === "object" &&
+          !Object.hasOwn(suppliedBindings, "references")
+        ? migrateReferenceBinding(
+            record(
+              suppliedBindings,
+              shortcutActions.filter((key) => key !== "references"),
+              "Shortcuts",
+            ),
+          )
+        : parseBindings(suppliedBindings);
   return {
     version: 2,
     pixelGridColor: color(value.pixelGridColor, "Pixel grid color"),

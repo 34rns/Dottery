@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E2 verified; E3 reference UI next
+description: E3 verified; E4 reference assist next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
@@ -10,7 +10,9 @@ P0–P24 are published at `a69a309b66dede359f5095f335dd0ed0d82ec3d6`. The user a
 
 E1 is verified at `2d8c8ad`: version-2 model/snapshot/ZIP, deduplicated SHA-256 content, automatic v1 migration, injected PNG decoding, and 2,246 passing tests. Both E1 reviews are resolved. Keep `samples/courier.dottery` as the genuine migration fixture.
 
-E2 is verified: eight undoable reference operations, opt-in compositor and deterministic sampling, fitting, palette and grid helpers. Five review findings were reproduced, fixed and tested. Final: 2,304 tests in 106 files (98.37% core line coverage), lint, typecheck, five builds and exact MCP schemas pass. The built SDK added a reference, verified the transparent artwork PNG and undid the exact change through the daemon. MCP has 61 tools and 52 raw leaf descriptors. E3 is next. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
+E2 is verified at `99ec3c1` (2,304 coverage tests, 98.37% core lines, lint, native typecheck, five builds, exact MCP schemas and built raw-AddReference/PNG/Undo). MCP has 61 tools and 52 raw leaf descriptors.
+
+E3 is reviewed and verified: PNG intake and reference editing/presentation, safe clipboard routing, opt-in move/scale, independent Side/Compare, picker/palette support, renderer failure isolation and shortcut migration. Final fixed source: 2,319 tests in 108 files (98.37% core lines), 125 Chromium cases, lint, native typecheck, five builds, exact 61-tool MCP schema check and actual desktop captures. E4 is next. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
 
 ## Published product baseline
 

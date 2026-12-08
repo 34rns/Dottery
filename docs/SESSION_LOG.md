@@ -6,6 +6,12 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: E3 reference UI
+
+- Added bounded PNG chooser/drop/clipboard intake, command-backed reference controls and explicit move/scale handles, independent Side, split Compare, reference picking and palette swatches. `R` uses the shortcut registry and migrates older customized preferences.
+- Reviews corrected reference/clipboard source routing, gesture isolation and cancellation, nonfatal draw/upload failures, preview placement, palette identity, digest cache, and reserved-key migration. Both external PNG paste and Cut→Ctrl+V editable-art restoration are verified. An intermediate full browser run had two failures while source changed; the unchanged-source rerun passed.
+- Final: 2,319 coverage tests, 98.37% core lines, 125 full Chromium cases, lint (336), native typecheck, five builds and exact MCP schemas. Inspected real browser captures; E4 is next.
+
 ## 2026-12-08: E2 reference commands and compositing
 
 - Registered eight undoable commands, compact reference/asset Patch1 updates, and pure fit, nearest/box/median, palette and grid helpers. The opt-in compositor exposes placements without modifying artwork or exports. Reviewed code and added five reproduced regressions for Undo budget, cover edges, known dimensions, asset cap and sparse palette sampling.

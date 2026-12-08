@@ -1,8 +1,19 @@
+import type { RefImage } from "@dottery/core";
 import type { RasterImage } from "@dottery/core/formats";
 import type { SelectionMask } from "@dottery/core/selection";
 import { type Symmetry, validateSymmetry } from "@dottery/core/symmetry";
 import { selectionOutline } from "../selection/outline.js";
 import { type DirtyRect, imageDirty, imageFollows, unionRect } from "./composite.js";
+import {
+  type CanvasReference,
+  isCanvasReference,
+  isVisibleReference,
+  referenceBounds,
+  referenceCompareEdge,
+  referenceMatrix,
+  sameReferenceDisplay,
+  tintReference,
+} from "./reference.js";
 import { type GuideGrid, type Point, pixelScale, RULER_SIZE, type View } from "./view.js";
 
 export type CanvasOverlay = { selection?: SelectionMask | null; symmetry?: Symmetry };
@@ -24,11 +35,23 @@ export type RenderOptions = CanvasOverlay & {
   hover: Point | null;
   antsPhase?: number;
   colors?: CanvasColors;
+  references?: readonly CanvasReference[];
+  referenceCompare?: number | null;
+  backingReset?: boolean;
 };
 type Box = { left: number; top: number; right: number; bottom: number };
 type Source = { canvas: HTMLCanvasElement; width: number; height: number; image: RasterImage };
+type Tint = NonNullable<RefImage["tintMode"]>;
+type ReferenceSource = {
+  raster: RasterImage;
+  tint: Tint;
+  canvas: HTMLCanvasElement;
+  pixels: number;
+};
+const BACKGROUND = "#17191d";
 const MAX_SIDE = 16384;
 const MAX_PIXELS = 16_777_216;
+const MAX_REFERENCE_SOURCES = 16;
 
 function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const context = canvas.getContext("2d");
@@ -201,6 +224,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
   setImage(image: RasterImage | null, dirty?: DirtyRect | null): void;
   setPreview(image: RasterImage | null, dirty?: DirtyRect | null): void;
   paint(view: View, options: RenderOptions): void;
+  isReferenceUnavailable(id: string): boolean;
   dispose(): void;
 } {
   const context = context2d(canvas);
@@ -215,6 +239,10 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
   let paintKey = "";
   let lastSelection: SelectionMask | null | undefined;
   let lastHover: Point | null = null;
+  let lastReferences: CanvasReference[] = [];
+  const referenceSources: ReferenceSource[] = [];
+  let referencePixels = 0;
+  const unavailableReferences = new Map<string, CanvasReference>();
   const outlines = new WeakMap<SelectionMask, ReturnType<typeof selectionOutline>>();
 
   function invalidate(rect: DirtyRect | null): void {
@@ -365,8 +393,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
     }
   }
 
-  function upload(image: RasterImage): Source {
-    validateImage(image);
+  function upload(image: RasterImage, tint: Tint = "none"): Source {
     const next = canvas.ownerDocument.createElement("canvas");
     try {
       next.width = image.width;
@@ -376,12 +403,142 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
       // createImageData owns the bytes, including hidden RGB and nonzero byte offsets.
       const pixels = nextContext.createImageData(image.width, image.height);
       pixels.data.set(image.data);
+      if (tint !== "none") {
+        const data = pixels.data;
+        for (let offset = 0; offset < data.length; offset += 4) {
+          const [r, g, b] = tintReference(
+            tint,
+            data[offset] as number,
+            data[offset + 1] as number,
+            data[offset + 2] as number,
+          );
+          data[offset] = r;
+          data[offset + 1] = g;
+          data[offset + 2] = b;
+        }
+      }
       nextContext.putImageData(pixels, 0, 0);
     } catch (error) {
       release(next);
       throw error;
     }
     return { canvas: next, width: image.width, height: image.height, image };
+  }
+
+  function referenceSource({ reference, raster }: CanvasReference): HTMLCanvasElement {
+    const tint = reference.tintMode ?? "none";
+    const index = referenceSources.findIndex(
+      (source) => source.raster === raster && source.tint === tint,
+    );
+    if (index >= 0) {
+      const [cached] = referenceSources.splice(index, 1);
+      if (cached) {
+        referenceSources.push(cached);
+        return cached.canvas;
+      }
+    }
+    validateImage(raster);
+    const pixels = raster.width * raster.height;
+    // Reserve room before allocation. All tint variants share one 64 MiB RGBA pixel budget.
+    while (
+      referenceSources.length >= MAX_REFERENCE_SOURCES ||
+      referencePixels + pixels > MAX_PIXELS
+    )
+      releaseReferenceSource(0);
+    const native = upload(raster, tint).canvas;
+    referenceSources.push({ raster, tint, canvas: native, pixels });
+    referencePixels += pixels;
+    return native;
+  }
+
+  function releaseReferenceSource(index: number): void {
+    const [cached] = referenceSources.splice(index, 1);
+    if (!cached) return;
+    referencePixels -= cached.pixels;
+    release(cached.canvas);
+  }
+
+  function releaseUnusedReferenceSources(references: readonly CanvasReference[]): void {
+    for (let index = referenceSources.length - 1; index >= 0; index--) {
+      const cached = referenceSources[index];
+      if (
+        cached &&
+        !references.some(
+          (entry) =>
+            entry.raster === cached.raster && (entry.reference.tintMode ?? "none") === cached.tint,
+        )
+      )
+        releaseReferenceSource(index);
+    }
+  }
+
+  function paintReferences(
+    references: readonly CanvasReference[],
+    placement: RefImage["placement"],
+    box: Box,
+    view: View,
+    scale: number,
+  ): void {
+    if (references.length === 0 || box.right <= box.left || box.bottom <= box.top) return;
+    context.save();
+    try {
+      clip(context, box);
+      for (const entry of references) {
+        if (
+          entry.reference.placement !== placement ||
+          unavailableReferences.has(entry.reference.id)
+        )
+          continue;
+        const bounds = referenceBounds(entry, view, scale);
+        if (
+          bounds.right <= box.left ||
+          bounds.left >= box.right ||
+          bounds.bottom <= box.top ||
+          bounds.top >= box.bottom
+        )
+          continue;
+        try {
+          const native = referenceSource(entry);
+          const [a, b, c, d, x, y] = referenceMatrix(entry.reference, bounds);
+          const width = bounds.right - bounds.left;
+          const height = bounds.bottom - bounds.top;
+          context.setTransform(a, b, c, d, x, y);
+          context.globalAlpha = entry.reference.opacity / 100;
+          // Keep the same image-to-device mapping through both full and dirty clips.
+          context.drawImage(native, 0, 0, a ? width : height, d ? height : width);
+        } catch {
+          // A native failure for one reference must not retire the artwork viewport.
+          unavailableReferences.set(entry.reference.id, entry);
+        }
+      }
+    } finally {
+      context.restore();
+    }
+  }
+
+  function paintArt(target: Source, box: Box, view: View, scale: number, split: boolean): void {
+    if (box.right <= box.left) return;
+    const sx = Math.max(0, Math.floor((box.left - view.panX) / scale));
+    const sy = Math.max(0, Math.floor((box.top - view.panY) / scale));
+    const sw = Math.min(target.width, Math.ceil((box.right - view.panX) / scale)) - sx;
+    const sh = Math.min(target.height, Math.ceil((box.bottom - view.panY) / scale)) - sy;
+    if (split) context.save();
+    try {
+      if (split) clip(context, box);
+      context.drawImage(
+        target.canvas,
+        sx,
+        sy,
+        sw,
+        sh,
+        view.panX + sx * scale,
+        view.panY + sy * scale,
+        sw * scale,
+        sh * scale,
+      );
+    } finally {
+      if (split) context.restore();
+    }
   }
 
   function clearPreview(): void {
@@ -391,7 +548,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
     previewExtent = null;
   }
 
-  return {
+  const renderer: ReturnType<typeof createCanvasRenderer> = {
     setImage(image, dirty) {
       assertActive();
       if (image === source?.image) return;
@@ -463,6 +620,38 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
         throw new RangeError("Canvas viewport exceeds safe allocation bounds; reduce its size");
       }
       if (width === 0 || height === 0) return;
+      const compareEdge = source
+        ? referenceCompareEdge(options.referenceCompare, view.panX, source.width * scale)
+        : null;
+      const references = source
+        ? (options.references?.filter(
+            compareEdge === null ? isCanvasReference : isVisibleReference,
+          ) ?? [])
+        : [];
+      const referencesChanged =
+        references.length !== lastReferences.length ||
+        references.some((entry, index) => {
+          const previous = lastReferences[index];
+          return (
+            !previous ||
+            entry.reference.id !== previous.reference.id ||
+            !sameReferenceDisplay(entry, previous)
+          );
+        });
+      if (referencesChanged) {
+        releaseUnusedReferenceSources(references);
+        for (const [id, previous] of unavailableReferences) {
+          if (
+            !references.some(
+              (entry) => entry.reference.id === id && sameReferenceDisplay(entry, previous),
+            )
+          )
+            unavailableReferences.delete(id);
+        }
+        lastReferences = references;
+      }
+      const failures = unavailableReferences.size;
+      const split = references.length > failures ? compareEdge : null;
       const key = JSON.stringify([
         width,
         height,
@@ -472,8 +661,14 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
         colors,
         options.symmetry,
         options.selection ? (options.antsPhase ?? 0) : 0,
+        split,
       ]);
-      const full = pending === null || key !== paintKey || options.selection !== lastSelection;
+      const full =
+        pending === null ||
+        options.backingReset ||
+        key !== paintKey ||
+        options.selection !== lastSelection ||
+        referencesChanged;
       let area = pending;
       if (!full && (lastHover?.x !== options.hover?.x || lastHover?.y !== options.hover?.y)) {
         for (const point of [lastHover, options.hover])
@@ -507,7 +702,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
       context.globalAlpha = 1;
       context.globalCompositeOperation = "source-over";
       if (full) {
-        context.fillStyle = "#17191d";
+        context.fillStyle = BACKGROUND;
         context.fillRect(0, 0, width, height);
       }
       const box = {
@@ -528,23 +723,24 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
         context.save();
         try {
           clip(context, box);
+          if (!full && (colors.checkerLight.length === 9 || colors.checkerDark.length === 9)) {
+            context.fillStyle = BACKGROUND;
+            context.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+          }
           context.fillStyle = screenChecker(colors);
           context.fillRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
-          const sx = Math.max(0, Math.floor((box.left - view.panX) / scale));
-          const sy = Math.max(0, Math.floor((box.top - view.panY) / scale));
-          const sw = Math.min(source.width, Math.ceil((box.right - view.panX) / scale)) - sx;
-          const sh = Math.min(source.height, Math.ceil((box.bottom - view.panY) / scale)) - sy;
-          context.drawImage(
-            (preview ?? source).canvas,
-            sx,
-            sy,
-            sw,
-            sh,
-            view.panX + sx * scale,
-            view.panY + sy * scale,
-            sw * scale,
-            sh * scale,
-          );
+          if (split === null) {
+            paintReferences(references, "below", box, view, scale);
+            paintArt(preview ?? source, box, view, scale, false);
+            paintReferences(references, "above", box, view, scale);
+          } else {
+            const art = { ...box, right: Math.min(box.right, split) };
+            const reference = { ...box, left: Math.max(box.left, split) };
+            paintArt(preview ?? source, art, view, scale, art.right < box.right);
+            paintReferences(references, "below", reference, view, scale);
+            paintReferences(references, "above", reference, view, scale);
+            paintReferences(references, "side", reference, view, scale);
+          }
           if (options.pixelGrid && view.zoom >= 6) {
             context.fillStyle = colors.pixelGridColor;
             lines(context, box, view.panX, scale, source.width, 1, 0, true);
@@ -595,6 +791,15 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
           context.restore();
         }
       }
+      if (
+        unavailableReferences.size > failures &&
+        (!full || (split !== null && references.length === unavailableReferences.size))
+      ) {
+        // Remove pixels left from earlier paints, or restore both artwork halves if all refs failed.
+        invalidate(null);
+        renderer.paint(view, options);
+        return;
+      }
       paintKey = key;
       lastSelection = options.selection;
       lastHover = options.hover ? { ...options.hover } : null;
@@ -614,10 +819,17 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
       }
     },
 
+    isReferenceUnavailable(id) {
+      return unavailableReferences.has(id);
+    },
+
     dispose() {
       if (disposed) return;
       if (source) release(source.canvas);
       clearPreview();
+      releaseUnusedReferenceSources([]);
+      unavailableReferences.clear();
+      lastReferences = [];
       if (checkerCanvas) release(checkerCanvas);
       source = null;
       checkerCanvas = null;
@@ -625,4 +837,5 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
       disposed = true;
     },
   };
+  return renderer;
 }

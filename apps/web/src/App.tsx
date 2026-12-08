@@ -1,6 +1,6 @@
-import type { Project, RGBA } from "@dottery/core";
+import { extractReferencePalette, type Project, type RGBA } from "@dottery/core";
 import type { CelTarget, CommandData } from "@dottery/core/commands";
-import type { RasterImage } from "@dottery/core/formats";
+import { decodePng, type RasterImage } from "@dottery/core/formats";
 import { findNearestColor } from "@dottery/core/palette";
 import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
 import type { TileMode } from "@dottery/core/symmetry";
@@ -38,6 +38,13 @@ import { LayersPanel } from "./panels/LayersPanel.js";
 import { PanelDock } from "./panels/PanelDock.js";
 import { PropertiesPanel } from "./panels/PropertiesPanel.js";
 import { useRecoveryAutosave } from "./recovery/useRecoveryAutosave.js";
+import {
+  appendReferenceColors,
+  decodeReferenceRaster,
+  prepareReference,
+  sameClipboardArtwork,
+} from "./reference/intake.js";
+import { ReferencesPanel, SideReferenceViewer } from "./reference/ReferencesPanel.js";
 import { readClipboardPng, writeClipboardPng } from "./selection/clipboard.js";
 import { type EditAction, EditActions } from "./selection/EditActions.js";
 import { createSelectionEditor } from "./selection/editor.js";
@@ -60,6 +67,7 @@ import "./settings-theme.css";
 
 type AppProps = { project?: Project; initialZoom?: number; store?: DocumentStore };
 const GUIDE: GuideGrid = { enabled: false, spacingX: 8, spacingY: 8, offsetX: 0, offsetY: 0 };
+const MAX_REFERENCE_PREVIEW_BYTES = 64 * 1024 * 1024;
 
 function colorHex(color: NonNullable<CanvasStatus["color"]>): string {
   return `#${[color.r, color.g, color.b, color.a].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
@@ -110,6 +118,14 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     return () => media.removeEventListener("change", update);
   }, []);
   const [importOpen, setImportOpen] = useState(false);
+  const referenceInput = useRef<HTMLInputElement>(null);
+  const referenceImporting = useRef(false);
+  const clipboardArtwork = useRef<RasterImage | null>(null);
+  const [referenceBusy, setReferenceBusy] = useState(false);
+  const [referencesHidden, setReferencesHidden] = useState(false);
+  const [referenceId, setReferenceId] = useState<string | null>(null);
+  const [referenceEditingId, setReferenceEditingId] = useState<string | null>(null);
+  const [referenceCompare, setReferenceCompare] = useState<number | null>(null);
   const [stampMode, setStampMode] = useState(false);
   const [tileSelection, setTileSelection] = useState<TileRef>({
     tileIndex: 0,
@@ -189,6 +205,53 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   const panelsButton = useRef<HTMLButtonElement | null>(null);
   const sprite =
     project.sprites.find((item) => item.id === activeTarget?.spriteId) ?? project.sprites[0];
+  const referenceSpriteId = useRef(sprite?.id);
+  referenceSpriteId.current = sprite?.id;
+  const spriteReferences = sprite?.references;
+  const selectedReferenceId = spriteReferences?.some(({ id }) => id === referenceId)
+    ? referenceId
+    : (spriteReferences?.[0]?.id ?? null);
+  const referenceRasterCache = useRef(new Map<string, RasterImage>());
+  const { images: referenceImages, error: referenceError } = useMemo(() => {
+    const images = new Map<string, RasterImage>();
+    let error: string | null = null;
+    let previewBytes = 0;
+    for (const reference of referencesHidden ? [] : (spriteReferences ?? [])) {
+      if (!reference.visible) continue;
+      const { assetId, sourceInfo } = reference;
+      const asset = project.assets?.[assetId];
+      if (!asset || images.has(assetId)) continue;
+      try {
+        const bytes = sourceInfo.width * sourceInfo.height * 4;
+        if (previewBytes + bytes > MAX_REFERENCE_PREVIEW_BYTES)
+          throw new Error(
+            "Reference previews exceed 64 MiB after decoding. Hide or remove a large reference.",
+          );
+        const cached = referenceRasterCache.current.get(assetId);
+        const raster =
+          cached?.width === sourceInfo.width &&
+          cached.height === sourceInfo.height &&
+          asset.mime === "image/png"
+            ? cached
+            : decodeReferenceRaster(asset, sourceInfo);
+        previewBytes += bytes;
+        images.set(assetId, raster);
+      } catch (cause) {
+        error ??= cause instanceof Error ? cause.message : "Could not preview the reference.";
+      }
+    }
+    return { images, error };
+  }, [project.assets, spriteReferences, referencesHidden]);
+  useLayoutEffect(() => {
+    referenceRasterCache.current = referenceImages;
+  }, [referenceImages]);
+  const canvasReferences = useMemo(() => {
+    if (referencesHidden) return [];
+    return (spriteReferences ?? []).flatMap((reference) => {
+      const raster = referenceImages.get(reference.assetId);
+      return raster ? [{ reference, raster }] : [];
+    });
+  }, [spriteReferences, referenceImages, referencesHidden]);
   const frameIndex = Math.max(0, Math.min(selectedFrame, (sprite?.frames.length ?? 1) - 1));
   const activeLayer = activeTarget?.layerId
     ? activeTarget.spriteId === sprite?.id
@@ -273,6 +336,44 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
       }),
     [project, getTarget, commit, changed],
   );
+  const importReference = useCallback(
+    async (file: File, name = file.name, acceptArtwork?: (image: RasterImage) => boolean) => {
+      if (!sprite || !editable || referenceImporting.current) return;
+      referenceImporting.current = true;
+      setReferenceBusy(true);
+      const token = actionVersion.current;
+      const baseline = store.getState().revision;
+      try {
+        const { reference, asset, image } = await prepareReference(file, name, sprite);
+        if (
+          token !== actionVersion.current ||
+          baseline !== store.getState().revision ||
+          sprite.id !== referenceSpriteId.current ||
+          store.getState().status !== "ready" ||
+          store.getState().pending ||
+          toolRef.current?.drawing
+        )
+          throw new Error("The canvas changed while loading the reference. Add the image again.");
+        if (acceptArtwork?.(image)) return;
+        toolRef.current?.cancel();
+        editor.cancel();
+        commit(
+          { type: "AddReference", params: { spriteId: sprite.id, reference, asset } },
+          "Add reference",
+        );
+        setReferenceId(reference.id);
+        setReferenceEditingId(null);
+        setReferencesHidden(false);
+        setPanelsHidden(false);
+      } catch (cause) {
+        setEditError(cause instanceof Error ? cause.message : "Could not add the reference.");
+      } finally {
+        referenceImporting.current = false;
+        setReferenceBusy(false);
+      }
+    },
+    [sprite, editable, store, editor, commit],
+  );
   const playback = usePlayback({
     sprite,
     revision,
@@ -311,6 +412,18 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     toolRef.current?.cancel();
     editor.select(null);
     commit(command, label);
+  };
+  const referencePalette = (id: string) => {
+    if (!sprite || !palette || !editable) return;
+    try {
+      const colors = extractReferencePalette(project, sprite.id, id, 16, decodePng);
+      const command = appendReferenceColors(palette, colors);
+      if (command) panelCommand(command, "Add reference colors");
+    } catch (cause) {
+      setEditError(
+        cause instanceof Error ? cause.message : "Could not extract the reference palette.",
+      );
+    }
   };
   const drawingTool = useMemo(
     () =>
@@ -540,6 +653,8 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   const navigateHistory = useCallback(
     (redo: boolean) => {
       pausePlayback.current();
+      canvasApi.current?.cancelReferenceGesture();
+      setReferenceEditingId(null);
       tool?.cancel();
       editor.cancel();
       try {
@@ -666,9 +781,11 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
           case "cut": {
             const image = action === "cut" ? editor.cut() : editor.copy();
             if (image) {
+              clipboardArtwork.current = image;
               try {
                 await writeClipboardPng(image);
               } catch (error) {
+                if (clipboardArtwork.current === image) clipboardArtwork.current = null;
                 setEditError(
                   `Copied internally. ${error instanceof Error ? error.message : "System clipboard write failed"}. Use Paste internal.`,
                 );
@@ -766,6 +883,16 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         event.target.dataset.testid === "sprite-canvas";
       const action = findShortcut(event, preferences.shortcuts, canvasFocused);
       if (!action) return;
+      // The native paste event supplies the current image even without async Clipboard permission.
+      if (
+        action === "paste" &&
+        canvasFocused &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "v"
+      )
+        return;
       if (action === "play" && toolRef.current?.drawing) return;
       event.preventDefault();
       switch (action) {
@@ -786,14 +913,19 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
           break;
         case "copy":
         case "cut":
-        case "paste":
         case "all":
         case "none":
         case "invert":
           void editAction(action as EditAction);
           break;
+        case "paste":
+          void editAction("paste");
+          break;
         case "panels":
           setPanelsHidden((value) => !value);
+          break;
+        case "references":
+          if (spriteReferences?.length) setReferencesHidden((value) => !value);
           break;
         case "actualSize":
           canvasApi.current?.setZoom(1);
@@ -850,10 +982,12 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
           }));
           break;
         case "move":
+          setReferenceEditingId(null);
           setStampMode(false);
           chooseSelectionTool("move");
           break;
         default:
+          setReferenceEditingId(null);
           toolRef.current?.cancel();
           actionVersion.current++;
           if (action.startsWith("palette")) {
@@ -922,11 +1056,58 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     pick,
     activeMap,
     chooseSelectionTool,
+    spriteReferences,
   ]);
+
+  const editingOnCanvas =
+    !referencesHidden &&
+    editable &&
+    !playback.playing &&
+    referenceEditingId !== null &&
+    referenceEditingId === selectedReferenceId &&
+    spriteReferences?.some(
+      (reference) =>
+        reference.id === referenceEditingId &&
+        reference.visible &&
+        !reference.locked &&
+        reference.placement !== "side",
+    );
 
   return (
     <div
       className="editor-shell"
+      onPaste={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest("input,textarea,select,[contenteditable]")
+        )
+          return;
+        const file =
+          Array.from(event.clipboardData.files).find((item) => item.type.startsWith("image/")) ??
+          Array.from(event.clipboardData.items)
+            .find((item) => item.kind === "file" && item.type.startsWith("image/"))
+            ?.getAsFile();
+        if (file) {
+          event.preventDefault();
+          void importReference(
+            file,
+            /^image\.png$/i.test(file.name) ? "Clipboard reference" : file.name,
+            (image) => {
+              const copy = clipboardArtwork.current;
+              if (!copy || !editor.hasClipboard || !sameClipboardArtwork(copy, image)) return false;
+              void editAction("paste-internal");
+              return true;
+            },
+          );
+        } else if (
+          editor.hasClipboard &&
+          event.target instanceof HTMLCanvasElement &&
+          event.target.dataset.testid === "sprite-canvas"
+        ) {
+          event.preventDefault();
+          void editAction("paste-internal");
+        }
+      }}
       data-panels-hidden={panelsHidden}
       data-theme={
         preferences.theme === "system" ? (systemLight ? "light" : "dark") : preferences.theme
@@ -939,6 +1120,18 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         } as CSSProperties
       }
     >
+      <input
+        ref={referenceInput}
+        type="file"
+        accept="image/png,.png"
+        hidden
+        aria-label="Reference PNG file"
+        onChange={(event) => {
+          const [file] = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          if (file) void importReference(file);
+        }}
+      />
       <a className="skip-link" href="#canvas-workspace">
         Skip to canvas
       </a>
@@ -998,6 +1191,16 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
                 }}
               >
                 Import sprite sheet
+              </button>
+              <button
+                type="button"
+                disabled={!sprite || !editable || referenceBusy}
+                onClick={(event) => {
+                  referenceInput.current?.click();
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+              >
+                Add reference
               </button>
             </div>
           </details>
@@ -1231,7 +1434,11 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         </div>
       </div>
 
-      <aside className="tool-rail" aria-label="Tools">
+      <aside
+        className="tool-rail"
+        aria-label="Tools"
+        onClickCapture={() => setReferenceEditingId(null)}
+      >
         {(
           [
             ["pan", "Pan"],
@@ -1321,6 +1528,15 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         aria-label="Canvas workspace"
         className="canvas-workspace"
         tabIndex={-1}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+        }}
+        onDrop={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          const file = event.dataTransfer.files[0];
+          if (file) void importReference(file);
+        }}
       >
         <CanvasView
           colors={canvasColors}
@@ -1332,9 +1548,40 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
           pixelGrid={pixelGrid}
           guide={guide}
           onStatus={onStatus}
-          tool={playback.playing ? null : tool}
+          tool={playback.playing || editingOnCanvas ? null : tool}
           overlay={overlay}
+          references={canvasReferences}
+          selectedReferenceId={editingOnCanvas ? selectedReferenceId : null}
+          referenceCompare={
+            canvasReferences.some(({ reference }) => reference.visible) ? referenceCompare : null
+          }
+          onReferenceTransform={(id, transform) => {
+            if (!sprite || !editable || id !== referenceEditingId) return;
+            perform(() =>
+              panelCommand(
+                {
+                  type: "SetReferenceTransform",
+                  params: { spriteId: sprite.id, referenceId: id, ...transform },
+                },
+                "Transform reference",
+              ),
+            );
+          }}
+          onReferencePick={(color) =>
+            pick(
+              sprite?.colorMode === "indexed" && palette
+                ? (palette.colors[findNearestColor(palette, color)] ?? color)
+                : color,
+              false,
+            )
+          }
           {...(initialZoom === undefined ? {} : { initialZoom })}
+        />
+        <SideReferenceViewer
+          references={spriteReferences ?? []}
+          images={referenceImages}
+          selectedId={selectedReferenceId}
+          hidden={referencesHidden}
         />
         {!sprite || rendered.error || onionImage.error ? (
           <div
@@ -1351,9 +1598,11 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
             </p>
           </div>
         ) : null}
-        {editError || document.error || preferenceError || recoveryError ? (
+        {editError || document.error || preferenceError || recoveryError || referenceError ? (
           <div className="drawing-error" role="alert">
-            <span>{editError ?? document.error ?? preferenceError ?? recoveryError}</span>
+            <span>
+              {editError ?? document.error ?? preferenceError ?? recoveryError ?? referenceError}
+            </span>
             <button
               type="button"
               aria-label="Dismiss drawing error"
@@ -1667,6 +1916,35 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
                   palette={palette}
                   onCommand={panelCommand}
                   error={setEditError}
+                />
+              ) : null,
+            },
+            {
+              id: "references",
+              title: "References",
+              content: sprite ? (
+                <ReferencesPanel
+                  spriteId={sprite.id}
+                  references={spriteReferences ?? []}
+                  images={referenceImages}
+                  selectedId={selectedReferenceId}
+                  hidden={referencesHidden}
+                  disabled={!editable}
+                  busy={referenceBusy}
+                  compare={referenceCompare}
+                  onSelect={(id) => {
+                    setReferenceId(id);
+                    setReferenceEditingId(null);
+                  }}
+                  editingOnCanvas={!!editingOnCanvas}
+                  onEditOnCanvas={() =>
+                    setReferenceEditingId(editingOnCanvas ? null : selectedReferenceId)
+                  }
+                  onAdd={() => referenceInput.current?.click()}
+                  onEdit={(command, label) => perform(() => panelCommand(command, label))}
+                  onToggleHidden={() => setReferencesHidden((value) => !value)}
+                  onCompare={setReferenceCompare}
+                  onMakePalette={referencePalette}
                 />
               ) : null,
             },

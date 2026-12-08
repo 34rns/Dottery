@@ -1,0 +1,57 @@
+.canvas-reference-controls {
+  --reference-handle-size: 28px;
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+}
+.canvas-reference-controls[hidden] {
+  display: none;
+}
+@media (pointer: coarse) {
+  .canvas-reference-controls {
+    --reference-handle-size: 44px;
+  }
+}
+.canvas-reference-outline {
+  position: absolute;
+  inset: var(--reference-top) calc(100% - var(--reference-right))
+    calc(100% - var(--reference-bottom)) var(--reference-left);
+  border: 1px dashed var(--accent);
+  box-shadow: inset 0 0 0 1px var(--workspace);
+}
+.canvas-reference-controls button {
+  position: absolute;
+  width: var(--reference-handle-size);
+  height: var(--reference-handle-size);
+  padding: 0;
+  pointer-events: auto;
+  touch-action: none;
+  background: var(--chrome);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.canvas-reference-controls button:focus-visible {
+  outline-offset: -4px;
+}
+.canvas-reference-move {
+  left: clamp(
+    0px,
+    var(--reference-left) -
+    var(--reference-handle-size),
+    100% -
+    var(--reference-handle-size)
+  );
+  top: clamp(
+    0px,
+    var(--reference-top) -
+    var(--reference-handle-size),
+    100% -
+    var(--reference-handle-size)
+  );
+  cursor: grab;
+}
+.canvas-reference-scale {
+  left: clamp(0px, var(--reference-right), 100% - var(--reference-handle-size));
+  top: clamp(0px, var(--reference-bottom), 100% - var(--reference-handle-size));
+  cursor: nwse-resize;
+}

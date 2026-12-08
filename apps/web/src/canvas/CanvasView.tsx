@@ -1,3 +1,4 @@
+import type { RGBA } from "@dottery/core";
 import type { RasterImage } from "@dottery/core/formats";
 import { type JSX, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Tool, ToolSample } from "../tools/types.js";
@@ -9,6 +10,18 @@ import {
   NavigationDeltas,
   PointerNavigation,
 } from "./navigation.js";
+import {
+  type CanvasReference,
+  isCanvasReference,
+  nudgeReference,
+  pickReference,
+  type ReferenceHandle,
+  type ReferenceTransform,
+  referenceBounds,
+  referenceCompareEdge,
+  sameReferenceDisplay,
+  transformReference,
+} from "./reference.js";
 import { type CanvasColors, type CanvasOverlay, createCanvasRenderer } from "./renderer.js";
 import {
   fitView,
@@ -22,6 +35,7 @@ import {
   type View,
   zoomAt,
 } from "./view.js";
+import "./reference.css";
 
 export type CanvasStatus = {
   x: number | null;
@@ -38,6 +52,7 @@ export type CanvasViewHandle = {
   fit(): void;
   setZoom(zoom: number): void;
   panBy(dx: number, dy: number): void;
+  cancelReferenceGesture(): void;
 };
 
 export type CanvasViewProps = {
@@ -52,10 +67,34 @@ export type CanvasViewProps = {
   tool?: Tool | null;
   overlay?: () => CanvasOverlay;
   onStatus?: (status: CanvasStatus) => void;
+  references?: readonly CanvasReference[];
+  selectedReferenceId?: string | null;
+  referenceCompare?: number | null;
+  onReferenceTransform?: (id: string, transform: ReferenceTransform) => void;
+  onReferencePick?: (color: RGBA) => void;
   ref?: Ref<CanvasViewHandle>;
 };
 
-type Controller = CanvasViewHandle & { refresh(): void; retry(): void };
+type Controller = CanvasViewHandle & {
+  refresh(): void;
+  retry(): void;
+  startReference(event: PointerEvent, handle: ReferenceHandle): void;
+  referenceKey(event: KeyboardEvent, handle: ReferenceHandle): void;
+};
+type ReferenceDrag = {
+  pointerId: number;
+  handle: ReferenceHandle;
+  entry: CanvasReference;
+  compare: number | null | undefined;
+  start: Point;
+  draft: ReferenceTransform | null;
+};
+const ARROWS: Record<string, Point> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
 
 function sameStatus(a: CanvasStatus | null, b: CanvasStatus): boolean {
   return (
@@ -85,11 +124,17 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     tool,
     overlay,
     onStatus,
+    references,
+    selectedReferenceId,
+    referenceCompare,
+    onReferenceTransform,
+    onReferencePick,
   } = props;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<Controller | null>(null);
   const current = useRef(props);
+  const referenceControlsRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
 
   useImperativeHandle(
@@ -100,6 +145,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       fit: () => controllerRef.current?.fit(),
       setZoom: (zoom) => controllerRef.current?.setZoom(zoom),
       panBy: (dx, dy) => controllerRef.current?.panBy(dx, dy),
+      cancelReferenceGesture: () => controllerRef.current?.cancelReferenceGesture(),
     }),
     [],
   );
@@ -120,6 +166,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     let activeTool = current.current.tool ?? null;
     let antsTimer: number | null = null;
     let toolPointer: { id: number; button: number } | null = null;
+    let referenceDrag: ReferenceDrag | null = null;
     let space = false;
     let renderer: ReturnType<typeof createCanvasRenderer> | null = null;
     let loadedImage: RasterImage | null | undefined;
@@ -149,7 +196,13 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
 
     function cursor(): void {
       canvas.style.cursor =
-        gesture.size > 0 ? "grabbing" : space || !activeTool?.active ? "grab" : "crosshair";
+        gesture.size > 0 || referenceDrag?.handle === "move"
+          ? "grabbing"
+          : referenceDrag
+            ? "nwse-resize"
+            : space || !activeTool?.active
+              ? "grab"
+              : "crosshair";
     }
 
     function clearPreview(): void {
@@ -168,9 +221,25 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       clearPreview();
     }
 
+    function cancelReference(): void {
+      if (!referenceDrag) return;
+      const { pointerId } = referenceDrag;
+      referenceDrag = null;
+      releasePointer(pointerId);
+      cursor();
+    }
+
+    function cancelReferenceGesture(): void {
+      if (!referenceDrag) return;
+      cancelReference();
+      pointer = null;
+      schedule();
+    }
+
     function clearPointers(): void {
       gesture.clear();
       cancelTool();
+      cancelReference();
       touches.clear();
       for (const id of pointerIds) releasePointer(id);
       pointer = null;
@@ -184,6 +253,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       canvas.height = 0;
       canvas.style.width = "0px";
       canvas.style.height = "0px";
+      if (referenceControlsRef.current) referenceControlsRef.current.hidden = true;
       clearPointers();
     }
 
@@ -253,7 +323,10 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       }
       view = nextView;
       if (dimensionsChanged || resized) clearPointers();
-      else if (imageChanged) cancelTool();
+      else if (imageChanged) {
+        cancelTool();
+        cancelReference();
+      }
       canvas.style.left = `${next.offsetX}px`;
       canvas.style.top = `${next.offsetY}px`;
       canvas.style.width = `${next.cssWidth}px`;
@@ -329,10 +402,59 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       }
     }
 
+    function selectedReference(): CanvasReference | undefined {
+      const { references, selectedReferenceId, onReferenceTransform } = current.current;
+      if (!selectedReferenceId || !onReferenceTransform) return;
+      return references?.find(
+        (entry) =>
+          entry.reference.id === selectedReferenceId &&
+          !entry.reference.locked &&
+          isCanvasReference(entry),
+      );
+    }
+
+    function showReferenceControls(entry: CanvasReference | undefined): void {
+      const controls = referenceControlsRef.current;
+      if (!controls) return;
+      if (!entry || !layout || !loadedImage) {
+        controls.hidden = true;
+        return;
+      }
+      const { dpr, offsetX, offsetY } = layout;
+      const inset = Math.round(RULER_SIZE * dpr);
+      const pixels = pixelScale(view);
+      const bounds = referenceBounds(entry, view, pixels);
+      const split = referenceCompareEdge(
+        current.current.referenceCompare,
+        view.panX,
+        loadedImage.width * pixels,
+      );
+      const left = Math.max(inset, split ?? view.panX, bounds.left);
+      const top = Math.max(inset, view.panY, bounds.top);
+      const right = Math.min(canvas.width, view.panX + loadedImage.width * pixels, bounds.right);
+      const bottom = Math.min(
+        canvas.height,
+        view.panY + loadedImage.height * pixels,
+        bounds.bottom,
+      );
+      controls.hidden = right <= left || bottom <= top;
+      if (controls.hidden) return;
+      const { style } = controls;
+      style.left = `${offsetX + inset / dpr}px`;
+      style.top = `${offsetY + inset / dpr}px`;
+      style.width = `${(canvas.width - inset) / dpr}px`;
+      style.height = `${(canvas.height - inset) / dpr}px`;
+      style.setProperty("--reference-left", `${(left - inset) / dpr}px`);
+      style.setProperty("--reference-top", `${(top - inset) / dpr}px`);
+      style.setProperty("--reference-right", `${(right - inset) / dpr}px`);
+      style.setProperty("--reference-bottom", `${(bottom - inset) / dpr}px`);
+    }
+
     function paint(timestamp = 0): void {
       frame = null;
       if (disposed) return;
       try {
+        const backingReset = !ready;
         measure();
         const hover = hoverPixel();
         if (ready && renderer) {
@@ -342,6 +464,13 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
             loadedPreview = preview;
           }
           const overlay = current.current.overlay?.();
+          const selected = selectedReference();
+          const draft = referenceDrag?.draft;
+          const referencePreview =
+            selected && draft
+              ? { ...selected, reference: { ...selected.reference, ...draft } }
+              : selected;
+          const references = current.current.references;
           const reducedMotion = host.matchMedia("(prefers-reduced-motion: reduce)").matches;
           renderer.paint(view, {
             pixelGrid: current.current.pixelGrid,
@@ -350,7 +479,17 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
             hover,
             ...overlay,
             antsPhase: reducedMotion ? 0 : Math.floor(timestamp / 120) % 8,
+            references:
+              draft && referencePreview
+                ? references?.map((entry) => (entry === selected ? referencePreview : entry))
+                : references,
+            referenceCompare: current.current.referenceCompare,
+            backingReset,
           });
+          if (referencePreview && renderer.isReferenceUnavailable(referencePreview.reference.id)) {
+            showReferenceControls(undefined);
+            cancelReferenceGesture();
+          } else showReferenceControls(referencePreview);
           if (
             overlay?.selection &&
             !reducedMotion &&
@@ -382,6 +521,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
 
     function change(next: View, resetDeltas = true): void {
       cancelTool();
+      cancelReference();
       view = next;
       gesture.rebase(view);
       if (resetDeltas) deltas.reset();
@@ -437,14 +577,123 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       }
     }
 
+    function referenceDraft(drag: ReferenceDrag, event: PointerEvent): ReferenceTransform | null {
+      if (!loadedImage) return null;
+      const point = pointAt({ x: event.clientX, y: event.clientY });
+      const units = view.devicePixelRatio / pixelScale(view);
+      return transformReference(
+        drag.entry,
+        drag.handle,
+        loadedImage,
+        {
+          x: (point.x - drag.start.x) * units,
+          y: (point.y - drag.start.y) * units,
+        },
+        Math.min(2, 6 * units),
+      );
+    }
+
+    function isCurrentReference(drag: ReferenceDrag): boolean {
+      const entry = selectedReference();
+      return (
+        !!entry &&
+        entry.reference.id === drag.entry.reference.id &&
+        current.current.referenceCompare === drag.compare &&
+        sameReferenceDisplay(entry, drag.entry)
+      );
+    }
+
+    function pickCanvasReference(event: PointerEvent, point: Point): boolean {
+      const { onReferencePick, references, referenceCompare } = current.current;
+      if (
+        !loadedImage ||
+        !onReferencePick ||
+        space ||
+        event.button !== 0 ||
+        !event.altKey ||
+        !event.shiftKey ||
+        event.ctrlKey
+      )
+        return false;
+      event.preventDefault();
+      canvas.focus({ preventScroll: true });
+      pointer = { x: event.clientX, y: event.clientY };
+      const available = references?.filter(
+        (entry) => !renderer?.isReferenceUnavailable(entry.reference.id),
+      );
+      const color = pickReference(available ?? [], view, loadedImage, point, referenceCompare);
+      if (color) onReferencePick(color);
+      schedule();
+      return true;
+    }
+
+    function startReference(event: PointerEvent, handle: ReferenceHandle): void {
+      if (
+        !ready ||
+        !loadedImage ||
+        referenceDrag ||
+        toolPointer ||
+        gesture.size > 0 ||
+        space ||
+        event.metaKey ||
+        event.button !== 0
+      )
+        return;
+      const point = pointAt({ x: event.clientX, y: event.clientY });
+      if (!inContent(point) || pickCanvasReference(event, point) || event.altKey || event.ctrlKey)
+        return;
+      const entry = selectedReference();
+      if (!entry || referenceControlsRef.current?.hidden) return;
+      referenceDrag = {
+        pointerId: event.pointerId,
+        handle,
+        entry,
+        compare: current.current.referenceCompare,
+        start: point,
+        draft: null,
+      };
+      capture(event);
+      cursor();
+      schedule();
+    }
+
+    function referenceKey(event: KeyboardEvent, handle: ReferenceHandle): void {
+      if (
+        !ready ||
+        !loadedImage ||
+        referenceDrag ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey
+      )
+        return;
+      if (!Object.hasOwn(ARROWS, event.key)) return;
+      const direction = ARROWS[event.key];
+      const entry = selectedReference();
+      if (!entry || !direction) return;
+      event.preventDefault();
+      const transform = nudgeReference(entry, handle, loadedImage, direction);
+      if (transform) current.current.onReferenceTransform?.(entry.reference.id, transform);
+    }
+
     function pointerDown(event: PointerEvent): void {
-      if (!ready || !loadedImage || event.metaKey || pointerIds.has(event.pointerId)) return;
+      if (
+        !ready ||
+        !loadedImage ||
+        referenceDrag ||
+        event.metaKey ||
+        pointerIds.has(event.pointerId)
+      )
+        return;
       if (event.button !== 0 && event.button !== 1 && event.button !== 2) return;
       const client = { x: event.clientX, y: event.clientY };
       const point = pointAt(client);
       if (!inContent(point)) return;
       const touch = event.pointerType === "touch";
       if ((toolPointer || gesture.size > 0) && (!touch || touches.size === 0)) return;
+      if (!toolPointer && gesture.size === 0 && pickCanvasReference(event, point)) return;
       if (touch) {
         if (touches.size >= 2) return;
         touches.set(event.pointerId, client);
@@ -483,6 +732,13 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
 
     function pointerMove(event: PointerEvent): void {
       if (!ready) return;
+      if (referenceDrag) {
+        if (referenceDrag.pointerId !== event.pointerId) return;
+        event.preventDefault();
+        referenceDrag.draft = referenceDraft(referenceDrag, event);
+        schedule();
+        return;
+      }
       if (toolPointer && toolPointer.id !== event.pointerId) return;
       pointer = { x: event.clientX, y: event.clientY };
       if (touches.has(event.pointerId)) touches.set(event.pointerId, pointer);
@@ -506,6 +762,18 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     }
 
     function pointerEnd(event: PointerEvent): void {
+      if (referenceDrag?.pointerId === event.pointerId) {
+        const drag = referenceDrag;
+        const transform =
+          event.type === "pointerup" && isCurrentReference(drag)
+            ? referenceDraft(drag, event)
+            : null;
+        cancelReference();
+        pointer = null;
+        schedule();
+        if (transform) current.current.onReferenceTransform?.(drag.entry.reference.id, transform);
+        return;
+      }
       if (toolPointer?.id === event.pointerId) {
         // Retire before callbacks/release: pointerup also bubbles to the window.
         const previous = toolPointer;
@@ -533,6 +801,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       const point = pointAt(client);
       if (!inContent(point)) return;
       cancelTool();
+      cancelReference();
       schedule();
       if (event.metaKey || event.altKey) return;
       event.preventDefault();
@@ -544,8 +813,11 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       if (event.target !== canvas || event.defaultPrevented || event.isComposing) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        activeTool?.onKey(event.key);
-        cancel();
+        if (referenceDrag) cancelReferenceGesture();
+        else {
+          activeTool?.onKey(event.key);
+          cancel();
+        }
         return;
       }
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -553,6 +825,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         event.preventDefault();
         space = true;
         cancelTool();
+        cancelReference();
         cursor();
         schedule();
         return;
@@ -588,7 +861,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     }
 
     function canvasBlur(): void {
-      if (toolPointer || gesture.size > 0) cancel();
+      if (toolPointer || referenceDrag || gesture.size > 0) cancel();
       else {
         // Idle floating edits must survive focus moving to editor menus and dialogs.
         space = false;
@@ -641,13 +914,19 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       fit,
       setZoom,
       panBy,
+      cancelReferenceGesture,
+      startReference,
+      referenceKey,
       refresh: () => {
         const next = current.current.tool ?? null;
         if (activeTool !== next) {
           clearPointers();
           activeTool = next;
           cursor();
-        } else if (loadedImage !== current.current.image) cancelTool();
+        } else if (loadedImage !== current.current.image) {
+          cancelTool();
+          cancelReference();
+        } else if (referenceDrag && !isCurrentReference(referenceDrag)) cancelReference();
         schedule();
       },
       retry: () => {
@@ -725,6 +1004,11 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       tool,
       overlay,
       onStatus,
+      references,
+      selectedReferenceId,
+      referenceCompare,
+      onReferenceTransform,
+      onReferencePick,
     };
     controllerRef.current?.refresh();
   }, [
@@ -739,6 +1023,11 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     tool,
     overlay,
     onStatus,
+    references,
+    selectedReferenceId,
+    referenceCompare,
+    onReferenceTransform,
+    onReferencePick,
   ]);
 
   return (
@@ -764,6 +1053,55 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         Pixel canvas. Focus the canvas to use shortcuts; change bindings in Settings. Space-drag
         pans and Escape cancels.
       </canvas>
+      <div ref={referenceControlsRef} className="canvas-reference-controls" hidden>
+        <div className="canvas-reference-outline" />
+        <button
+          className="canvas-reference-move"
+          type="button"
+          aria-label="Move reference"
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+          title="Move reference (drag or use arrow keys)"
+          onPointerDown={(event) =>
+            controllerRef.current?.startReference(event.nativeEvent, "move")
+          }
+          onKeyDown={(event) => controllerRef.current?.referenceKey(event.nativeEvent, "move")}
+        >
+          <svg
+            viewBox="0 0 20 20"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M10 2v16M2 10h16M7 5l3-3 3 3M7 15l3 3 3-3M5 7l-3 3 3 3m10-6 3 3-3 3" />
+          </svg>
+        </button>
+        <button
+          className="canvas-reference-scale"
+          type="button"
+          aria-label="Scale reference"
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+          title="Scale reference (drag or use arrow keys)"
+          onPointerDown={(event) =>
+            controllerRef.current?.startReference(event.nativeEvent, "scale")
+          }
+          onKeyDown={(event) => controllerRef.current?.referenceKey(event.nativeEvent, "scale")}
+        >
+          <svg
+            viewBox="0 0 20 20"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M4 4l12 12M4 10V4h6m6 6v6h-6" />
+          </svg>
+        </button>
+      </div>
       {error ? (
         <div className="canvas-empty" role="alert">
           <strong>Canvas unavailable</strong>

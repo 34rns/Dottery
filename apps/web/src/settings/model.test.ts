@@ -41,6 +41,38 @@ test("version1 settings migrate with custom bindings and colors preserved and ne
 
 afterEach(() => vi.unstubAllGlobals());
 
+test("the new reference shortcut preserves older settings, including a custom R binding", () => {
+  const current = defaultPreferences();
+  const { references: _references, ...legacy } = current.shortcuts;
+  expect(parsePreferences({ ...current, shortcuts: legacy }).shortcuts.references).toBe("R");
+  const migrated = parsePreferences({ ...current, shortcuts: { ...legacy, pencil: "R" } });
+  expect(migrated.shortcuts.pencil).toBe("R");
+  expect(migrated.shortcuts.references).toBe("Shift+R");
+});
+
+test("reference shortcut migration skips a reserved fallback without resetting existing settings", () => {
+  const current = defaultPreferences();
+  const { references: _references, ...legacy } = current.shortcuts;
+  const assigned = [
+    "R",
+    ...Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (letter) => `Shift+${letter}`),
+    "Alt+Shift+R",
+    "Alt+Shift+A",
+    "Alt+Shift+B",
+    "Alt+Shift+C",
+  ];
+  const available = [
+    ...assigned,
+    ...Object.values(legacy).filter((binding) => !assigned.includes(binding)),
+  ];
+  const shortcuts = Object.fromEntries(
+    Object.keys(legacy).map((key, index) => [key, available[index]]),
+  );
+  const migrated = parsePreferences({ ...current, checkerLight: "#123456", shortcuts });
+  expect(migrated.checkerLight).toBe("#123456");
+  expect(migrated.shortcuts.references).toBe("Shift+Alt+G");
+});
+
 test("defaults validate without changing the existing canvas color or sharing mutable shortcuts", () => {
   const defaults = defaultPreferences();
   expect(parsePreferences(defaults)).toEqual(defaults);

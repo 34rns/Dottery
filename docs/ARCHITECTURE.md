@@ -20,6 +20,10 @@ The daemon's 128 MiB snapshot guard counts artwork, references and JSON/base64 o
 
 The eight reference operations are registered structural commands. They validate IDs and source digests, reuse existing payloads, and remove affected bytes only when the last reference is gone. Undo/Redo use Patch1; per-digest changes keep unrelated source bytes out of history. The compositor's opt-in `composeWithReferences` returns regular art plus independent below/above/side instructions. Nearest, box and median sampling operate on owned RGBA data after the recorded quarter-turn and flips. Fitting and grid suggestions change no artwork or reference; consumers decide which command to apply. See [[MCP_TOOLS]] for the raw descriptor fields.
 
+## E3 editor reference presentation
+
+The editor loads PNG references through a single bounded intake for file selection, drop and paste. It retains original bytes and adds a fitted, semi-transparent reference through existing History. Canvas2D paints references between the checker and artwork or above it; normal art sampling, pointer tools and exporters still use the independent art buffer. Explicit move/scale handles preview changes and submit one transform at release. The References inspector uses commands for transforms/opacity/order/lock, includes a docked side viewer, and offers `R` for hide/show and a split comparison in the same pixel camera. Alt+Shift samples a visible reference and palette extraction runs through the existing palette command. See D-066 and [[HANDOFF]] for scope and verification.
+
 ## P23 conversion and distribution
 
 Core reads Aseprite containers into a new validated RGBA project without Node or browser APIs. Indexed cels use the palette active in their frame; reuse exact linked buffers when converted data can be shared. `dottery import` performs local file I/O and uses the existing safe CLI output path. [[ASEPRITE]] describes supported data, bounds and explicit limits.

@@ -5,6 +5,7 @@ import {
   createProject,
   createRgbaBuffer,
   createSprite,
+  type RefImage,
 } from "@dottery/core";
 import { createCommand } from "@dottery/core/commands";
 import type { RasterImage } from "@dottery/core/formats";
@@ -19,6 +20,7 @@ type Call = {
   args: number[];
   style: unknown;
   smoothing: boolean;
+  alpha: number;
   clip: number[] | null;
   source?: FakeCanvas;
   data?: Uint8ClampedArray;
@@ -35,7 +37,7 @@ class FakeContext {
   textBaseline = "alphabetic";
   private clipping: number[] | null = null;
   private pending: number[] | null = null;
-  private states: { clip: number[] | null; fill: unknown }[] = [];
+  private states: { clip: number[] | null; fill: unknown; alpha: number }[] = [];
 
   private record(kind: string, args: number[]): Call {
     const call = {
@@ -43,6 +45,7 @@ class FakeContext {
       args,
       style: this.fillStyle,
       smoothing: this.imageSmoothingEnabled,
+      alpha: this.globalAlpha,
       clip: this.clipping,
     };
     this.calls.push(call);
@@ -52,13 +55,14 @@ class FakeContext {
     this.record("transform", args);
   }
   save() {
-    this.states.push({ clip: this.clipping, fill: this.fillStyle });
+    this.states.push({ clip: this.clipping, fill: this.fillStyle, alpha: this.globalAlpha });
   }
   restore() {
     const state = this.states.pop();
     if (!state) throw new Error("Unbalanced canvas restore");
     this.clipping = state.clip;
     this.fillStyle = state.fill;
+    this.globalAlpha = state.alpha;
   }
   beginPath() {
     this.pending = null;
@@ -169,6 +173,90 @@ const hoverColor = "#e3e6ed";
 function fills(context: FakeContext, style: unknown) {
   return context.calls.filter((call) => call.kind === "fill" && call.style === style);
 }
+
+function referenceFixture(raster: RasterImage): RefImage {
+  const assetId = "0".repeat(64);
+  return {
+    id: "below",
+    name: "Below",
+    assetId,
+    sourceInfo: { width: raster.width, height: raster.height, mime: "image/png", hash: assetId },
+    x: 0,
+    y: 0,
+    scale: 2,
+    rotation: 0,
+    flipH: false,
+    flipV: false,
+    opacity: 50,
+    locked: false,
+    visible: true,
+    placement: "below",
+  };
+}
+
+test("references reuse one native source through artwork dirty paints and reference transforms", () => {
+  const { renderer, context, offscreens } = setup();
+  renderer.setImage(image());
+  const raster = image(2, 1);
+  const reference = referenceFixture(raster);
+  const references = [
+    { reference, raster },
+    { reference: { ...reference, id: "above", placement: "above" as const }, raster },
+  ];
+  renderer.paint(view, { ...options, references });
+  const draws = () => context.calls.filter((call) => call.kind === "image");
+  expect(draws().map((call) => call.alpha)).toEqual([0.5, 1, 0.5]);
+  expect(draws()[0]?.source).toBe(draws()[2]?.source);
+  expect(draws()[0]?.source).not.toBe(draws()[1]?.source);
+  const referenceCanvas = draws()[0]?.source;
+  context.calls.length = 0;
+
+  renderer.setImage(image(), { x: 1, y: 1, width: 1, height: 1 });
+  renderer.paint(view, { ...options, references });
+  expect(draws().map((call) => call.clip)).toEqual(Array(3).fill([26, 26, 6, 6]));
+  expect(fills(context, "#24272d")).toHaveLength(0);
+  context.calls.length = 0;
+
+  renderer.paint(view, { ...options, references: [{ reference: { ...reference, x: 1 }, raster }] });
+  expect(draws()[0]?.source).toBe(referenceCanvas);
+  expect(fills(context, "#24272d").length).toBeGreaterThan(0);
+  expect(referenceCanvas?.context?.calls.filter((call) => call.kind === "upload")).toHaveLength(1);
+  renderer.dispose();
+  expect(offscreens.every((canvas) => canvas.width === 0)).toBe(true);
+});
+
+test("bounds retained native reference pixels across all tints of the same asset", () => {
+  const { renderer, context, offscreens } = setup();
+  renderer.setImage(image());
+  const raster = image(4096, 1375);
+  const reference = referenceFixture(raster);
+  renderer.paint(view, {
+    ...options,
+    references: (["none", "grayscale", "posterize"] as const).map((tintMode) => ({
+      reference: { ...reference, id: tintMode, tintMode },
+      raster,
+    })),
+  });
+  expect(context.calls.filter(({ kind }) => kind === "image")).toHaveLength(4);
+  const references = offscreens.filter((canvas) => canvas.width === raster.width);
+  expect(
+    references.reduce((pixels, canvas) => pixels + canvas.width * canvas.height, 0),
+  ).toBeLessThanOrEqual(16_777_216);
+  renderer.dispose();
+});
+
+test("limits native canvas objects even when many tiny references fit the pixel budget", () => {
+  const { renderer, context, offscreens } = setup();
+  renderer.setImage(image());
+  const references = Array.from({ length: 17 }, (_, index) => {
+    const raster = image(1, 1);
+    return { reference: { ...referenceFixture(raster), id: `ref-${index}` }, raster };
+  });
+  renderer.paint(view, { ...options, references });
+  expect(context.calls.filter(({ kind }) => kind === "image")).toHaveLength(18);
+  expect(offscreens.filter((canvas) => canvas.width === 1)).toHaveLength(16);
+  renderer.dispose();
+});
 
 describe("native source ownership and lifecycle", () => {
   test("rejects malformed dirty rectangles before source or preview uploads", () => {
