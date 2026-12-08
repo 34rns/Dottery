@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-P18 is implemented with32strict tools and both source-review findings repaired. Final1870unit/84files,lint278,native typechecks/fivebuilds/frozeninstall and built contract/document probes pass. Reviewed publication is next; [[HANDOFF]] owns the exact receipt. P19 remains unstarted and requires the user's explicit advancement. No package release or hosted deployment.
+P18code `716b6728202566e64d2bb56b917041686de56f83` is reviewed/verified/published with exact local/remote/GitHub SHA equality and a clean publication boundary. All30staged blobs matched the reviewed candidate. Final1870unit/84files,lint278,native typechecks/fivebuilds/frozeninstall and built probes pass. [[HANDOFF]] owns this status-only follow-up. P19 is unstarted and awaits explicit advancement. No package release or hosted deployment.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

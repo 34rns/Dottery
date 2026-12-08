@@ -16,7 +16,7 @@ One whole-source read-only general review found2material issues. Main's determin
 
 P17's110Chromiumchecks and rendered editor inspection are reused for unchanged editor/core inputs. Actual Claude Desktop/Claude Code/OpenCode UI connections, HTTP deadline expiry, maximum-document/encoding latency and aggregate peak heap remain unverified. Setup examples use official current client docs and the built entry exercised by SDK tests; no user-wide settings or live-user auth file is touched. Existing Vite748.59kBwarning remains. P19vision tools are unimplemented and gated.
 
-Final read-only documentation repair recheck accepts the command-versus-shared-history correction in MCP_TOOLS/ARCHITECTURE/D-053/KI-050/TESTING, reusing unchanged audit coverage. Parent reviews status-only follow-ups; product/test/build/dependency inputs remain unchanged after final checks. Final candidate scans cover30P18paths; no source finding remains deferred. Reviewed commit/publication follows.
+Final read-only documentation repair recheck accepts the command-versus-shared-history correction in MCP_TOOLS/ARCHITECTURE/D-053/KI-050/TESTING, reusing unchanged audit coverage. Parent reviews status-only follow-ups; product/test/build/dependency inputs remain unchanged after final checks. Final candidate scans cover30P18paths; no source finding remains deferred. Code `716b6728202566e64d2bb56b917041686de56f83` is published on main with exact local/remote/GitHub Git-ref SHA equality and clean boundary; all30staged blobs matched the reviewed candidate.
 
 ## P17 verification
 

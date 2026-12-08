@@ -97,10 +97,10 @@ updated: 2026-12-08
 - [x] Document all32names/inputs/examples/errors/results/batches/caps and real entry-point configs for the three clients. Actual client UIs remain unverified.
 - [x] Run `pnpm test --maxWorkers=4`, `pnpm lint`, `pnpm typecheck`, `pnpm build`, frozen install, MCP integration test, docs/path/credential checks, and inspect built package imports.
 - [x] Perform one read-only P18 source review; reproduce/fix material findings with RED→GREEN tests, then rerun final checks and full docs audit. Final correction recheck accepts command-versus-Undo/Redo wording, reusing unchanged coverage. No independent source reacceptance claimed.
-- [ ] Update task/session/handoff/Brain records, review staged hashes and publish under the existing repository authorization. Stop before P19.
+- [x] Update task/session/handoff/Brain records, review all30staged hashes and publish code716b672on main. Exact local/remote/GitHub SHA/clean boundary verified. This status-only receipt is parent-reviewed; stop before P19.
 
 ## Execution record
 
-Source review completed once; main observed two race regressions and639031byteSDKvalidation output RED, then repaired with optional daemon expectedRevision checked in queue and bounded public Transport output. D-053/KI-050/051 record the necessary additive daemon scope. Both races reject without overwriting user content; compact stdio errors retain origin and subsequent calls work. The RGBA-only opaque palette-zero case was also observed RED then repaired. Final repaired root1870tests/84files,lint278and native all-package typechecks PASS; final builds/docs/publication receipts are next. No independent postrepair source reacceptance or actual desktop-client connection claim.
+Source review completed once; main observed two race regressions and639031byteSDKvalidation output RED, then repaired with optional daemon expectedRevision checked in queue and bounded public Transport output. D-053/KI-050/051 record the necessary additive daemon scope. Both races reject without overwriting user content; compact stdio errors retain origin and subsequent calls work. The RGBA-only opaque palette-zero case was also observed RED then repaired. Final repaired root1870tests/84files,lint278,nativealltypechecks,fivebuilds/frozeninstall and built/docs checks PASS. Code716b672is published; this follow-up records the verified receipt. No independent postrepair source reacceptance or actual desktop-client connection claim.
 
 Related: [[PROMPT_PACK]], [[MCP_TOOLS]], [[ARCHITECTURE]], [[DECISIONS]], [[HANDOFF]], [[TESTING]].

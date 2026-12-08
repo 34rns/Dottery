@@ -1,12 +1,12 @@
 ---
 name: dottery-handoff
-description: P18 complete and verified; reviewed publication next; stop before P19
+description: P18 complete verified and published; stop before P19
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
 # Handoff
 
-P17 is published at code d4a00fa/status2d9e784. P18 is complete and verified on p18/mcp-core-tools, awaiting reviewed commit/publication. User authorization covers that publication; **stop before P19**. No paid services, package release, hosted deployment or client-wide configuration changes.
+P18 is complete/reviewed/verified/published at code commit `716b6728202566e64d2bb56b917041686de56f83`. Local main, remote main and GitHub Git-ref matched exactly at a clean publication boundary; all30staged blobs matched the reviewed candidate. This following status-only receipt is parent-reviewed and will be committed/pushed next. **Stop before P19**. No paid services, package release, hosted deployment or client-wide configuration changes.
 
 ## P18 result
 
@@ -18,7 +18,7 @@ One whole-source general review finished with2material findings, both mainRED→
 
 ## Next step and limitations
 
-Regenerate final candidate hashes, explicitly stage/review/commit P18, fast-forward main/push under established authorization and verify exact local/remote/GitHub SHA plus clean tree. Record publication afterward and update private continuity notes. No further feature work is authorized; P19 awaits explicit advancement.
+Commit/push this parent-reviewed status-only receipt, verify exact local/remote/GitHub SHA and clean tree, then wait. Product/test/build/dependency inputs are unchanged from the final verified code. No further feature work is authorized; P19 awaits explicit advancement.
 
 P17's110Chromiumevidence is reused for unchanged core/editor inputs. Actual Claude Desktop/Claude Code/OpenCode UI connections, HTTP deadline expiry, maximum-document/encoding latency, aggregate heap, power-loss durability and physical hardware/other engines remain unverified. Tests use temporary auth/native files, never live-user credentials. [[MCP_TOOLS]] owns exact contracts/caps/examples; [[TESTING]] records evidence.
 
