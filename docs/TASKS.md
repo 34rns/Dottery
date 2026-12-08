@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-P17 implementation/review/verification is complete on `p17/daemon-live-sync`; final1849unit/80files,110Chromium,lint268,native typechecks and five builds pass. Source finding KI-049 is repaired with observed browser RED→GREEN; final documentation re-audit accepts the candidate. Reviewed commit/publication is next. The user explicitly authorized P18 after P17; stop before P19. [[2026-12-08-p17-daemon-live-sync]], D-048–051 and [[HANDOFF]] own exact state. P18 is not implemented yet.
+P17 code commit `d4a00fa29119d19af0003ed2442fa0c6eb0a56ec` is reviewed/verified and published with exact local/remote/GitHub SHA equality. Final1849unit/80files,110Chromium,lint268,native typechecks/fivebuilds pass. Its status-only final record is being pushed before P18 implementation. The user explicitly authorized P18 after P17; P18 starts on `p18/mcp-core-tools`. Stop before P19. [[HANDOFF]] owns current state.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

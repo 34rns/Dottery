@@ -71,9 +71,11 @@ BackendGate uses an explicit URL/project when requested, otherwise probes defaul
 - [x] Write a failing app/two-page browser case. Replace direct App History with useSyncExternalStore over DocumentStore, route every commit/undo/redo through it, invalidate rendering on patches/snapshots, cancel stale previews/async work, and show connection/pending/AI origin/errors. Preserve P16 standalone downloads/recovery.
 - [x] Integrate BackendGate and File native open/save/shared project controls as needed. A shared error/disconnect prevents commits; reconnect requests a snapshot before editing. Verify actual external `ai:<name>` edits appear in the canvas and shared undo changes all clients.
 - [x] Run focused browser tests, whole lint/native typecheck/unit/build/frozen install, full Chromium without competing CPU work, built daemon/HTTP/WS probes, document parity/link/path checks and actual desktop/375px/console inspection (page-error tests; separate in-app connection unavailable).
-- [ ] One bounded whole-P17 source review; reproduce/fix material findings with meaningful regressions. Final factual documentation audit, canonical/private checkpoints, exact staged review, commit/publication under existing authorization and exact SHA/clean verification. Stop before P18.
+- [x] One bounded whole-P17 source review; reproduce/fix material findings with meaningful regressions. Final factual documentation audit, canonical/private checkpoints, exact staged review, commit/publication under existing authorization and exact SHA/clean verification. P18 was separately authorized afterward.
 
 Related: [[HANDOFF]], [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[TESTING]].
+
+Publication: reviewed46file code commit `d4a00fa29119d19af0003ed2442fa0c6eb0a56ec` matches local/remote/GitHub main. This final factual status-only record is being committed and published before P18 implementation. Parent reviews it; all agents finished. Authorized P18 follows, stop P19.
 
 ## Resumed acceptance ledger
 

@@ -6,6 +6,11 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: P17 code publication verified; authorized P18 starting
+
+- Reviewed46filecandidate committed `d4a00fa29119d19af0003ed2442fa0c6eb0a56ec`, fast-forwarded main and pushed. Exact local/remote/GitHub Git-ref SHA equality verified before this status-only closeout. The closeout doc commit/push is next, before P18 implementation. No package release/hosted deployment.
+- User authorizes P18 next, stop P19. Branch `p18/mcp-core-tools` starts from published P17. Full P18 requirements read; a four-worker startup `pnpm test` passes1849/80. Source changes are not yet claimed.
+
 ## 2026-12-08: P17 recovered and review repair verified
 
 - **Task:** resumed the named P17 session; user explicitly authorizes P18 after P17, stop before P19. Preserved completed daemon/DocumentStore work and current branch. No paid service or core algorithm change.
