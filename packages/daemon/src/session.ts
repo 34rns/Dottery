@@ -98,14 +98,19 @@ export class ProjectSession {
     };
   }
 
-  apply(command: CommandData, origin: Origin, label?: string): SessionResult {
+  apply(command: CommandData, origin: Origin, label?: string, requireUndo = false): SessionResult {
     const stagedProject = cloneProject(this.#project);
     const stagedHistory = new History(stagedProject);
     const stagedPatch = stagedHistory.execute(command, {
       ...(label === undefined ? {} : { label }),
     });
-    if (stagedPatch.changes.length > 0)
+    if (stagedPatch.changes.length > 0) {
+      if (requireUndo && stagedHistory.undoCount === 0)
+        throw new RangeError(
+          "This import exceeds the Undo history limit. Use a smaller image or project.",
+        );
       createSnapshotMessage(stagedProject, this.projectId, this.#revision + 1, stagedHistory);
+    }
     const patch = this.history.execute(command, { ...(label === undefined ? {} : { label }) });
     return this.finish(patch, origin);
   }

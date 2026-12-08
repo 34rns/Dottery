@@ -380,3 +380,31 @@ test("applying reference swatches appends exact colors without replacing the pro
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect(await palette()).toEqual(before);
 });
+
+test("the reference chooser opens a GIF as one reference and retains its original bytes", async ({
+  page,
+}) => {
+  const bytes = await readFile(new URL("../../../samples/courier-walk.gif", import.meta.url));
+  await page.goto("/?fixture=drawing&zoom=16");
+  await expect(page.getByTestId("sprite-canvas")).toHaveAttribute("data-zoom", "16");
+  const menu = page.getByRole("navigation", { name: "Application menu" });
+  await menu.getByText("File", { exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await menu.getByRole("button", { name: "Add reference", exact: true }).click();
+  await (await chooser).setFiles({ name: "GIF study.gif", mimeType: "image/gif", buffer: bytes });
+  const panel = page.getByRole("region", { name: "References dock", exact: true });
+  await expect(panel.getByText("GIF study", { exact: true })).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Make palette from reference", exact: true }),
+  ).toBeEnabled();
+  const assist = page.getByRole("region", { name: "Reference assist dock", exact: true });
+  await assist
+    .getByRole("button", { name: "Create draft layer", exact: true })
+    .click({ timeout: 5000 });
+  const saved = await saveNativeStudy(page);
+  const reference = saved.sprites[0]?.references?.[0];
+  expect(reference?.sourceInfo.mime).toBe("image/gif");
+  expect(Buffer.from(saved.assets?.[reference?.assetId ?? ""]?.bytes ?? [])).toEqual(bytes);
+  expect(saved.sprites[0]?.frames).toHaveLength(1);
+  expect(saved.sprites[0]?.layers.some(({ name }) => name === "Draft (from ref)")).toBe(true);
+});

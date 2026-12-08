@@ -22,7 +22,7 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 const exec = promisify(execFile);
 beforeAll(async () => {
   const compiler = join(root, "node_modules/typescript/bin/tsc");
-  for (const packageName of ["core", "mcp"])
+  for (const packageName of ["core", "daemon", "mcp"])
     await exec(
       process.execPath,
       [compiler, "--project", `packages/${packageName}/tsconfig.build.json`],
@@ -69,8 +69,8 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
   try {
     await client.connect(transport);
     expect(client.getServerVersion()?.name).toBe("dottery");
-    expect((await client.listTools()).tools.map((tool) => tool.name)).toContain(
-      "dottery_apply_operations",
+    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(
+      expect.arrayContaining(["dottery_apply_operations", "dottery_add_reference"]),
     );
     expect((await client.listPrompts()).prompts).toHaveLength(4);
     expect((await client.readResource({ uri: "dottery://playbook" })).contents[0]).toMatchObject({
@@ -226,6 +226,17 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
     expect(
       Array.from(deserializeProject(helperState.snapshot).sprites[0]?.cels[0]?.buffer.data ?? []),
     ).toEqual(Array(36).fill(0));
+    const largeBase64 = await client.callTool({
+      name: "dottery_add_reference",
+      arguments: {
+        project_id: "project",
+        sprite_id: "sprite",
+        source: { base64: "!".repeat(10 * 1024 * 1024), mime: "image/png" },
+      },
+    });
+    expect(largeBase64.isError).toBe(true);
+    expect(JSON.stringify(largeBase64.content)).toContain("canonical base64");
+    expect((await client.listTools()).tools).toHaveLength(72);
     expect(
       JSON.stringify([opened, edited, text, preview, changes, exported, stderr]),
     ).not.toContain(daemon.token);

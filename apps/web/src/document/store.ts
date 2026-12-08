@@ -7,6 +7,7 @@ import {
   serializeCommand,
 } from "@dottery/core/commands";
 import type { HistoryState, Origin } from "@dottery/daemon/protocol";
+import { createInboxConnection, type InboxConnection } from "./inbox.js";
 import {
   boundedId,
   daemonBaseUrl,
@@ -30,6 +31,7 @@ export interface DocumentState {
 }
 
 export interface DocumentStore {
+  inbox?: InboxConnection;
   getState(): DocumentState;
   subscribe(listener: () => void): () => void;
   execute(command: CommandData, label: string): void;
@@ -151,6 +153,7 @@ export async function connectDaemonStoreWithSignal(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   let pending: { id: string; revision: number } | undefined;
+  let adopting = false;
   let sequence = 0;
   const clientId = crypto.randomUUID();
   let resolveInitial: (store: DocumentStore) => void, rejectInitial: (cause: Error) => void;
@@ -183,7 +186,7 @@ export async function connectDaemonStoreWithSignal(
   function disconnect(message: string): void {
     if (closed) return;
     clearDeadline();
-    const uncertain = pending !== undefined;
+    const uncertain = pending !== undefined || adopting;
     pending = undefined;
     awaitingSnapshot = true;
     const current = socket;
@@ -299,7 +302,7 @@ export async function connectDaemonStoreWithSignal(
             lastPatch: undefined,
             mode: "daemon",
             status: "ready",
-            pending: pending !== undefined,
+            pending: pending !== undefined || adopting,
             origin: state?.origin ?? null,
             error: null,
           };
@@ -346,7 +349,7 @@ export async function connectDaemonStoreWithSignal(
       socket?.readyState !== 1
     )
       throw new Error("The shared document is not ready. Wait for connection and sync.");
-    if (pending) throw new Error("Wait for the pending edit to be acknowledged.");
+    if (state.pending || adopting) throw new Error("Wait for the pending edit to be acknowledged.");
     if (label !== undefined && (!label.trim() || label.length > 256))
       throw new Error("Invalid command label.");
     const requestId = `${clientId}:${++sequence}`;
@@ -369,7 +372,34 @@ export async function connectDaemonStoreWithSignal(
       throw cause;
     }
   }
+  const inbox = createInboxConnection(base, projectId);
   const store: DocumentStore = {
+    inbox: {
+      list: inbox.list,
+      async adopt(itemId, spriteId, mode, expectedRevision, signal) {
+        if (
+          closed ||
+          adopting ||
+          state?.status !== "ready" ||
+          state.pending ||
+          state.revision !== expectedRevision
+        )
+          throw new Error("Wait for the shared project to sync before adopting an image.");
+        adopting = true;
+        update({ pending: true, error: null });
+        try {
+          const reply = await inbox.adopt(itemId, spriteId, mode, expectedRevision, signal);
+          if (!closed && state.revision < reply.revision) {
+            highWater = Math.max(highWater, reply.revision);
+            if (state.status === "ready") resync("Confirming the Inbox edit…");
+          }
+          return reply;
+        } finally {
+          adopting = false;
+          if (!closed) update({ pending: pending !== undefined });
+        }
+      },
+    },
     getState() {
       if (!state) throw new Error("The daemon snapshot is not ready.");
       return state;

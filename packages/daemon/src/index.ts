@@ -11,6 +11,6 @@ export type {
   ServerMessage,
   SnapshotMessage,
 } from "./protocol.js";
-export { decodeReferenceImage } from "./reference-image.js";
+export { decodeReferenceImage, decodeReferenceSource } from "./reference-image.js";
 export type { DaemonHandle, StartDaemonOptions } from "./server.js";
 export { startDaemon } from "./server.js";

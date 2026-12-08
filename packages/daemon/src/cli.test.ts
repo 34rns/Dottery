@@ -14,12 +14,13 @@ test("CLI accepts only bounded loopback, port, config and exact origin flags", (
       "http://127.0.0.1:5173",
     ]),
   ).toEqual({
+    watchInbox: true,
     host: "::1",
     port: 7434,
     configPath: "test.json",
     allowedOrigins: ["http://127.0.0.1:5173"],
   });
-  expect(parseDaemonArgs([])).toEqual({});
+  expect(parseDaemonArgs([])).toEqual({ watchInbox: true });
   for (const args of [
     ["--unknown"],
     ["--port"],

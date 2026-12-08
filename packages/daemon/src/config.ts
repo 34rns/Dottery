@@ -11,12 +11,27 @@ export const MAX_NATIVE_BYTES = 128 * 1024 * 1024;
 export const MAX_SNAPSHOT_BYTES = 128 * 1024 * 1024;
 export const MAX_OUTGOING_PATCH_BYTES = 1024 * 1024;
 
-const configSchema = z.strictObject({ token: z.string().regex(/^[0-9a-f]{64}$/) });
+const MAX_CONFIG_BYTES = 64 * 1024;
+const configPathSchema = z
+  .string()
+  .max(4096)
+  .refine((value) => value.trim().length > 0 && !value.includes("\0"));
+export const referenceConfigSchema = z.strictObject({
+  watchInbox: z.boolean().optional(),
+  inboxPath: configPathSchema.optional(),
+  referenceRoots: z.array(configPathSchema).max(32).optional(),
+});
+
+const configSchema = referenceConfigSchema.extend({ token: z.string().regex(/^[0-9a-f]{64}$/) });
 
 export type DaemonConfig = z.infer<typeof configSchema>;
 
 export function defaultConfigPath(): string {
   return join(process.env.APPDATA ?? join(homedir(), ".config"), "dottery", "daemon.json");
+}
+
+export function defaultInboxPath(): string {
+  return join(homedir(), "Dottery", "inbox");
 }
 
 export function validateHost(host: string): string {
@@ -79,9 +94,9 @@ export async function loadOrCreateConfig(
     const file = await open(path, "r");
     let config: DaemonConfig;
     try {
-      const bytes = Buffer.alloc(1025);
+      const bytes = Buffer.alloc(MAX_CONFIG_BYTES + 1);
       const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
-      if (bytesRead > 1024) throw new Error("Config exceeds 1 KiB");
+      if (bytesRead > MAX_CONFIG_BYTES) throw new Error("Config exceeds 64 KiB");
       config = configSchema.parse(JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")));
     } finally {
       await file.close();

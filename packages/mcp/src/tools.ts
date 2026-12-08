@@ -43,6 +43,7 @@ import { type DaemonClient, MAX_COMMAND_BYTES } from "./daemon-client.js";
 import { compactToolError } from "./errors.js";
 import { registerHelperTools } from "./helper-tools.js";
 import { registerPrompts } from "./prompts.js";
+import { registerReferenceTools } from "./reference-tools.js";
 
 export const MAX_RESULT_BYTES = 1024 * 1024;
 export const MAX_EXPORT_BYTES = 256 * 1024;
@@ -95,8 +96,20 @@ const mutationSchema = z.object({
   resync: z.boolean().optional(),
 });
 const projectPath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}`;
-type View = { project: Project; revision: number; pending: boolean };
-type Edit = { command: CommandData; details?: Record<string, unknown> };
+export type View = { project: Project; revision: number; pending: boolean };
+export type Edit = {
+  command: CommandData;
+  details?: Record<string, unknown>;
+  content?: CallToolResult["content"];
+};
+export type RegisterTool = <S extends z.ZodRawShape>(
+  toolName: string,
+  description: string,
+  shape: S,
+  handler: (args: z.infer<z.ZodObject<S>>) => Promise<CallToolResult>,
+  readOnly?: boolean,
+  outputSchema?: z.ZodType,
+) => void;
 
 function validated(input: unknown): CommandData {
   const command = createCommand(input);
@@ -270,12 +283,12 @@ export function registerTools(
   const edit = async (
     projectId: string,
     label: string,
-    build: (project: Project) => Edit,
+    build: (project: Project) => Edit | Promise<Edit>,
   ): Promise<CallToolResult> => {
     if (batch && batch.projectId !== projectId)
       throw new Error("A batch is open for another project; end_batch for that project first");
     const current = await view(projectId);
-    const { command: input, details } = build(current.project);
+    const { command: input, details, content } = await build(current.project);
     const command = validated(input);
     if (batch) {
       const commands = [...batch.commands, command];
@@ -293,23 +306,29 @@ export function registerTools(
         throw new Error("Batch exceeds 1 MiB; end this batch before adding more operations");
       batch.history.execute(command);
       batch.commands = commands;
-      return result({
-        project_id: projectId,
-        revision: batch.revision,
-        pending: true,
-        queued: commands.length,
-        changed: false,
-        ...details,
-      });
+      return result(
+        {
+          project_id: projectId,
+          revision: batch.revision,
+          pending: true,
+          queued: commands.length,
+          changed: false,
+          ...details,
+        },
+        content,
+      );
     }
     const output = await post(projectId, command, label, current.revision);
-    return result({
-      project_id: projectId,
-      revision: output.revision,
-      changed: output.resync === true || output.patch !== null,
-      history: output.history,
-      ...details,
-    });
+    return result(
+      {
+        project_id: projectId,
+        revision: output.revision,
+        changed: output.resync === true || output.patch !== null,
+        history: output.history,
+        ...details,
+      },
+      content,
+    );
   };
   const register = <S extends z.ZodRawShape>(
     toolName: string,
@@ -317,14 +336,16 @@ export function registerTools(
     shape: S,
     handler: (args: z.infer<z.ZodObject<S>>) => Promise<CallToolResult>,
     readOnly = false,
+    outputSchema?: z.ZodType,
   ) => {
     const schema = z.strictObject(shape);
-    server.registerTool<z.ZodRawShape, typeof schema>(
+    server.registerTool<z.ZodType, typeof schema>(
       `dottery_${toolName}`,
       {
         title: toolName.replaceAll("_", " "),
         description: `${description} Pixel edits use integer cel-local coordinates: top-left origin, x right, y down. Vision reads use the coordinate space specified above. Returns compact JSON with ai origin and committed revision; pending means no daemon edit yet.`,
         inputSchema: schema,
+        ...(outputSchema === undefined ? {} : { outputSchema }),
         annotations: {
           readOnlyHint: readOnly,
           destructiveHint: !readOnly,
@@ -1207,6 +1228,18 @@ export function registerTools(
   );
   registerHelperTools({ register, view, edit, result, pixelColor });
   registerPrompts(server, view);
+  registerReferenceTools(server, {
+    client,
+    origin,
+    register,
+    view,
+    edit,
+    result,
+    requireNoBatch() {
+      if (batch)
+        throw new Error("Call end_batch before adding a reference or adopting an inbox item");
+    },
+  });
   const exportFields = {
     scale: z.number().int().min(1).max(2048).optional(),
     frames: z.array(index).min(1).max(512).optional(),

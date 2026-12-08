@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E4 verified; E5 MCP reference tools and inbox next
+description: E5 verified; E6 make-from-reference workflows next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
@@ -12,7 +12,9 @@ E1 is verified at `2d8c8ad`: version-2 model/snapshot/ZIP, deduplicated SHA-256 
 
 E2 is verified at `99ec3c1` (2,304 coverage tests, 98.37% core lines, lint, native typecheck, five builds, exact MCP schemas and built raw-AddReference/PNG/Undo). MCP has 61 tools and 52 raw leaf descriptors.
 
-E3 is verified at `3aefc8d` (2,319 coverage tests, 125 Chromium, all root gates). E4 reference assist is reviewed and verified: 2,346 tests in 110 files (98.35% core lines), four focused Chromium assist flows, 31 focused unit/panel cases, lint, native typecheck, five builds and exact MCP schemas. Desktop capture inspected. E4 repairs cover safe large-project Undo, bounded high-color previews, RGBA palette appends, guide-free comparison and preserving the painting target. E5 MCP reference tools and inbox is next. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
+E3 is verified at `3aefc8d` (2,319 coverage tests, 125 Chromium, all root gates). E4 reference assist is verified at `f5a32d6`: 2,346 tests in 110 files (98.35% core lines), four focused Chromium flows, lint, typecheck, five builds and exact MCP schemas. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
+
+E5 reference intake, watched Inbox and 11 new MCP tools are reviewed and verified: 2,394 coverage tests in 114 files (98.35% core lines), 131 Chromium tests, lint/typecheck/five builds, frozen install, 72 exact MCP schemas and a fresh Windows tarball with real GIF adoption and shared Undo. The desktop Inbox capture was inspected. The next authorized task is E6, make-from-reference workflows; verify and review it before E7. Use `pnpm test:coverage --maxWorkers=4`, `pnpm lint`, `pnpm typecheck`, `pnpm build` and `node scripts/check-mcp-contract.mjs` for the root gates. No additional user approval is needed to advance through the pack in order.
 
 ## Published product baseline
 
@@ -21,7 +23,7 @@ E3 is verified at `3aefc8d` (2,319 coverage tests, 125 Chromium, all root gates)
 - P22 `132528af53d883d8a186cf86c45ffc601c953072`: quality gates, properties, manual/MCP browser workflows and [passing hosted Ubuntu CI](https://github.com/34rns/Dottery/actions/runs/48041299702).
 - P23 `184dd57851eb581fc001cc4d41ace466f098203d`: Aseprite conversion, MIT license, `dottery-0.1.0.tgz`, and Courier Crossing sample. [Hosted Ubuntu CI](https://github.com/34rns/Dottery/actions/runs/48043280283) passed and uploaded `dottery-local` and `test-reports`. P24 uses these exact application/test inputs.
 
-## Verification
+## Published baseline verification
 
 - `pnpm test:coverage --maxWorkers=4`: 2,203 passing tests in 98 files; core 98.39% lines, 96.63% statements, 99.63% functions and 93.67% branches.
 - `pnpm lint`: 312 checked files. `pnpm typecheck` and `pnpm build`: all five workspaces pass. The Vite main-chunk warning persists.

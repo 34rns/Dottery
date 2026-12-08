@@ -1,4 +1,4 @@
-.new-sprite-dialog {
+:is(.new-sprite-dialog, .reference-inbox-dialog) {
   width: min(380px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   overflow: auto;
@@ -8,7 +8,7 @@
   border-radius: 5px;
   padding: 16px;
 }
-.new-sprite-dialog::backdrop {
+:is(.new-sprite-dialog, .reference-inbox-dialog)::backdrop {
   background: #0009;
 }
 .new-sprite-dialog form,
@@ -48,6 +48,51 @@
 }
 .new-sprite-dialog [role="alert"] {
   color: var(--text);
+  border-left: 2px solid var(--accent);
+  padding-left: 8px;
+}
+
+.reference-inbox-dialog {
+  width: min(440px, calc(100vw - 24px));
+}
+.reference-inbox-dialog header,
+.reference-inbox-dialog li fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.reference-inbox-dialog header {
+  justify-content: space-between;
+}
+.reference-inbox-dialog h2 {
+  font-size: 16px;
+}
+.reference-inbox-dialog ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.reference-inbox-dialog li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: baseline;
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.reference-inbox-dialog li fieldset {
+  grid-column: 1 / -1;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+.reference-inbox-dialog button {
+  border-color: var(--border);
+  padding: 7px 10px;
+}
+.reference-inbox-dialog [role="alert"] {
   border-left: 2px solid var(--accent);
   padding-left: 8px;
 }

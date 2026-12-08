@@ -19,7 +19,11 @@
           "pattern": "^#?(?:[\\da-f]{3}|[\\da-f]{4}|[\\da-f]{6}|[\\da-f]{8})$"
         }
       },
-      "required": ["project_id", "palette_id", "color"],
+      "required": [
+        "project_id",
+        "palette_id",
+        "color"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -51,7 +55,10 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id"],
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -84,7 +91,10 @@
         "type": {
           "default": "image",
           "type": "string",
-          "enum": ["image", "group"]
+          "enum": [
+            "image",
+            "group"
+          ]
         },
         "parent_id": {
           "type": "string",
@@ -97,7 +107,278 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "layer_id", "name"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer_id",
+        "name"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_add_reference": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "base64": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 22369624
+                },
+                "mime": {
+                  "type": "string",
+                  "enum": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp",
+                    "image/gif"
+                  ]
+                }
+              },
+              "required": [
+                "base64",
+                "mime"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "placement": {
+          "default": "below",
+          "type": "string",
+          "enum": [
+            "below",
+            "above",
+            "side"
+          ]
+        },
+        "fit": {
+          "default": "contain",
+          "type": "string",
+          "enum": [
+            "contain",
+            "cover",
+            "pixel-match"
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "source"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "changed": {
+          "type": "boolean",
+          "const": true
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "palette": {
+          "maxItems": 256,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{8}$"
+          }
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "changed",
+        "width",
+        "height",
+        "palette",
+        "reference_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_adopt_inbox_item": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "item_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "asSprite",
+            "asReference"
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "item_id",
+        "mode"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "changed": {
+          "type": "boolean",
+          "const": true
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "palette": {
+          "maxItems": 256,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{8}$"
+          }
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "item_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "asSprite",
+            "asReference"
+          ]
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "changed",
+        "width",
+        "height",
+        "item_id",
+        "mode"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -190,12 +471,18 @@
                 "additionalProperties": {}
               }
             },
-            "required": ["type", "params"],
+            "required": [
+              "type",
+              "params"
+            ],
             "additionalProperties": false
           }
         }
       },
-      "required": ["project_id", "operations"],
+      "required": [
+        "project_id",
+        "operations"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -248,7 +535,12 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "selection": {
@@ -273,7 +565,12 @@
               "maxLength": 699052
             }
           },
-          "required": ["width", "height", "encoding", "data"],
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
           "additionalProperties": false
         },
         "ramp_colors": {
@@ -295,7 +592,13 @@
           }
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "ramp_colors"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "ramp_colors"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -316,7 +619,10 @@
           "maxLength": 256
         }
       },
-      "required": ["project_id", "label"],
+      "required": [
+        "project_id",
+        "label"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -370,7 +676,12 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -406,7 +717,12 @@
           "maximum": 4096
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -461,12 +777,20 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "axis": {
           "type": "string",
-          "enum": ["x", "y"]
+          "enum": [
+            "x",
+            "y"
+          ]
         },
         "limit": {
           "default": 4096,
@@ -475,7 +799,11 @@
           "maximum": 4096
         }
       },
-      "required": ["project_id", "sprite_id", "axis"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "axis"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -528,7 +856,12 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "selection": {
@@ -553,7 +886,12 @@
               "maxLength": 699052
             }
           },
-          "required": ["width", "height", "encoding", "data"],
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
           "additionalProperties": false
         },
         "neighbors": {
@@ -570,7 +908,12 @@
           ]
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -623,7 +966,222 @@
           "maximum": 8192
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "x", "y", "width", "height"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_compare_to_reference": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2047
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2047
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "reference_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean",
+          "const": false
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2047
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2047
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "mean_distance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "similarity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "worst_regions": {
+          "maxItems": 5,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2047
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2047
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2048
+              },
+              "distance": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "width",
+              "height",
+              "distance"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "pending",
+        "changed",
+        "reference_id",
+        "frame",
+        "region",
+        "mean_distance",
+        "similarity",
+        "worst_regions"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -678,11 +1236,19 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["project_id", "sprite_id"],
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -709,7 +1275,10 @@
         },
         "colorMode": {
           "type": "string",
-          "enum": ["rgba", "indexed"]
+          "enum": [
+            "rgba",
+            "indexed"
+          ]
         },
         "palette_id": {
           "type": "string",
@@ -722,7 +1291,13 @@
           "maxLength": 256
         }
       },
-      "required": ["project_id", "width", "height", "colorMode", "palette_id"],
+      "required": [
+        "project_id",
+        "width",
+        "height",
+        "colorMode",
+        "palette_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -758,7 +1333,10 @@
           "maximum": 16
         }
       },
-      "required": ["project_id", "sprite_id"],
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -796,7 +1374,11 @@
         "direction": {
           "default": "forward",
           "type": "string",
-          "enum": ["forward", "reverse", "pingpong"]
+          "enum": [
+            "forward",
+            "reverse",
+            "pingpong"
+          ]
         },
         "repeat": {
           "default": 0,
@@ -805,7 +1387,13 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "name", "from", "to"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "name",
+        "from",
+        "to"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -863,7 +1451,12 @@
                   "maximum": 2048
                 }
               },
-              "required": ["x", "y", "width", "height"],
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
               "additionalProperties": false
             }
           },
@@ -907,7 +1500,12 @@
                   "maximum": 2048
                 }
               },
-              "required": ["x", "y", "width", "height"],
+              "required": [
+                "x",
+                "y",
+                "width",
+                "height"
+              ],
               "additionalProperties": false
             }
           },
@@ -920,7 +1518,12 @@
           "maximum": 4096
         }
       },
-      "required": ["project_id", "sprite_id", "before", "after"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "before",
+        "after"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -973,7 +1576,12 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "selection": {
@@ -998,12 +1606,22 @@
               "maxLength": 699052
             }
           },
-          "required": ["width", "height", "encoding", "data"],
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
           "additionalProperties": false
         },
         "pattern": {
           "type": "string",
-          "enum": ["bayer2", "bayer4", "bayer8", "checker"]
+          "enum": [
+            "bayer2",
+            "bayer4",
+            "bayer8",
+            "checker"
+          ]
         },
         "colors": {
           "type": "array",
@@ -1046,7 +1664,14 @@
           "maximum": 1
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "pattern", "colors"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "pattern",
+        "colors"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1200,7 +1825,16 @@
           }
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "x", "y", "rows", "legend"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "x",
+        "y",
+        "rows",
+        "legend"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1267,7 +1901,17 @@
           "description": "Exact hex RGBA or existing palette index; indexed hex must already exist in the palette"
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "x1", "y1", "x2", "y2", "color"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "color"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1317,7 +1961,10 @@
                 "maximum": 1000000
               }
             },
-            "required": ["x", "y"],
+            "required": [
+              "x",
+              "y"
+            ],
             "additionalProperties": false
           }
         },
@@ -1336,7 +1983,14 @@
           "description": "Exact hex RGBA or existing palette index; indexed hex must already exist in the palette"
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "points", "color"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "points",
+        "color"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1472,7 +2126,15 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "frames", "dx", "dy"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "frames",
+        "dx",
+        "dy"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1503,7 +2165,11 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "frame"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "frame"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1519,7 +2185,9 @@
           "description": "Explicit daemon project ID from list_projects/open_project"
         }
       },
-      "required": ["project_id"],
+      "required": [
+        "project_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1598,7 +2266,10 @@
           "additionalProperties": false
         }
       },
-      "required": ["project_id", "sprite_id"],
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1667,7 +2338,10 @@
           "additionalProperties": false
         }
       },
-      "required": ["project_id", "sprite_id"],
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1734,7 +2408,13 @@
             },
             "layout": {
               "type": "string",
-              "enum": ["horizontal", "vertical", "grid", "packed", "by-tag"]
+              "enum": [
+                "horizontal",
+                "vertical",
+                "grid",
+                "packed",
+                "by-tag"
+              ]
             },
             "columns": {
               "type": "integer",
@@ -1748,13 +2428,19 @@
             },
             "metadata": {
               "type": "string",
-              "enum": ["array", "hash"]
+              "enum": [
+                "array",
+                "hash"
+              ]
             }
           },
           "additionalProperties": false
         }
       },
-      "required": ["project_id", "sprite_id"],
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1809,7 +2495,12 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "color": {
@@ -1833,7 +2524,11 @@
           "maximum": 4096
         }
       },
-      "required": ["project_id", "sprite_id", "color"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "color"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1900,7 +2595,15 @@
           "type": "boolean"
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "x", "y", "color"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "x",
+        "y",
+        "color"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -1948,7 +2651,12 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2000,12 +2708,20 @@
         },
         "kind": {
           "type": "string",
-          "enum": ["character", "tile", "icon", "ui-button"]
+          "enum": [
+            "character",
+            "tile",
+            "icon",
+            "ui-button"
+          ]
         },
         "colorMode": {
           "default": "rgba",
           "type": "string",
-          "enum": ["rgba", "indexed"]
+          "enum": [
+            "rgba",
+            "indexed"
+          ]
         },
         "name": {
           "type": "string",
@@ -2076,11 +2792,19 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         }
       },
-      "required": ["project_id", "sprite_id"],
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2101,7 +2825,10 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "revision"],
+      "required": [
+        "project_id",
+        "revision"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2122,7 +2849,215 @@
           "maxLength": 128
         }
       },
-      "required": ["project_id", "palette_id"],
+      "required": [
+        "project_id",
+        "palette_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_get_reference_info": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "reference_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean",
+          "const": false
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reference": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "assetId": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "x": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "y": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "scale": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 2048
+            },
+            "rotation": {
+              "type": "number",
+              "enum": [
+                0,
+                90,
+                180,
+                270
+              ]
+            },
+            "flipH": {
+              "type": "boolean"
+            },
+            "flipV": {
+              "type": "boolean"
+            },
+            "opacity": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "placement": {
+              "type": "string",
+              "enum": [
+                "below",
+                "above",
+                "side"
+              ]
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "tintMode": {
+              "type": "string",
+              "enum": [
+                "none",
+                "grayscale",
+                "posterize"
+              ]
+            },
+            "sourceInfo": {
+              "type": "object",
+              "properties": {
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16384
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 16384
+                },
+                "mime": {
+                  "type": "string",
+                  "enum": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp",
+                    "image/gif"
+                  ]
+                },
+                "hash": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                }
+              },
+              "required": [
+                "width",
+                "height",
+                "mime",
+                "hash"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "assetId",
+            "x",
+            "y",
+            "scale",
+            "rotation",
+            "flipH",
+            "flipV",
+            "opacity",
+            "placement",
+            "locked",
+            "visible",
+            "sourceInfo"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "pending",
+        "changed",
+        "reference_id",
+        "reference"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2174,7 +3109,14 @@
           "maximum": 2048
         }
       },
-      "required": ["project_id", "sprite_id", "x", "y", "width", "height"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2195,7 +3137,10 @@
           "maxLength": 128
         }
       },
-      "required": ["project_id", "sprite_id"],
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2237,7 +3182,11 @@
         "fit": {
           "default": "contain",
           "type": "string",
-          "enum": ["none", "contain", "stretch"]
+          "enum": [
+            "none",
+            "contain",
+            "stretch"
+          ]
         },
         "quantize": {
           "default": false,
@@ -2256,7 +3205,70 @@
           "maximum": 1000000
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_list_inbox": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 128,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16777216
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "size"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "changed": {
+          "type": "boolean",
+          "const": false
+        }
+      },
+      "required": [
+        "items",
+        "origin",
+        "changed"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2265,6 +3277,202 @@
     "inputSchema": {
       "type": "object",
       "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_list_references": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean",
+          "const": false
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "assetId": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "x": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "y": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "scale": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 2048
+              },
+              "rotation": {
+                "type": "number",
+                "enum": [
+                  0,
+                  90,
+                  180,
+                  270
+                ]
+              },
+              "flipH": {
+                "type": "boolean"
+              },
+              "flipV": {
+                "type": "boolean"
+              },
+              "opacity": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "placement": {
+                "type": "string",
+                "enum": [
+                  "below",
+                  "above",
+                  "side"
+                ]
+              },
+              "locked": {
+                "type": "boolean"
+              },
+              "visible": {
+                "type": "boolean"
+              },
+              "tintMode": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "grayscale",
+                  "posterize"
+                ]
+              },
+              "sourceInfo": {
+                "type": "object",
+                "properties": {
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16384
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16384
+                  },
+                  "mime": {
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp",
+                      "image/gif"
+                    ]
+                  },
+                  "hash": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                },
+                "required": [
+                  "width",
+                  "height",
+                  "mime",
+                  "hash"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "assetId",
+              "x",
+              "y",
+              "scale",
+              "rotation",
+              "flipH",
+              "flipV",
+              "opacity",
+              "placement",
+              "locked",
+              "visible",
+              "sourceInfo"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "pending",
+        "changed",
+        "references"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2317,7 +3525,12 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "selection": {
@@ -2342,15 +3555,29 @@
               "maxLength": 699052
             }
           },
-          "required": ["width", "height", "encoding", "data"],
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
           "additionalProperties": false
         },
         "axis": {
           "type": "string",
-          "enum": ["x", "y"]
+          "enum": [
+            "x",
+            "y"
+          ]
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "axis"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "axis"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2365,7 +3592,9 @@
           "maxLength": 4096
         }
       },
-      "required": ["path"],
+      "required": [
+        "path"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2418,7 +3647,12 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "selection": {
@@ -2443,7 +3677,12 @@
               "maxLength": 699052
             }
           },
-          "required": ["width", "height", "encoding", "data"],
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
           "additionalProperties": false
         },
         "color": {
@@ -2462,7 +3701,11 @@
         "mode": {
           "default": "outer",
           "type": "string",
-          "enum": ["inner", "outer", "both"]
+          "enum": [
+            "inner",
+            "outer",
+            "both"
+          ]
         },
         "neighbors": {
           "default": 4,
@@ -2478,7 +3721,13 @@
           ]
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "color"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "color"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2529,7 +3778,15 @@
           "maximum": 1000000
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "source_sprite_id", "x", "y"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "source_sprite_id",
+        "x",
+        "y"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2582,7 +3839,12 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "selection": {
@@ -2607,7 +3869,12 @@
               "maxLength": 699052
             }
           },
-          "required": ["width", "height", "encoding", "data"],
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
           "additionalProperties": false
         },
         "from": {
@@ -2637,7 +3904,14 @@
           ]
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "from", "to"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "from",
+        "to"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2653,7 +3927,292 @@
           "description": "Explicit daemon project ID from list_projects/open_project"
         }
       },
-      "required": ["project_id"],
+      "required": [
+        "project_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_reference_palette": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "max_colors": {
+          "default": 16,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "reference_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean",
+          "const": false
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "colors": {
+          "maxItems": 256,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{8}$"
+          }
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "pending",
+        "changed",
+        "reference_id",
+        "colors"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_reference_pixelate": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "colors": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 256
+        },
+        "method": {
+          "default": "nearest",
+          "type": "string",
+          "enum": [
+            "nearest",
+            "box",
+            "median"
+          ]
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "layer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "frame": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "layer",
+            "frame"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "reference_id",
+        "width",
+        "height"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "queued": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "history": {
+          "type": "object",
+          "properties": {
+            "undoCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "redoCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "undoLabel": {
+              "type": "string"
+            },
+            "redoLabel": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "undoCount",
+            "redoCount"
+          ],
+          "additionalProperties": false
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "nearest",
+            "box",
+            "median"
+          ]
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "layer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "frame": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "layer",
+            "frame"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "changed",
+        "reference_id",
+        "width",
+        "height",
+        "method"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2680,7 +4239,116 @@
           "description": "Exact layer ID, not its display name"
         }
       },
-      "required": ["project_id", "sprite_id", "layer"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_remove_reference": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "reference_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "queued": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "history": {
+          "type": "object",
+          "properties": {
+            "undoCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "redoCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "undoLabel": {
+              "type": "string"
+            },
+            "redoLabel": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "undoCount",
+            "redoCount"
+          ],
+          "additionalProperties": false
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "changed",
+        "reference_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2712,7 +4380,12 @@
           "maxLength": 256
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "name"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "name"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2748,7 +4421,11 @@
           "maximum": 2048
         }
       },
-      "required": ["project_id", "sprite_id", "frames"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "frames"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2796,7 +4473,11 @@
           "maximum": 2048
         }
       },
-      "required": ["project_id", "sprite_id", "frame"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "frame"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2851,7 +4532,12 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "scale": {
@@ -2874,7 +4560,140 @@
           "maximum": 2048
         }
       },
-      "required": ["project_id", "sprite_id"],
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_render_reference_compare": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "scale": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2048
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "side-by-side",
+            "overlay",
+            "flicker-strip"
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "reference_id",
+        "layout"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean",
+          "const": false
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "side-by-side",
+            "overlay",
+            "flicker-strip"
+          ]
+        },
+        "scale": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "pending",
+        "changed",
+        "reference_id",
+        "frame",
+        "layout",
+        "scale",
+        "width",
+        "height"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2935,7 +4754,14 @@
           "description": "Exact hex RGBA or existing palette index; indexed hex must already exist in the palette"
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "from", "to"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "from",
+        "to"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2956,7 +4782,9 @@
           "maxLength": 4096
         }
       },
-      "required": ["project_id"],
+      "required": [
+        "project_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2987,7 +4815,12 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "frame", "duration_ms"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "frame",
+        "duration_ms"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -3026,10 +4859,22 @@
         },
         "blend_mode": {
           "type": "string",
-          "enum": ["normal", "multiply", "screen", "overlay", "add", "subtract", "erase"]
+          "enum": [
+            "normal",
+            "multiply",
+            "screen",
+            "overlay",
+            "add",
+            "subtract",
+            "erase"
+          ]
         }
       },
-      "required": ["project_id", "sprite_id", "layer"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -3074,7 +4919,11 @@
           }
         }
       },
-      "required": ["project_id", "palette_id", "colors"],
+      "required": [
+        "project_id",
+        "palette_id",
+        "colors"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -3138,12 +4987,22 @@
                 "description": "Exact hex RGBA or existing palette index; indexed hex must already exist in the palette"
               }
             },
-            "required": ["x", "y", "color"],
+            "required": [
+              "x",
+              "y",
+              "color"
+            ],
             "additionalProperties": false
           }
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "pixels"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "pixels"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -3196,7 +5055,12 @@
               "maximum": 2048
             }
           },
-          "required": ["x", "y", "width", "height"],
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
           "additionalProperties": false
         },
         "selection": {
@@ -3221,7 +5085,12 @@
               "maxLength": 699052
             }
           },
-          "required": ["width", "height", "encoding", "data"],
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
           "additionalProperties": false
         },
         "direction": {
@@ -3256,7 +5125,14 @@
           }
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "direction", "ramp"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "direction",
+        "ramp"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -3286,7 +5162,12 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -3326,7 +5207,14 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame", "from", "to"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "from",
+        "to"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -3342,7 +5230,168 @@
           "description": "Explicit daemon project ID from list_projects/open_project"
         }
       },
-      "required": ["project_id"],
+      "required": [
+        "project_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_update_reference": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "x": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "y": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "scale": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2048
+        },
+        "rotation": {
+          "type": "number",
+          "enum": [
+            0,
+            90,
+            180,
+            270
+          ]
+        },
+        "flip_h": {
+          "type": "boolean"
+        },
+        "flip_v": {
+          "type": "boolean"
+        },
+        "tint_mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "grayscale",
+            "posterize"
+          ]
+        },
+        "placement": {
+          "type": "string",
+          "enum": [
+            "below",
+            "above",
+            "side"
+          ]
+        },
+        "opacity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "reference_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "pattern": "^ai:[A-Za-z0-9._-]{1,96}$"
+        },
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "queued": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "history": {
+          "type": "object",
+          "properties": {
+            "undoCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "redoCount": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "undoLabel": {
+              "type": "string"
+            },
+            "redoLabel": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "undoCount",
+            "redoCount"
+          ],
+          "additionalProperties": false
+        },
+        "reference_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "origin",
+        "project_id",
+        "sprite_id",
+        "revision",
+        "changed",
+        "reference_id"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -3396,7 +5445,12 @@
           "maximum": 9007199254740991
         }
       },
-      "required": ["project_id", "sprite_id", "layer", "frame"],
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }

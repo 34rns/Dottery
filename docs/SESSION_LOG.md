@@ -6,6 +6,13 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: E5 MCP reference tools and Inbox
+
+- Added four-format intake in the daemon and editor, 11 dedicated MCP tools and the `dottery://inbox` resource, and a watched Inbox tray that adopts into shared History. Updated the exact wire contract and intake configuration docs. Main files: `packages/daemon/src/{server,session,reference-image,reference-files,inbox}.ts`, `packages/mcp/src/reference-tools.ts`, `apps/web/src/reference/InboxDialog.tsx`, and `apps/web/src/document/{inbox,store}.ts`.
+- Review repairs cap concurrent upload admission before body reads, keep path checks case-exact after canonicalization, recheck watched-directory identity across asynchronous work, and reject edits too large to retain for Undo. The real 2048 px HTTP case reproduced the Undo defect and passed after the repair, but exceeded its test timeout under V8 coverage. The retained regression exercises the same History guard with a smaller test budget. GIF import, original bytes, draft assist, and both Inbox adoption modes passed focused Chromium tests.
+- `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm lint` (350 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,394 tests in 114 files, 98.35% core lines), `pnpm pack:local` (all five builds), and `node scripts/check-mcp-contract.mjs` (72 exact schemas and examples) passed. A fresh installed Windows tarball served the production editor and used packaged MCP to list a GIF, adopt it through the native decoder, and Undo. The Vite main-chunk size warning remains.
+- Full `pnpm --filter @dottery/web exec playwright test`: 131 Chromium cases passed on the same sources. Inspected the rendered Inbox tray. Other browser engines and installed-package platforms were not retested. E6 is the next prompt.
+
 ## 2026-12-08: E4 reference assist
 
 - Added deterministic pixelation, OKLab swatches, guide-free difference tint, undoable draft/trace layers and Match Grid in the editor. Reviewed and repaired Undo and high-color sampling limits, untouched editing targets, color preservation and guide exclusion.

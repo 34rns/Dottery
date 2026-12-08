@@ -15,9 +15,8 @@ import {
 } from "@dottery/core";
 import { rgbaToHex } from "@dottery/core/color";
 import type { CommandData } from "@dottery/core/commands";
-import { decodePng, type RasterImage } from "@dottery/core/formats";
+import type { RasterImage } from "@dottery/core/formats";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { decodeReferenceRaster } from "./intake.js";
 import "./references.css";
 
 type GridSuggestion = ReturnType<typeof referenceGridSuggestion>;
@@ -31,6 +30,7 @@ export type ReferenceAssistPanelProps = {
   reference: RefImage | null;
   frameIndex: number;
   art: RasterImage | null;
+  sourceImage: RasterImage | null;
   disabled: boolean;
   onPreview: (image: RasterImage | null) => void;
   onCommand: (command: CommandData, label: string) => void;
@@ -58,10 +58,13 @@ function attempt<T>(work: () => T) {
   }
 }
 
-function extractColors(project: Project, spriteId: string, reference: RefImage, count: number) {
-  const asset = project.assets?.[reference.assetId];
-  if (!asset) throw new Error("The reference image is missing.");
-  const image = decodeReferenceRaster(asset, reference.sourceInfo);
+function extractColors(
+  project: Project,
+  spriteId: string,
+  reference: RefImage,
+  count: number,
+  image: RasterImage,
+) {
   const { width, height } = orientedDimensions(reference);
   const scale = Math.min(
     1,
@@ -172,12 +175,16 @@ function ReferenceAssistControls({
   reference,
   frameIndex,
   art,
+  sourceImage,
   disabled,
   onPreview,
   onCommand,
   onGrid,
   onPalette,
-}: Omit<ReferenceAssistPanelProps, "reference"> & { reference: RefImage }) {
+}: Omit<ReferenceAssistPanelProps, "reference" | "sourceImage"> & {
+  reference: RefImage;
+  sourceImage: RasterImage;
+}) {
   const id = useId();
   const [method, setMethod] = useState<DraftMethod>("box");
   const [draftColors, setDraftColors] = useState<DraftColors>("original");
@@ -189,7 +196,6 @@ function ReferenceAssistControls({
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { id: spriteId, width, height } = sprite;
-  const asset = project.assets?.[reference.assetId];
   const limit = draftColors === "limit" ? countOf(colorLimit) : null;
   const palette =
     draftColors === "current"
@@ -200,18 +206,17 @@ function ReferenceAssistControls({
   const previewEnabled = !disabled && !!art && mode !== null && canDraft;
   const buildDraft = useCallback(
     () => {
-      if (!asset) throw new Error("The reference image is missing.");
       return createReferenceDraft(project, spriteId, reference.id, {
         width,
         height,
         method,
         ...(limit === null ? {} : { colorLimit: limit + 1 }),
         ...(palette ? { palette } : {}),
-        decodeImage: decodePng,
+        decodeImage: () => sourceImage,
       });
     },
     // Orientation is part of the input even though the core looks it up by ID.
-    [project, spriteId, reference, asset, width, height, method, limit, palette],
+    [project, spriteId, reference, sourceImage, width, height, method, limit, palette],
   );
   const draft = useMemo(
     () => (previewEnabled ? attempt(buildDraft) : null),
@@ -236,9 +241,9 @@ function ReferenceAssistControls({
   const colors = useMemo(
     () =>
       showPalette && count !== null
-        ? attempt(() => extractColors(project, spriteId, reference, count))
+        ? attempt(() => extractColors(project, spriteId, reference, count, sourceImage))
         : null,
-    [showPalette, count, project, spriteId, reference],
+    [showPalette, count, project, spriteId, reference, sourceImage],
   );
 
   function run(action: () => void) {
@@ -409,21 +414,26 @@ function ReferenceAssistControls({
   );
 }
 
-export function ReferenceAssistPanel({ reference, ...props }: ReferenceAssistPanelProps) {
+export function ReferenceAssistPanel({
+  reference,
+  sourceImage,
+  ...props
+}: ReferenceAssistPanelProps) {
   const title = useId();
   return (
     <section className="panel-section reference-assist-panel" aria-labelledby={title}>
       <h3 id={title}>Reference assist</h3>
-      {reference?.sourceInfo.mime === "image/png" ? (
+      {reference && sourceImage ? (
         <ReferenceAssistControls
           key={JSON.stringify([props.project.id, props.sprite.id, reference.id, reference.assetId])}
           reference={reference}
+          sourceImage={sourceImage}
           {...props}
         />
       ) : (
-        <p className="reference-hint">
+        <p className="reference-hint" role="status">
           {reference
-            ? "Reference assist needs a PNG image."
+            ? "Reference assist is available once the reference preview loads."
             : "Select a reference to use these tools."}
         </p>
       )}

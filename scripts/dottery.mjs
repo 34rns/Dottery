@@ -83,6 +83,7 @@ async function launch(args) {
       port: Number(values["daemon-port"]),
       configPath: values.config,
       allowedOrigins: [web.origin],
+      watchInbox: true,
     });
     const url = new URL(web.origin);
     url.searchParams.set("daemon", daemon.url);

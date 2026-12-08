@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -9,6 +9,7 @@ import {
   deserializeProject,
   serializeProject,
 } from "@dottery/core";
+import { encodePng } from "@dottery/core/formats";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -22,6 +23,8 @@ test.beforeAll(async () => {
     port: 0,
     configPath: join(directory, "daemon.json"),
     allowedOrigins: ["http://127.0.0.1:4173"],
+    inboxPath: join(directory, "inbox"),
+    watchInbox: true,
   });
 });
 test.afterAll(async () => {
@@ -77,6 +80,41 @@ async function point(page: Page, x: number, y: number) {
     { x, y },
   );
 }
+
+test("the open Inbox tray discovers a new file and adopts it through shared Undo", async ({
+  page,
+}, info) => {
+  const initial = createProject({ ...createDrawingTestProject(), id: "e5-inbox" });
+  await request("/api/projects", { snapshot: serializeProject(initial) });
+  await page.goto(`/?daemon=${encodeURIComponent(daemon.url)}&project=${initial.id}&zoom=16`);
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  await page.getByText("File", { exact: true }).click();
+  await page.getByRole("button", { name: "Inbox", exact: true }).click();
+  const inbox = page.getByRole("dialog", { name: "Inbox", exact: true });
+  await expect(inbox.getByText(/no images/i)).toBeVisible();
+  const pixels = new Uint8ClampedArray([255, 0, 220, 255, 0, 190, 254, 255]);
+  const bytes = encodePng({ width: 2, height: 1, data: pixels });
+  const path = join(directory, "inbox", "Incoming study.png");
+  await writeFile(path, bytes);
+  await expect(inbox.getByRole("group", { name: "Incoming study.png", exact: true })).toBeVisible();
+  await inbox.screenshot({ path: info.outputPath("inbox.png") });
+  await inbox.getByRole("button", { name: "Add as reference" }).click();
+  await expect(inbox).toBeHidden();
+  await expect(page.getByText("Incoming study", { exact: true })).toBeVisible();
+  expect(await readFile(path)).toEqual(Buffer.from(bytes));
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("Incoming study", { exact: true })).toHaveCount(0);
+  await page.getByText("File", { exact: true }).click();
+  await page.getByRole("button", { name: "Inbox", exact: true }).click();
+  await inbox.getByRole("button", { name: "Add as sprite" }).click();
+  await expect(inbox).toBeHidden();
+  const snapshot = (await (await request(`/api/projects/${initial.id}`)).json()).snapshot;
+  const imported = deserializeProject(snapshot).sprites[1];
+  expect(imported).toMatchObject({ name: "Incoming study", width: 2, height: 1 });
+  expect(imported?.cels[0]?.buffer.data).toEqual(pixels);
+});
 
 test("real MCP stdio draws a sprite in the browser and shares one undo step", async ({ page }) => {
   const initial = createProject({ ...createDrawingTestProject(), id: "p22-mcp" });

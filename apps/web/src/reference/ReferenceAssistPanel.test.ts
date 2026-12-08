@@ -28,6 +28,7 @@ const project = createProject({ palettes:[createPalette({id:'palette',colors:[{r
 const history = new History(project);
 const calls = { previews:[], grids:[], palettes:[] };
 const art = { width:4, height:4, data:new Uint8ClampedArray(64) };
+const sourceImage = { width:4, height:2, data };
 
 function Fixture() {
   const [state, set] = useState({});
@@ -46,7 +47,7 @@ function Fixture() {
   };
   return h('div', {className:'editor-shell'}, h('aside', {className:'view-inspector is-open'},
     h('output', {'aria-label':'Preview state','data-unrelated':String(!!state.unrelated)}, preview ? 'Shown' : 'Off'),
-    state.closed ? null : h(ReferenceAssistPanel, {project, sprite, art, reference:sprite.references[0],
+    state.closed ? null : h(ReferenceAssistPanel, {project, sprite, art, reference:sprite.references[0], sourceImage,
       frameIndex:1, disabled:false, ...state, onPreview,
       onCommand:(command,label)=>{history.execute(command,{label}); set({...state});},
       onGrid:suggestion=>calls.grids.push(suggestion), onPalette:colors=>calls.palettes.push(colors),

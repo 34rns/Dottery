@@ -1,10 +1,22 @@
 import { open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_REFERENCE_ASSET_BYTES } from "@dottery/core";
 import { z } from "zod";
 
 export const MAX_COMMAND_BYTES = 1024 * 1024;
 export const MAX_RESPONSE_BYTES = 128 * 1024 * 1024;
+const MAX_CONFIG_BYTES = 64 * 1024;
+const configPathSchema = z
+  .string()
+  .max(4096)
+  .refine((value) => value.trim().length > 0 && !value.includes("\0"));
+const authConfigSchema = z.strictObject({
+  token: z.string().regex(/^[0-9a-f]{64}$/),
+  watchInbox: z.boolean().optional(),
+  inboxPath: configPathSchema.optional(),
+  referenceRoots: z.array(configPathSchema).max(32).optional(),
+});
 export interface ConnectionOptions {
   daemonUrl?: string;
   configPath?: string;
@@ -39,12 +51,12 @@ export class DaemonClient {
     try {
       const file = await open(path, "r");
       try {
-        const bytes = Buffer.alloc(1025);
+        const bytes = Buffer.alloc(MAX_CONFIG_BYTES + 1);
         const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
-        if (bytesRead > 1024) throw new Error();
-        const config = z
-          .strictObject({ token: z.string().regex(/^[0-9a-f]{64}$/) })
-          .parse(JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")));
+        if (bytesRead > MAX_CONFIG_BYTES) throw new Error();
+        const config = authConfigSchema.parse(
+          JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")),
+        );
         return new DaemonClient(url.origin, config.token);
       } finally {
         await file.close();
@@ -56,11 +68,37 @@ export class DaemonClient {
     }
   }
 
-  async request(path: string, body?: unknown, limit = MAX_RESPONSE_BYTES): Promise<Uint8Array> {
-    if (!path.startsWith("/api/")) throw new Error("Expected a daemon API path");
+  async request(
+    path: string,
+    body?: unknown,
+    limit = MAX_RESPONSE_BYTES,
+    origin?: `ai:${string}`,
+  ): Promise<Uint8Array> {
     const payload = body === undefined ? undefined : JSON.stringify(body);
     if (payload !== undefined && Buffer.byteLength(payload) > MAX_COMMAND_BYTES)
       throw new Error("Command exceeds 1 MiB; send fewer operations or pixels");
+    return this.send(path, payload, "application/json", limit, origin);
+  }
+
+  async postBinary(
+    path: string,
+    bytes: Uint8Array<ArrayBuffer>,
+    origin: `ai:${string}`,
+    limit = MAX_RESPONSE_BYTES,
+  ): Promise<unknown> {
+    if (bytes.byteLength === 0 || bytes.byteLength > DEFAULT_REFERENCE_ASSET_BYTES)
+      throw new Error("Reference upload requires 1 byte to 16 MiB");
+    return this.parseJson(await this.send(path, bytes, "application/octet-stream", limit, origin));
+  }
+
+  private async send(
+    path: string,
+    payload: string | Uint8Array<ArrayBuffer> | undefined,
+    contentType: string,
+    limit: number,
+    origin?: `ai:${string}`,
+  ): Promise<Uint8Array> {
+    if (!path.startsWith("/api/")) throw new Error("Expected a daemon API path");
     let response: Response;
     try {
       response = await fetch(`${this.url}${path}`, {
@@ -68,7 +106,8 @@ export class DaemonClient {
         redirect: "manual",
         headers: {
           authorization: `Bearer ${this.token}`,
-          ...(payload === undefined ? {} : { "content-type": "application/json" }),
+          ...(payload === undefined ? {} : { "content-type": contentType }),
+          ...(origin === undefined ? {} : { "x-dottery-origin": origin }),
         },
         body: payload,
         signal: AbortSignal.timeout(15000),
@@ -119,8 +158,16 @@ export class DaemonClient {
     }
   }
 
-  async json(path: string, body?: unknown): Promise<unknown> {
-    const bytes = await this.request(path, body);
+  async json(
+    path: string,
+    body?: unknown,
+    limit?: number,
+    origin?: `ai:${string}`,
+  ): Promise<unknown> {
+    return this.parseJson(await this.request(path, body, limit, origin));
+  }
+
+  private parseJson(bytes: Uint8Array): unknown {
     try {
       return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
     } catch {

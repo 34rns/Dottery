@@ -2,7 +2,7 @@ import { validateHost, validateOrigins } from "./config.js";
 import type { StartDaemonOptions } from "./server.js";
 
 export function parseDaemonArgs(args: readonly string[]): StartDaemonOptions {
-  const options: StartDaemonOptions = {};
+  const options: StartDaemonOptions = { watchInbox: true };
   const origins: string[] = [];
   const seen = new Set<string>();
   if (args.length > 128) throw new Error("Too many daemon arguments");

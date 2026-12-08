@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-P18 provides32tools, P19 adds10vision tools, and P20 adds19deterministic helpers for61total. P21 adds four workflow prompts and playbook/palette resources. [[HANDOFF]] owns verification/publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
+P18–P20 provide 61 tools. E5 adds 11 reference and inbox tools for 72 total. P21 adds four workflow prompts and playbook/palette resources. [[HANDOFF]] owns verification/publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
 
 ## README: build and connect
 
@@ -26,7 +26,7 @@ node packages/mcp/dist/main.js --daemon-url http://127.0.0.1:7433 --name pixel-a
 
 The installed tarball exposes the same server as `dottery mcp`. For client configuration, use Node with the absolute installed path ending in `node_modules/dottery/dist/bin/dottery.mjs` and add `mcp` before the flags. See the [packaged client examples](../README.md#use-with-ai-mcp).
 
-`--config PATH` optionally selects the daemon's existing auth file. Default: platform config's `dottery/daemon.json` (`APPDATA` when set, otherwise `~/.config`). MCP reads at most1KiB and never creates/changes it. Start the daemon first. Never put its token in arguments, URLs, tool inputs or client config. `--name` defaults to `mcp`:1–96ASCII letters/digits/dot/underscore/hyphen. Duplicate/unknown/missing flags reject. `--help` and startup errors use stderr; stdout is protocol-only.
+`--config PATH` optionally selects the daemon's existing auth file. Default: platform config's `dottery/daemon.json` (`APPDATA` when set, otherwise `~/.config`). MCP reads at most 64 KiB and never creates or changes it. Start the daemon first. Never put its token in arguments, URLs, tool inputs or client config. `--name` defaults to `mcp`:1–96ASCII letters/digits/dot/underscore/hyphen. Duplicate/unknown/missing flags reject. `--help` and startup errors use stderr; stdout is protocol-only.
 
 Replace `/path/to/Dottery` below with the checkout's absolute path; Windows JSON paths can use forward slashes. If Node is absent from the client's PATH, use its absolute executable path. Nondefault listeners/configs need matching `--daemon-url`/`--config` arguments.
 
@@ -179,6 +179,17 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 | `dottery_place_sprite` | P,S,L,F; `source_sprite_id,source_frame?:integer>=0=0,x,y` | `{"project_id":"p","sprite_id":"scene","layer":"l","frame":0,"source_sprite_id":"hero","x":8,"y":4}` | Composite source artwork into target; transparent source preserves destination; target palette handles conversion. |
 | `dottery_render_onion_skin` | P,S; `frame,previous?,next?:integer0..8=1,opacity?:byte=96,scale?:integer1..2048` | `{"project_id":"p","sprite_id":"s","frame":1,"scale":4}` | Read-only capped PNG; previous red/next blue tints. |
 | `dottery_create_spritesheet_from_tags` | P,S; `tags?:name[1..32],scale?:integer1..16=1` | `{"project_id":"p","sprite_id":"s","tags":["Idle","Walk"]}` | Read-only by-tag PNG/metadata, at most128conservative frame visits. Guides excluded. |
+| `dottery_add_reference` | P,S; `source:{path}` or `{base64,mime}`; `name?`, `placement?:below/above/side=below`, `fit?:contain/cover/pixel-match=contain` | `{"project_id":"p","sprite_id":"s","source":{"path":"reference.png"},"placement":"below"}` | Adds a reference from an allowed path or binary upload, returning ID, dimensions, revision and dominant palette. Rejects during a batch. |
+| `dottery_list_references` | P,S | `{"project_id":"p","sprite_id":"s"}` | Reads ordered reference metadata without asset bytes. |
+| `dottery_get_reference_info` | P,S; `reference_id` | `{"project_id":"p","sprite_id":"s","reference_id":"r"}` | Returns source metadata and explicit transform, visibility, lock and placement. |
+| `dottery_update_reference` | P,S; `reference_id`; any of `x,y,scale,rotation,flip_h,flip_v,tint_mode,placement,opacity,visible` | `{"project_id":"p","sprite_id":"s","reference_id":"r","opacity":40,"placement":"above"}` | Updates an unlocked reference in one Undo step. Offsets are integers; opacity is 0..100. |
+| `dottery_remove_reference` | P,S; `reference_id` | `{"project_id":"p","sprite_id":"s","reference_id":"r"}` | Removes an unlocked reference; Undo restores its exact record and source. |
+| `dottery_render_reference_compare` | P,S; `reference_id`, `frame?=0`, `scale?:integer1..2048=1`, `layout:side-by-side/overlay/flicker-strip` | `{"project_id":"p","sprite_id":"s","reference_id":"r","layout":"side-by-side"}` | Returns separate artwork/reference PNG content. Reports actual integer scale and dimensions. |
+| `dottery_reference_palette` | P,S; `reference_id`, `max_colors?:integer1..256=16` | `{"project_id":"p","sprite_id":"s","reference_id":"r","max_colors":16}` | Returns `colors` as RGBA hex swatches, including reserved transparent zero. |
+| `dottery_reference_pixelate` | P,S; `reference_id`, `width,height:integer1..1024`, `colors?:integer1..256`, `method?:nearest/box/median=nearest`, `target?:{layer,frame}` | `{"project_id":"p","sprite_id":"s","reference_id":"r","width":16,"height":16,"colors":8,"method":"box"}` | Preview PNG; a target writes visible pixels at cel-local (0, 0) using one Undo step. Source transparency leaves destination pixels intact. |
+| `dottery_compare_to_reference` | P,S; `reference_id`, `frame?=0`, `region?:VisionRegion` | `{"project_id":"p","sprite_id":"s","reference_id":"r","region":{"x":0,"y":0,"width":16,"height":16}}` | Returns mean OKLab-plus-alpha distance, similarity 0..1 and up to five worst regions in sprite coordinates. |
+| `dottery_list_inbox` | none | `{}` | Returns image items `{id,name,size}` in bytes; no paths or image contents. |
+| `dottery_adopt_inbox_item` | P,S; `item_id`, `mode:asSprite/asReference` | `{"project_id":"p","sprite_id":"s","item_id":"i","mode":"asReference"}` | Adds an editable RGBA sprite or a reference on the selected sprite. Uses shared Undo and keeps the original file. Rejects during a batch. |
 
 `ExportOptions` is strict with optional `scale:integer1..2048`, `frames:integer>=0[]` (1..512), `layerIds:ID[]` (0..4096), `tag:name`, `trim:boolean`, `padding:integer0..4096`, `extrusion:integer0..4096`. Defaults: scale1, all frames or tag cycle, visible layers, no trim/padding/extrusion. Frames/tag are mutually exclusive. Animated sprites therefore need `frames:[F]` for PNG.
 
@@ -239,9 +250,15 @@ SDK usage: `client.getPrompt({name:"draw_character",arguments:{project_id:"p",sp
 
 Palette resource IDs decode exactly once before lookup. JSON-RPC error replies preserve their code and request ID, prefix the server's AI origin, and limit the detail to 512 characters; arbitrary error data is omitted.
 
-## References (E2 command contract; dedicated tools follow in E5)
+## References and Inbox
 
 References are separate sprite records with a project-wide SHA-256 asset store. No reference is a drawing target or appears in PNG, sheet, GIF, or APNG export. `composeWithReferences` can explicitly request editor render instructions; the artwork pixels remain separate.
+
+The daemon accepts PNG, JPEG, WebP and GIF by magic bytes, not extension. GIF and animated WebP use the first frame; JPEG uses EXIF orientation. Intake preserves the original bytes, caps them at 16 MiB, and caps decoded images at 16,384 per side and 16,777,216 pixels. The separate localhost `POST /api/projects/:id/references/upload` accepts raw bytes with a real `Authorization: Bearer …` header and query fields `spriteId`, `name?`, `placement?`, `fit?`, `mime?`, `expectedRevision?`. The daemon reserves at most four simultaneous upload slots across projects. The file-import route also requires Bearer. A Chromium editor on an allowed origin can list and adopt Inbox IDs without reading the token. The regular shared editor chooser uses the 1 MiB command-body limit; use the Inbox or MCP intake for larger images. Adoption as a sprite requires a canvas within 2048 × 2048 and enough room for an Undo entry.
+
+Add `inboxPath` (local directory), `watchInbox` (boolean) or `referenceRoots` (array of local directories) to the existing daemon config to customize intake. Default Inbox is `~/Dottery/inbox`; default allowed roots also include `~/Downloads` and the open native project's parent folder, if any. Explicit `referenceRoots` replaces that file-import allowlist. Allowed roots are resolved to canonical directories; a reference file must resolve inside one and pass regular-file and size checks before it is read. File intake never writes back to the source. The Inbox is nonrecursive, exposes at most 128 image items, and retains files after adoption. The editor's **File → Inbox** tray refreshes while open. `dottery://inbox` is the current JSON listing via `resources/read`.
+
+Comparison and numeric checks use guide-free artwork and the oriented source sampled onto the sprite's grid. The middle divider is outside the artwork in side-by-side mode; overlay uses 50% source opacity and flicker-strip places labeled art and reference samples in order. PNG tools cap each side at 1024 pixels and encoded output at 256 KiB. For numeric comparison, `region` is an in-bounds sprite-space rectangle of at most 262,144 pixels; the tool reports `similarity = 1 / (1 + mean_distance)` and ranks up to five nonmatching regions. A perfect match returns `1` and an empty list. Reference reads are safe inside a batch; intake requires a committed project and is never replayed automatically.
 
 The following names are core command descriptors for `dottery_apply_operations`, not individual MCP tools. They use camelCase parameters. Every command takes `spriteId`; all except `AddReference` take `referenceId`.
 
@@ -256,6 +273,6 @@ The following names are core command descriptors for `dottery_apply_operations`,
 | `ReorderReferences` | Zero-based final `index` within the sprite. |
 | `ReplaceReferenceAsset` | Complete `sourceInfo`, and `asset?` if the new digest needs insertion. |
 
-`asset` is `{mime,encoding:"base64",data}` with canonical encoded source bytes (16 MiB decoded default, with a smaller shared command-body limit). `sourceInfo` contains original `width`, `height`, `mime` and lowercase SHA-256 `hash`, matching `assetId`. Reused digests must agree with known dimensions. Coordinates remain integer, rotation is 0/90/180/270, and only reference `scale` may be fractional. Placements are `below`, `above` and `side`. Only `LockReference` can change a locked reference. Large asset uploads and file paths belong to E5's separate validated intake.
+`asset` is `{mime,encoding:"base64",data}` with canonical encoded source bytes (16 MiB decoded default, with a smaller shared command-body limit). `sourceInfo` contains source `width`, `height`, `mime` and lowercase SHA-256 `hash`, matching `assetId`. Reused digests must agree with known dimensions. Coordinates remain integer, rotation is 0/90/180/270, and only reference `scale` may be fractional. Placements are `below`, `above` and `side`. Only `LockReference` can change a locked reference. Larger assets and file paths use the dedicated intake routes above.
 
 Related: [[AI_PLAYBOOK]], [[ARCHITECTURE]], [[AUDIT]], [[DECISIONS]], [[TESTING]], [[HANDOFF]], [[2026-12-08-p18-mcp-core-tools]], [[2026-12-08-p19-vision-tools]].

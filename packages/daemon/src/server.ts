@@ -1,23 +1,49 @@
 import { Buffer } from "node:buffer";
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { URL } from "node:url";
 import { TextDecoder } from "node:util";
-import type { CommandData } from "@dottery/core/commands";
-import { exportApng, exportGif, exportPng, exportSpriteSheet } from "@dottery/core/formats";
+import {
+  createLayer,
+  createSprite,
+  DEFAULT_REFERENCE_ASSET_BYTES,
+  extractReferencePalette,
+  fitReferenceToCanvas,
+  generateId,
+  MAX_DIMENSION,
+  type Project,
+  type RefImage,
+  referenceHash,
+  referenceMimeSchema,
+  refImageSchema,
+  type Sprite,
+} from "@dottery/core";
+import { type CommandData, serializeBuffer } from "@dottery/core/commands";
+import {
+  exportApng,
+  exportGif,
+  exportPng,
+  exportSpriteSheet,
+  type RasterImage,
+} from "@dottery/core/formats";
 import { type WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,
   defaultConfigPath,
+  defaultInboxPath,
   loadOrCreateConfig,
   MAX_COMMAND_BYTES,
   MAX_NATIVE_BYTES,
   MAX_SNAPSHOT_BYTES,
+  referenceConfigSchema,
   validateHost,
   validateOrigins,
 } from "./config.js";
+import { openReferenceInbox } from "./inbox.js";
 import { readNativeProject, writeNativeProject } from "./nativeio.js";
 import {
   type ClientMessage,
@@ -27,6 +53,8 @@ import {
   parseRequestId,
   type ServerMessage,
 } from "./protocol.js";
+import { readAllowedReference } from "./reference-files.js";
+import { decodeReferenceSource } from "./reference-image.js";
 import { ProjectSession, type SessionResult } from "./session.js";
 
 const pathSchema = z
@@ -36,11 +64,12 @@ const pathSchema = z
   .refine((value) => value.trim().length > 0);
 const projectBody = z.strictObject({ snapshot: z.string() });
 const openBody = z.strictObject({ path: pathSchema });
+const revisionSchema = z.number().int().min(0);
 const commandBody = z.strictObject({
   origin: z.unknown(),
   command: z.unknown(),
   label: z.string().min(1).max(256).optional(),
-  expectedRevision: z.number().int().min(0).optional(),
+  expectedRevision: revisionSchema.optional(),
 });
 const historyBody = z.strictObject({ origin: z.unknown() });
 const changesBody = z.strictObject({
@@ -53,11 +82,41 @@ const exportBody = z.strictObject({
   options: z.record(z.string(), z.unknown()).optional(),
 });
 
+const referenceTarget = {
+  spriteId: refImageSchema.shape.id,
+  expectedRevision: revisionSchema.optional(),
+};
+const referenceSettings = {
+  name: refImageSchema.shape.name.optional(),
+  placement: refImageSchema.shape.placement.optional(),
+  fit: z.enum(["contain", "cover", "pixel-match"]).optional(),
+};
+const referenceFileBody = z.strictObject({
+  ...referenceTarget,
+  ...referenceSettings,
+  path: pathSchema,
+});
+const uploadQuery = z.strictObject({
+  ...referenceTarget,
+  ...referenceSettings,
+  expectedRevision: z.string().regex(/^\d+$/).transform(Number).pipe(revisionSchema).optional(),
+  mime: referenceMimeSchema.optional(),
+});
+const adoptInboxBody = z.strictObject({
+  ...referenceTarget,
+  itemId: refImageSchema.shape.id,
+  mode: z.enum(["asSprite", "asReference"]),
+});
+const MAX_IN_FLIGHT_UPLOADS = 4; // Each slot reserves up to 16 MiB of incoming image data.
+
 export interface StartDaemonOptions {
   host?: string;
   port?: number;
   configPath?: string;
   allowedOrigins?: readonly string[];
+  watchInbox?: boolean;
+  inboxPath?: string;
+  referenceRoots?: readonly string[];
 }
 
 export interface DaemonHandle {
@@ -113,25 +172,33 @@ function authorize(
   return bearer(request, token) ? undefined : 401;
 }
 
-async function body(request: IncomingMessage, limit: number): Promise<Buffer> {
+function declaredBodyExceedsLimit(request: IncomingMessage, limit: number): boolean {
   const length = headerValue(request, "content-length");
-  if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > limit))
+  return length !== undefined && (!/^\d+$/.test(length) || Number(length) > limit);
+}
+
+async function body(request: IncomingMessage, limit: number): Promise<Buffer> {
+  if (declaredBodyExceedsLimit(request, limit))
     throw Object.assign(new Error("Request body exceeds limit"), { statusCode: 413 });
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of request) {
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += bytes.length;
     if (size > limit)
       throw Object.assign(new Error("Request body exceeds limit"), { statusCode: 413 });
     chunks.push(bytes);
   }
-  return Buffer.concat(chunks);
+  return Buffer.concat(chunks, size);
 }
 
 function jsonBody(bytes: Buffer): unknown {
   if (!bytes.length) throw new Error("Request body is required");
-  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+  } catch (error) {
+    throw new Error("Invalid JSON request body", { cause: error });
+  }
 }
 
 function send(
@@ -146,6 +213,12 @@ function send(
   response.end(bytes);
 }
 
+function sendErrorAndClose(response: ServerResponse, status: number, error: string): void {
+  if (response.destroyed || response.writableEnded) return;
+  response.setHeader("connection", "close");
+  send(response, status, { error });
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error && error.message ? error.message.slice(0, 512) : "Request failed";
 }
@@ -157,17 +230,142 @@ function sessionId(pathname: string, suffix: string): string | undefined {
   return value && !value.includes("/") ? decodeURIComponent(value) : undefined;
 }
 
+function checkRevision(session: ProjectSession, expectedRevision?: number): void {
+  if (expectedRevision !== undefined && expectedRevision !== session.revision)
+    throw Object.assign(
+      new Error("Project revision changed; inspect current state and rebuild the edit"),
+      { statusCode: 409 },
+    );
+}
+
+function parseUploadQuery(url: URL) {
+  const params = Object.fromEntries(url.searchParams);
+  if (Object.keys(params).length !== url.searchParams.size)
+    throw new Error("Duplicate reference upload parameters");
+  return uploadQuery.parse(params);
+}
+
+function uploadMime(request: IncomingMessage, claimed?: string): string | undefined {
+  const type = headerValue(request, "content-type")?.split(";")[0]?.trim().toLowerCase();
+  if (!type || type === "application/octet-stream") return claimed;
+  if (!referenceMimeSchema.safeParse(type).success)
+    throw new Error("Expected a binary image upload");
+  if (claimed !== undefined && claimed !== type)
+    throw new Error("Reference upload MIME must match Content-Type");
+  return type;
+}
+
+function redactFileError(error: unknown, message: string): never {
+  if (typeof error === "object" && error !== null && ("code" in error || "path" in error))
+    throw new Error(message, { cause: error });
+  throw error;
+}
+
+function sourceName(name: string): string {
+  return (
+    name
+      .replace(/\.(?:png|jpe?g|webp|gif)$/i, "")
+      .trim()
+      .slice(0, 256) || "Reference"
+  );
+}
+
+function spriteFromImage(image: RasterImage, paletteId: string, name: string) {
+  const { width, height } = image;
+  if (width > MAX_DIMENSION || height > MAX_DIMENSION)
+    throw new Error(`Inbox sprites must fit within ${MAX_DIMENSION} × ${MAX_DIMENSION} pixels`);
+  const layer = createLayer({ name: "Artwork" });
+  const sprite: Omit<Sprite, "tilemaps"> = createSprite({
+    width,
+    height,
+    paletteId,
+    name,
+    layers: [layer],
+  });
+  const buffer = serializeBuffer({ ...image, colorMode: "rgba" });
+  return { ...sprite, cels: [{ layerId: layer.id, frameIndex: 0, x: 0, y: 0, buffer }] };
+}
+
+function prepareReference(
+  project: Project,
+  sprite: Sprite,
+  source: { bytes: Uint8Array; name: string },
+  { image, mime }: Awaited<ReturnType<typeof decodeReferenceSource>>,
+  options: Pick<z.infer<typeof referenceFileBody>, "name" | "placement" | "fit">,
+) {
+  const { width, height } = image;
+  const assetId = referenceHash(source.bytes);
+  const reference: RefImage = {
+    ...fitReferenceToCanvas(image, sprite, options.fit ?? "contain"),
+    id: generateId(),
+    name: options.name ?? sourceName(source.name),
+    assetId,
+    sourceInfo: { width, height, mime, hash: assetId },
+    rotation: 0,
+    flipH: false,
+    flipV: false,
+    opacity: 50,
+    placement: options.placement ?? "below",
+    locked: false,
+    visible: true,
+  };
+  // Extract on the incoming source before committing so a palette failure cannot leave an edit.
+  const palette = extractReferencePalette(
+    {
+      ...project,
+      sprites: [{ ...sprite, references: [reference] }],
+      assets: { [assetId]: { mime, bytes: source.bytes } },
+    },
+    sprite.id,
+    reference.id,
+    8,
+    () => image,
+  );
+  const command: CommandData = {
+    type: "AddReference",
+    params: {
+      spriteId: sprite.id,
+      reference,
+      ...(project.assets?.[assetId] === undefined
+        ? {
+            asset: { mime, encoding: "base64", data: Buffer.from(source.bytes).toString("base64") },
+          }
+        : {}),
+    },
+  };
+  return { command, referenceId: reference.id, palette };
+}
+
 export async function startDaemon(options: StartDaemonOptions = {}): Promise<DaemonHandle> {
   const host = validateHost(options.host ?? DEFAULT_HOST);
   const requestedPort = options.port ?? DEFAULT_PORT;
   if (!Number.isSafeInteger(requestedPort) || requestedPort < 0 || requestedPort > 65535)
     throw new Error("Daemon port must be an integer from 0 to 65535");
   const origins = validateOrigins(options.allowedOrigins);
-  const config = await loadOrCreateConfig(options.configPath ?? defaultConfigPath());
+  const { config } = await loadOrCreateConfig(options.configPath ?? defaultConfigPath());
+  const { token } = config;
+  const referenceOptions = referenceConfigSchema.parse({
+    watchInbox: options.watchInbox,
+    inboxPath: options.inboxPath ?? config.inboxPath,
+    referenceRoots: options.referenceRoots ?? config.referenceRoots,
+  });
+  const inboxPath = resolve(referenceOptions.inboxPath ?? defaultInboxPath());
+  const roots = referenceOptions.referenceRoots?.map((root) => resolve(root));
+  const defaultRoots = [inboxPath, join(homedir(), "Downloads")];
+  const inbox =
+    config.watchInbox !== false && (referenceOptions.watchInbox ?? config.watchInbox)
+      ? await openReferenceInbox(inboxPath, DEFAULT_REFERENCE_ASSET_BYTES).catch((error: unknown) =>
+          redactFileError(
+            error,
+            "Could not open the reference inbox; check its path and permissions",
+          ),
+        )
+      : undefined;
   const projects = new Map<string, ProjectSession>();
   const clients = new Set<Client>();
   const queues = new WeakMap<ProjectSession, Promise<void>>();
   const pending = new WeakMap<ProjectSession, number>();
+  let inFlightUploads = 0;
   let closing = false;
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_COMMAND_BYTES });
 
@@ -283,71 +481,140 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
   const http = createServer(
     { maxHeaderSize: 16384, requestTimeout: 15000, headersTimeout: 10000 },
     (request, response) => {
-      const authError = authorize(request, host, actualPort(http), origins, config.config.token);
+      const authError = authorize(request, host, actualPort(http), origins, token);
       if (authError !== undefined) {
-        response.setHeader("connection", "close");
-        send(response, authError, { error: authError === 401 ? "Unauthorized" : "Forbidden" });
+        sendErrorAndClose(response, authError, authError === 401 ? "Unauthorized" : "Forbidden");
         return;
+      }
+      const browserOrigin = headerValue(request, "origin");
+      if (browserOrigin) {
+        response.setHeader("access-control-allow-origin", browserOrigin);
+        response.setHeader("vary", "Origin");
       }
       let requestUrl: URL;
       try {
         requestUrl = new URL(request.url ?? "/", `http://${hostHeader(host, actualPort(http))}`);
-        if (
-          requestUrl.search ||
-          requestUrl.origin !== `http://${hostHeader(host, actualPort(http))}`
-        )
+        if (requestUrl.origin !== `http://${hostHeader(host, actualPort(http))}`)
           throw new Error("Invalid request URL");
       } catch {
         send(response, 400, { error: "Invalid request URL" });
         return;
       }
       // Reserve a project's queue position when headers arrive, before awaiting its body.
-      const route = requestUrl.pathname.match(
-        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes))?$/,
+      const { pathname } = requestUrl;
+      const route = pathname.match(
+        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|references\/(?:file|upload)|inbox\/adopt))?$/,
       );
+      const action = route?.[2];
+      const isUpload = action === "references/upload";
+      const isFile = action === "references/file";
+      const upload = isUpload && request.method === "POST";
+      if (
+        requestUrl.search &&
+        !(isUpload && (request.method === "POST" || request.method === "OPTIONS"))
+      ) {
+        send(response, 400, { error: "Invalid request URL" });
+        return;
+      }
+      if ((upload || (isFile && request.method === "POST")) && !bearer(request, token)) {
+        sendErrorAndClose(response, 401, "Unauthorized");
+        return;
+      }
       let queuedSession: ProjectSession | undefined;
       try {
         if (route?.[1]) queuedSession = projects.get(decodeURIComponent(route[1]));
       } catch {
-        /* The route handler returns the invalid URL error. */
+        send(response, 400, { error: "Invalid request URL" });
+        return;
       }
-      const bodyLimit =
-        requestUrl.pathname === "/api/projects" ? MAX_SNAPSHOT_BYTES : MAX_COMMAND_BYTES;
+      if (upload) {
+        if (!queuedSession) {
+          sendErrorAndClose(response, 404, "Project does not exist");
+          return;
+        }
+        if (declaredBodyExceedsLimit(request, DEFAULT_REFERENCE_ASSET_BYTES)) {
+          sendErrorAndClose(response, 413, "Request body exceeds limit");
+          return;
+        }
+        if (closing || inFlightUploads >= MAX_IN_FLIGHT_UPLOADS) {
+          sendErrorAndClose(response, 503, "Reference uploads are busy; retry when one finishes");
+          return;
+        }
+        inFlightUploads++;
+      }
       const bodyTimer =
-        request.method === "POST"
-          ? setTimeout(() => request.destroy(new Error("Request body timeout")), 15000)
-          : undefined;
+        request.method === "POST" ? setTimeout(() => request.destroy(), 15000) : undefined;
+      let uploadSlot: "queued" | "running" | undefined = upload ? "queued" : undefined;
+      const releaseUpload = () => {
+        if (!uploadSlot) return;
+        uploadSlot = undefined;
+        inFlightUploads--;
+      };
+      const onUploadClose = () => {
+        clearTimeout(bodyTimer);
+        // A running import can still hold its body after the client disconnects.
+        if (uploadSlot === "queued") releaseUpload();
+      };
+      if (upload) response.once("close", onUploadClose);
+
       const bodyRead =
-        request.method === "POST"
-          ? body(request, bodyLimit).then(
+        request.method === "POST" && !upload
+          ? body(
+              request,
+              pathname === "/api/projects" ? MAX_SNAPSHOT_BYTES : MAX_COMMAND_BYTES,
+            ).then(
               (bytes) => ({ bytes }),
               (error: unknown) => ({ error }),
             )
           : undefined;
       if (bodyRead) void bodyRead.finally(() => clearTimeout(bodyTimer));
-      const parsedBody = async (): Promise<unknown> => {
+      const rawBody = async (): Promise<Buffer> => {
+        // Start reading an upload only after the project queue admits and runs this request.
+        if (upload) {
+          uploadSlot = "running";
+          try {
+            return await body(request, DEFAULT_REFERENCE_ASSET_BYTES);
+          } finally {
+            clearTimeout(bodyTimer);
+          }
+        }
         const read = await bodyRead;
         if (!read) throw new Error("Request body is required");
         if ("error" in read) throw read.error;
+        return read.bytes;
+      };
+      const parsedBody = async (): Promise<unknown> => {
+        const bytes = await rawBody();
         if (headerValue(request, "content-type")?.split(";")[0]?.trim() !== "application/json")
           throw new Error("Expected application/json");
-        return jsonBody(read.bytes);
+        return jsonBody(bytes);
       };
       const handle = async () => {
+        if (upload && (!uploadSlot || request.destroyed)) return;
         try {
-          const origin = headerValue(request, "origin");
-          if (origin) {
-            response.setHeader("access-control-allow-origin", origin);
-            response.setHeader("vary", "Origin");
-          }
           if (request.method === "OPTIONS") {
             response.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
-            response.setHeader("access-control-allow-headers", "Content-Type, Authorization");
+            response.setHeader(
+              "access-control-allow-headers",
+              "Content-Type, Authorization, X-Dottery-Origin",
+            );
             response.writeHead(204);
             response.end();
             return;
           }
-          const pathname = requestUrl.pathname;
+          if (request.method === "GET" && pathname === "/api/inbox") {
+            const items = await inbox
+              ?.list()
+              .catch((error: unknown) =>
+                redactFileError(
+                  error,
+                  "Could not read the reference inbox; check its path and permissions",
+                ),
+              );
+            response.setHeader("cache-control", "no-store");
+            send(response, 200, { items: items ?? [] });
+            return;
+          }
           if (request.method === "GET" && pathname === "/api/projects") {
             send(response, 200, {
               projects: [...projects.values()].map((session) => ({
@@ -382,6 +649,99 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             send(response, 200, initialSnapshot);
             return;
           }
+          if (request.method === "POST" && (isFile || isUpload || action === "inbox/adopt")) {
+            const session = queuedSession;
+            if (!session)
+              throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
+            const input = isUpload
+              ? { kind: "upload" as const, ...parseUploadQuery(requestUrl) }
+              : isFile
+                ? { kind: "file" as const, ...referenceFileBody.parse(await parsedBody()) }
+                : { kind: "inbox" as const, ...adoptInboxBody.parse(await parsedBody()) };
+            checkRevision(session, input.expectedRevision);
+            const sprite = session.project.sprites.find(
+              (candidate) => candidate.id === input.spriteId,
+            );
+            if (!sprite) throw new Error("Sprite does not exist");
+            const origin = bearer(request, token)
+              ? parseOrigin(headerValue(request, "x-dottery-origin") ?? "user")
+              : "user";
+            const claimedMime =
+              input.kind === "upload" ? uploadMime(request, input.mime) : undefined;
+            let source: { bytes: Uint8Array; name: string };
+            if (input.kind === "upload") source = { bytes: await rawBody(), name: "Reference" };
+            else if (input.kind === "file") {
+              const allowed =
+                roots ??
+                (session.path ? [...defaultRoots, dirname(resolve(session.path))] : defaultRoots);
+              source = await readAllowedReference(
+                input.path,
+                allowed,
+                DEFAULT_REFERENCE_ASSET_BYTES,
+              ).catch((error: unknown) =>
+                redactFileError(
+                  error,
+                  "Could not read the reference file; check that it exists in an allowed folder",
+                ),
+              );
+            } else {
+              if (!inbox)
+                throw Object.assign(new Error("Reference inbox is disabled"), { statusCode: 404 });
+              source = await inbox
+                .read(input.itemId)
+                .catch((error: unknown) =>
+                  redactFileError(error, "Inbox item is unavailable; refresh the inbox"),
+                );
+            }
+            const decoded = await decodeReferenceSource(source.bytes, claimedMime).catch(
+              (error: unknown) => {
+                throw new Error(
+                  "Could not decode the reference; use valid PNG, JPEG, WebP or GIF data with a matching MIME type",
+                  { cause: error },
+                );
+              },
+            );
+            const { width, height } = decoded.image;
+            const projectId = session.projectId;
+            if (closing) throw new Error("Daemon is closing");
+            if (input.kind === "inbox" && input.mode === "asSprite") {
+              const imported = spriteFromImage(
+                decoded.image,
+                sprite.paletteId,
+                sourceName(source.name),
+              );
+              const { revision } = result(session, () =>
+                session.apply(
+                  { type: "AddSprite", params: { sprite: imported } },
+                  origin,
+                  "Adopt inbox sprite",
+                  true,
+                ),
+              );
+              send(response, 200, { projectId, spriteId: imported.id, revision, width, height });
+              return;
+            }
+            const { command, referenceId, palette } = prepareReference(
+              session.project,
+              sprite,
+              source,
+              decoded,
+              input.kind === "inbox" ? {} : input,
+            );
+            const { revision } = result(session, () =>
+              session.apply(command, origin, "Add reference", true),
+            );
+            send(response, 200, {
+              projectId,
+              spriteId: sprite.id,
+              referenceId,
+              revision,
+              width,
+              height,
+              palette,
+            });
+            return;
+          }
           const changesProject = sessionId(pathname, "/changes");
           if (request.method === "POST" && changesProject !== undefined) {
             const session = projects.get(changesProject);
@@ -406,14 +766,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
               throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
             const parsed = commandBody.parse(await parsedBody());
             const origin = parseOrigin(parsed.origin);
-            if (
-              parsed.expectedRevision !== undefined &&
-              parsed.expectedRevision !== session.revision
-            )
-              throw Object.assign(
-                new Error("Project revision changed; inspect current state and rebuild the edit"),
-                { statusCode: 409 },
-              );
+            checkRevision(session, parsed.expectedRevision);
             const output = result(session, () =>
               session.apply(parsed.command as CommandData, origin, parsed.label),
             );
@@ -510,12 +863,22 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             typeof error.statusCode === "number"
               ? error.statusCode
               : 400;
-          send(response, status, { error: errorMessage(error) });
+          if (status === 413 || !request.complete)
+            sendErrorAndClose(response, status, errorMessage(error));
+          else send(response, status, { error: errorMessage(error) });
         }
       };
-      void (queuedSession ? enqueue(queuedSession, handle) : handle()).catch((error) =>
-        send(response, 503, { error: errorMessage(error) }),
-      );
+      void (queuedSession ? enqueue(queuedSession, handle) : handle())
+        .catch((error: unknown) => {
+          if (upload) sendErrorAndClose(response, 503, errorMessage(error));
+          else send(response, 503, { error: errorMessage(error) });
+        })
+        .finally(() => {
+          if (!upload) return;
+          response.off("close", onUploadClose);
+          clearTimeout(bodyTimer);
+          releaseUpload();
+        });
     },
   );
 
@@ -525,7 +888,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
   };
 
   http.on("upgrade", (request, socket, head) => {
-    const authError = authorize(request, host, actualPort(http), origins, config.config.token);
+    const authError = authorize(request, host, actualPort(http), origins, token);
     let session: ProjectSession | undefined;
     try {
       const url = new URL(request.url ?? "/", `http://${hostHeader(host, actualPort(http))}`);
@@ -551,22 +914,29 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
     }).catch(() => socket.destroy());
   });
 
-  await new Promise<void>((resolve, reject) => {
-    http.once("error", reject);
-    http.listen(requestedPort, host === "localhost" ? "127.0.0.1" : host, () => {
-      http.off("error", reject);
-      resolve();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      http.once("error", reject);
+      http.listen(requestedPort, host === "localhost" ? "127.0.0.1" : host, () => {
+        http.off("error", reject);
+        resolve();
+      });
     });
-  });
+  } catch (error) {
+    inbox?.close();
+    wss.close();
+    throw error;
+  }
   const port = actualPort(http);
   const urlHost = host.includes(":") ? `[${host}]` : host;
   let closePromise: Promise<void> | undefined;
   return {
     url: `http://${urlHost}:${port}`,
-    token: config.config.token,
+    token,
     close: () => {
       if (closePromise) return closePromise;
       closing = true;
+      inbox?.close();
       for (const client of clients) client.socket.terminate();
       wss.close();
       closePromise = new Promise<void>((resolve, reject) =>

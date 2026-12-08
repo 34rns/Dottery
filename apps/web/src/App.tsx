@@ -5,7 +5,7 @@ import {
   type referenceGridSuggestion,
 } from "@dottery/core";
 import type { CelTarget, CommandData } from "@dottery/core/commands";
-import { decodePng, type RasterImage, renderFrames } from "@dottery/core/formats";
+import { type RasterImage, renderFrames } from "@dottery/core/formats";
 import { findNearestColor } from "@dottery/core/palette";
 import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
 import type { TileMode } from "@dottery/core/symmetry";
@@ -43,14 +43,15 @@ import { LayersPanel } from "./panels/LayersPanel.js";
 import { PanelDock } from "./panels/PanelDock.js";
 import { PropertiesPanel } from "./panels/PropertiesPanel.js";
 import { useRecoveryAutosave } from "./recovery/useRecoveryAutosave.js";
+import { InboxDialog } from "./reference/InboxDialog.js";
 import {
   appendReferenceColors,
-  decodeReferenceRaster,
   prepareReference,
   sameClipboardArtwork,
 } from "./reference/intake.js";
 import { ReferenceAssistPanel } from "./reference/ReferenceAssistPanel.js";
 import { ReferencesPanel, SideReferenceViewer } from "./reference/ReferencesPanel.js";
+import { useReferenceImages } from "./reference/useReferenceImages.js";
 import { readClipboardPng, writeClipboardPng } from "./selection/clipboard.js";
 import { type EditAction, EditActions } from "./selection/EditActions.js";
 import { createSelectionEditor } from "./selection/editor.js";
@@ -72,8 +73,8 @@ import type { Tool, ToolSettings } from "./tools/types.js";
 import "./settings-theme.css";
 
 type AppProps = { project?: Project; initialZoom?: number; store?: DocumentStore };
+type FileDialog = "export" | "settings" | "new" | "inbox";
 const GUIDE: GuideGrid = { enabled: false, spacingX: 8, spacingY: 8, offsetX: 0, offsetY: 0 };
-const MAX_REFERENCE_PREVIEW_BYTES = 64 * 1024 * 1024;
 
 function colorHex(color: NonNullable<CanvasStatus["color"]>): string {
   return `#${[color.r, color.g, color.b, color.a].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
@@ -114,7 +115,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     intervalSeconds: document.mode === "standalone" ? preferences.autosaveSeconds : 0,
     onError: setRecoveryError,
   });
-  const [fileDialog, setFileDialog] = useState<"export" | "settings" | "new" | null>(null);
+  const [fileDialog, setFileDialog] = useState<FileDialog | null>(null);
   const [systemLight, setSystemLight] = useState(false);
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: light)");
@@ -221,40 +222,13 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   const selectedReferenceId = spriteReferences?.some(({ id }) => id === referenceId)
     ? referenceId
     : (spriteReferences?.[0]?.id ?? null);
-  const referenceRasterCache = useRef(new Map<string, RasterImage>());
-  const { images: referenceImages, error: referenceError } = useMemo(() => {
-    const images = new Map<string, RasterImage>();
-    let error: string | null = null;
-    let previewBytes = 0;
-    for (const reference of referencesHidden ? [] : (spriteReferences ?? [])) {
-      if (!reference.visible) continue;
-      const { assetId, sourceInfo } = reference;
-      const asset = project.assets?.[assetId];
-      if (!asset || images.has(assetId)) continue;
-      try {
-        const bytes = sourceInfo.width * sourceInfo.height * 4;
-        if (previewBytes + bytes > MAX_REFERENCE_PREVIEW_BYTES)
-          throw new Error(
-            "Reference previews exceed 64 MiB after decoding. Hide or remove a large reference.",
-          );
-        const cached = referenceRasterCache.current.get(assetId);
-        const raster =
-          cached?.width === sourceInfo.width &&
-          cached.height === sourceInfo.height &&
-          asset.mime === "image/png"
-            ? cached
-            : decodeReferenceRaster(asset, sourceInfo);
-        previewBytes += bytes;
-        images.set(assetId, raster);
-      } catch (cause) {
-        error ??= cause instanceof Error ? cause.message : "Could not preview the reference.";
-      }
-    }
-    return { images, error };
-  }, [project.assets, spriteReferences, referencesHidden]);
-  useLayoutEffect(() => {
-    referenceRasterCache.current = referenceImages;
-  }, [referenceImages]);
+  const selectedReference = spriteReferences?.find(({ id }) => id === selectedReferenceId) ?? null;
+  const { images: referenceImages, error: referenceError } = useReferenceImages(
+    project.assets,
+    spriteReferences,
+    selectedReferenceId,
+    referencesHidden,
+  );
   const canvasReferences = useMemo(() => {
     if (referencesHidden) return [];
     return (spriteReferences ?? []).flatMap((reference) => {
@@ -442,7 +416,10 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   const referencePalette = (id: string) => {
     if (!sprite || !palette || !editable) return;
     try {
-      const colors = extractReferencePalette(project, sprite.id, id, 16, decodePng);
+      const reference = sprite.references?.find((entry) => entry.id === id);
+      const image = reference && referenceImages.get(reference.assetId);
+      if (!image) throw new Error("Wait for the reference preview to load.");
+      const colors = extractReferencePalette(project, sprite.id, id, 16, () => image);
       const command = appendReferenceColors(
         palette,
         colors,
@@ -910,7 +887,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     [editor, sprite, selectionTool],
   );
   const openFileDialog = useCallback(
-    (dialog: "export" | "settings" | "new") => {
+    (dialog: FileDialog) => {
       pausePlayback.current();
       toolRef.current?.cancel();
       editor.cancel();
@@ -1143,7 +1120,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
       onPaste={(event) => {
         if (
           event.target instanceof Element &&
-          event.target.closest("input,textarea,select,[contenteditable]")
+          event.target.closest("dialog,input,textarea,select,[contenteditable]")
         )
           return;
         const file =
@@ -1187,9 +1164,9 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
       <input
         ref={referenceInput}
         type="file"
-        accept="image/png,.png"
+        accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
         hidden
-        aria-label="Reference PNG file"
+        aria-label="Reference image file"
         onChange={(event) => {
           const [file] = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";
@@ -1266,6 +1243,20 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
               >
                 Add reference
               </button>
+              {store.inbox ? (
+                <button
+                  type="button"
+                  disabled={!sprite}
+                  onClick={(event) => {
+                    const menu = event.currentTarget.closest("details");
+                    menu?.removeAttribute("open");
+                    menu?.querySelector("summary")?.focus();
+                    openFileDialog("inbox");
+                  }}
+                >
+                  Inbox
+                </button>
+              ) : null}
             </div>
           </details>
           <EditActions
@@ -2023,7 +2014,12 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
                 <ReferenceAssistPanel
                   project={project}
                   sprite={sprite}
-                  reference={spriteReferences?.find(({ id }) => id === selectedReferenceId) ?? null}
+                  reference={selectedReference}
+                  sourceImage={
+                    selectedReference
+                      ? (referenceImages.get(selectedReference.assetId) ?? null)
+                      : null
+                  }
                   frameIndex={frameIndex}
                   art={referenceAssistArt}
                   disabled={!editable}
@@ -2106,6 +2102,24 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
             savePreferences(next);
             setPreferences(next);
             setPreferenceError(null);
+          }}
+          onClose={() => setFileDialog(null)}
+        />
+      ) : null}
+      {fileDialog === "inbox" && store.inbox && sprite ? (
+        <InboxDialog
+          inbox={store.inbox}
+          spriteId={sprite.id}
+          revision={revision}
+          disabled={!editable}
+          onAdopt={(reply) => {
+            if (reply.referenceId && referenceSpriteId.current === reply.spriteId) {
+              setReferenceId(reply.referenceId);
+              setReferenceEditingId(null);
+              setReferencesHidden(false);
+              setPanelsHidden(false);
+            }
+            setFileDialog(null);
           }}
           onClose={() => setFileDialog(null)}
         />
