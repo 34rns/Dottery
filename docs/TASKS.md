@@ -32,7 +32,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P14 | Tilemap and sprite-sheet import | | Add tilesets/tilemaps, deduplication/export, and a slice-preview import dialog. |
 | [x] | P15 | Export dialog and settings | | Expose encoders, export previews, native save, clipboard, and persistent settings. |
 | [x] | P16 | Shortcuts, autosave, performance | | Add remappable shortcuts, crash recovery, dirty updates, and measured benchmarks. |
-| [ ] | P17 | Daemon and live sync | | Implement localhost project ownership, HTTP/WebSocket commands, revisions, and resync. |
+| [x] | P17 | Daemon and live sync | | Implement localhost project ownership, HTTP/WebSocket commands, revisions, and resync. |
 | [ ] | P18 | MCP server core tools | | Implement validated stdio tools, batching, SDK integration, and real client setup. |
 | [ ] | P19 | AI vision loop tools | | Add capped previews, ASCII round trips, diffs, measurements, and filmstrips. |
 | [ ] | P20 | AI high-level helpers | | Compose deterministic drawing/animation/import/template helpers as single undo steps. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-P16 is complete/reviewed/verified and published on `main` at code `2e28ab0bade52ed87a500cbd433a3058403f1330`:1,769tests/74files,108Chromiumcases,lint249,nativealltypechecks,fivebuilds and measured benchmarks pass. Final documentation acceptance covers all60candidate files; exact local/remote/GitHub SHA and a clean publication boundary are verified. [[HANDOFF]] records evidence and limits. P17 remains unstarted and requires explicit user advancement. [[2026-12-07-p16-shortcuts-recovery-performance]] records the bounded tasks and limitations.
+P17 implementation/review/verification is complete on `p17/daemon-live-sync`; final1849unit/80files,110Chromium,lint268,native typechecks and five builds pass. Source finding KI-049 is repaired with observed browser RED→GREEN; final documentation re-audit accepts the candidate. Reviewed commit/publication is next. The user explicitly authorized P18 after P17; stop before P19. [[2026-12-08-p17-daemon-live-sync]], D-048–051 and [[HANDOFF]] own exact state. P18 is not implemented yet.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

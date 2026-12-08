@@ -1,0 +1,212 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createProject, deserializeProject, serializeProject } from "@dottery/core";
+import { type DaemonHandle, startDaemon } from "@dottery/daemon";
+import { expect, type Page, test } from "@playwright/test";
+import { createDrawingTestProject } from "../src/demo.js";
+
+let daemon: DaemonHandle, directory: string;
+test.beforeAll(async () => {
+  directory = await mkdtemp(join(tmpdir(), "opencode", "dottery-p17-e2e-"));
+  daemon = await startDaemon({
+    port: 0,
+    configPath: join(directory, "daemon.json"),
+    allowedOrigins: ["http://127.0.0.1:4173"],
+  });
+});
+test.afterAll(async () => {
+  await daemon?.close();
+  if (directory) await rm(directory, { recursive: true, force: true });
+});
+
+async function request(path: string, body?: unknown) {
+  const response = await fetch(`${daemon.url}${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { authorization: `Bearer ${daemon.token}`, "content-type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  expect(response.ok).toBe(true);
+  return response;
+}
+
+async function pixel(page: Page, x: number, y: number) {
+  return page.getByTestId("sprite-canvas").evaluate(
+    (canvas: HTMLCanvasElement, point) => {
+      const scale = Number(canvas.dataset.pixelScale);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No canvas context");
+      return [
+        ...context.getImageData(
+          Number(canvas.dataset.originX) + point.x * scale + Math.floor(scale / 2),
+          Number(canvas.dataset.originY) + point.y * scale + Math.floor(scale / 2),
+          1,
+          1,
+        ).data,
+      ];
+    },
+    { x, y },
+  );
+}
+
+async function point(page: Page, x: number, y: number) {
+  const canvas = page.getByTestId("sprite-canvas");
+  return canvas.evaluate(
+    (node: HTMLCanvasElement, position) => {
+      const bounds = node.getBoundingClientRect();
+      const scale = Number(node.dataset.pixelScale);
+      return {
+        x:
+          bounds.x +
+          ((Number(node.dataset.originX) + (position.x + 0.5) * scale) * bounds.width) / node.width,
+        y:
+          bounds.y +
+          ((Number(node.dataset.originY) + (position.y + 0.5) * scale) * bounds.height) /
+            node.height,
+      };
+    },
+    { x, y },
+  );
+}
+
+test("two editors share drawing, AI batches and undo, then resync after a missed revision", async ({
+  browser,
+}) => {
+  const initial = createDrawingTestProject();
+  const created = await request("/api/projects", { snapshot: serializeProject(initial) });
+  expect((await created.json()).revision).toBe(0);
+  const context = await browser.newContext();
+  await context.addInitScript(() => {
+    const NativeSocket = window.WebSocket;
+    const control = { dropNext: false, sockets: [] as WebSocket[] };
+    Object.assign(window, { syncControl: control });
+    window.WebSocket = class extends NativeSocket {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        if (String(url).includes("/api/projects/")) {
+          control.sockets.push(this);
+          this.addEventListener("message", (event) => {
+            if (control.dropNext && JSON.parse(String(event.data)).type === "patch") {
+              control.dropNext = false;
+              event.stopImmediatePropagation();
+            }
+          });
+        }
+      }
+    };
+  });
+  const first = await context.newPage(),
+    second = await context.newPage();
+  const errors: string[] = [];
+  first.on("pageerror", (error) => errors.push(error.message));
+  second.on("pageerror", (error) => errors.push(error.message));
+  const path = `/?daemon=${encodeURIComponent(daemon.url)}&project=sample-project&zoom=16`;
+  try {
+    for (const page of [first, second]) {
+      await page.goto(path);
+      await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+        "Shared document",
+      );
+      await page.getByLabel("Pixel grid", { exact: true }).uncheck();
+      await expect(page.getByTestId("sprite-canvas")).toHaveAttribute("data-zoom", "16");
+    }
+    await first.getByRole("button", { name: "Pencil", exact: true }).click();
+    const position = await point(first, 2, 2);
+    await first.mouse.click(position.x, position.y);
+    await expect.poll(() => pixel(second, 2, 2)).toEqual([54, 90, 90, 255]);
+    const set = (x: number, r: number) => ({
+      type: "SetPixels",
+      params: {
+        target: { spriteId: "sample-sprite", layerId: "sample-layer", frameIndex: 0 },
+        pixels: [{ x, y: 3, color: { r, g: 0, b: 0, a: 255 } }],
+      },
+    });
+    await request("/api/projects/sample-project/commands", {
+      origin: "ai:acceptance",
+      label: "AI pair",
+      command: { type: "Batch", params: { commands: [set(3, 255), set(4, 255)] } },
+    });
+    for (const page of [first, second]) {
+      await expect.poll(() => pixel(page, 3, 3)).toEqual([255, 0, 0, 255]);
+      await expect(page.getByTestId("sync-status")).toContainText(
+        "AI edited · acceptance · revision 2",
+      );
+    }
+    await second.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.poll(() => pixel(first, 2, 2)).toEqual([54, 90, 90, 255]);
+    await expect.poll(() => pixel(first, 3, 3)).not.toEqual([255, 0, 0, 255]);
+    await second.evaluate("window.syncControl.dropNext=true");
+    await request("/api/projects/sample-project/commands", {
+      origin: "ai:acceptance",
+      command: set(5, 128),
+    });
+    await request("/api/projects/sample-project/commands", {
+      origin: "ai:acceptance",
+      command: set(6, 192),
+    });
+    await expect.poll(() => pixel(second, 5, 3)).toEqual([128, 0, 0, 255]);
+    await expect.poll(() => pixel(second, 6, 3)).toEqual([192, 0, 0, 255]);
+    await expect(second.getByTestId("sync-status")).toContainText("revision 5");
+    await second.evaluate("window.syncControl.sockets.at(-1).close()");
+    await expect(second.getByRole("status", { name: "Document connection" })).toHaveText(
+      "Shared document",
+    );
+    await second.reload();
+    await expect.poll(() => pixel(second, 6, 3)).toEqual([192, 0, 0, 255]);
+    await second.setViewportSize({ width: 375, height: 801 });
+    await second.screenshot({ path: "test-results/p17-shared-375.png" });
+    await first.screenshot({ path: "test-results/p17-shared-desktop.png" });
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a remote edit invalidates a floating transform dialog without scaling the sprite", async ({
+  page,
+}) => {
+  const initial = createProject({ ...createDrawingTestProject(), id: "transform-project" });
+  await request("/api/projects", { snapshot: serializeProject(initial) });
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write: async () => {} },
+    }),
+  );
+  await page.goto(`/?daemon=${encodeURIComponent(daemon.url)}&project=transform-project&zoom=16`);
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  const edit = async (name: string) => {
+    await page
+      .locator("summary")
+      .filter({ hasText: /^Edit$/ })
+      .click();
+    await page.getByRole("button", { name, exact: true }).click();
+  };
+  await edit("Select all");
+  await edit("Copy");
+  await edit("Select none");
+  await edit("Paste internal");
+  await edit("Integer scale…");
+  const dialog = page.getByRole("dialog", { name: "Integer scale", exact: true });
+  await expect(dialog).toBeVisible();
+  await request("/api/projects/transform-project/commands", {
+    origin: "ai:invalidate",
+    command: {
+      type: "SetPixels",
+      params: {
+        target: { spriteId: "sample-sprite", layerId: "sample-layer", frameIndex: 0 },
+        pixels: [{ x: 1, y: 1, color: { r: 255, g: 0, b: 0, a: 255 } }],
+      },
+    },
+  });
+  await expect(page.getByTestId("sync-status")).toContainText("revision 1");
+  if (await dialog.isVisible())
+    await dialog.getByRole("button", { name: "Apply transform", exact: true }).click();
+  const response = await request("/api/projects/transform-project");
+  const state = await response.json();
+  expect(deserializeProject(state.snapshot).sprites[0]?.width).toBe(16);
+  expect(state.revision).toBe(1);
+  await expect(dialog).toHaveCount(0);
+});

@@ -2,7 +2,7 @@
 name: dottery-decisions
 description: Numbered architectural decisions and explicit supersession rules
 tags: [dottery, decisions, architecture]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Decisions
 
@@ -237,5 +237,21 @@ Accepted on2026-12-07for P16. Reuse native encode/decode, storing a bounded vers
 Accepted on2026-12-07for P16. Optimize pixel staging to touched owners, add exact cropped compositing and carry pixel-patch regions through preview/committed canvas uploads and paints. All linked placements/frames and old preview extents must invalidate; structural changes fall back to full rendering. Public version1 Patch and atomic/lock/ownership semantics remain. Tile-based history retention is internal, with the count/64MiBlimit measured against its retained representation; detailed changed guards and measured results must be recorded before completion. Benchmarks exercise real512drawing and2048sparse/linked100layer/100framefixtures, without promising an unbounded dense Cartesian allocation or universal60fps. [[TESTING]] will distinguish measured performance from unverified hardware/heap.
 
 Implementation detail: sparse16×16tile offsets and exact before/after typed bytes replace retained pixel JSON internally. Accounting is UTF-8 metadata plus raw payload, superseding only D-020's serialized-only retention measure. Public Patch1, count/64MiBdefaults, eviction/atomic/lock/alias contracts remain. Compositor numerical guards are unchanged; cropped scratch/direct tile sampling avoid full raster copies. Editor output snapshots retain one full native byte copy; gesture setup still builds a full target-frame baseline. Duplicate/abandoned React renders must not hide dirty changes; revision caching and predecessor-token fallback preserve exact uploads. See [[TESTING]] for actual measurements.
+
+## D-048: P17 daemon owns ordered project commands and shared history
+
+Accepted on2026-12-08for explicitly authorized P17, superseding the historical P17 advancement gate. Reuse public core commands/History, snapshot/native formats and exact raster behavior behind a loopback Node HTTP/WebSocket daemon. Each nonempty committed operation advances its project's revision; server arrival order wins. Commands carry user or bounded ai:name origin; a Batch is one undo step. New/open snapshots initialize ownership, exports remain read-only, and native saves replace files atomically. No MCP implementation is authorized until P18. [[2026-12-08-p17-daemon-live-sync]] owns the exact protocol and verification.
+
+## D-049: P17 loopback authentication and maintained WebSocket transport
+
+Accepted on2026-12-08. Bind only loopback hosts, validate Host and exact configured loopback browser Origins, reject null/unapproved origins, and require a random config-file Bearer token for non-browser HTTP/WS clients. Never publish/print the token or place it in URLs. Pin MIT ws8.23.1 and dev types8.18.2 instead of writing an RFC6455 server. Registry inspection reports Node>=10,154754unpacked bytes and2026-11-27modified date; actual install/runtime/security checks remain to be recorded. Core/Zod are workspace/existing pinned dependencies. Bound inbound commands and snapshot/native input; large changes may trigger snapshot resync rather than an oversized patch message. This config file stores daemon authentication, not a claim that browser preferences moved to the filesystem.
+
+## D-050: One subscribed DocumentStore preserves standalone and confirmed shared edits
+
+Accepted on2026-12-08. App uses one DocumentStore interface for standalone History and daemon-confirmed patches/snapshots. Remote edits do not optimistically mutate document/history; gaps/disconnects freeze shared editing until snapshot resync, with no automatic replay of uncertain commands or silent writable local fork. Initial daemon unavailability may select standalone; explicit recovered projects and user offline choices remain standalone. Keep browser recovery and native download paths, preserve exact dirty rendering, and invalidate transient previews on remote changes. Connection/error/pending and AI-origin feedback use existing native controls without new motion or a UI library.
+
+## D-051: Reject edits whose committed project cannot be resynchronized
+
+Accepted on2026-12-08 after P17 capacity testing. Before committing a nonempty daemon command, apply it through core History on an owned project clone and validate that the resulting snapshot message fits the configured transport bound. If it does not fit, reject before touching live project bytes, History/redo, or revision. This is distinct from D-049's oversized patch fallback: a patch may use a small `resync` event only when its resulting snapshot can be sent. Undo/redo return to states already admitted by this preflight. The preflight repeats command staging and increases edit CPU/memory; no daemon performance benchmark or aggregate heap claim is made.
 
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].

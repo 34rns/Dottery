@@ -6,6 +6,7 @@ import {
   createDrawingTestProject,
   createNamedDrawingTestProject,
 } from "./demo.js";
+import { BackendGate } from "./document/BackendGate.js";
 import { RecoveryGate } from "./recovery/RecoveryGate.js";
 import "./App.css";
 
@@ -30,15 +31,23 @@ const testZoom =
   zoomText && /^[1-9]\d*$/.test(zoomText) && Number(zoomText) <= 1024
     ? Number(zoomText)
     : undefined;
+const connection = new URLSearchParams(location.search);
+const daemonUrl = connection.get("daemon") ?? undefined;
+const projectId = connection.get("project") ?? undefined;
 
 createRoot(container).render(
   <StrictMode>
     <RecoveryGate>
       {(recovered) => (
-        <App
+        <BackendGate
           {...((recovered ?? testProject) ? { project: recovered ?? testProject } : {})}
-          {...(testZoom === undefined ? {} : { initialZoom: testZoom })}
-        />
+          {...(daemonUrl === undefined ? {} : { daemonUrl })}
+          {...(projectId === undefined ? {} : { projectId })}
+        >
+          {(store) => (
+            <App store={store} {...(testZoom === undefined ? {} : { initialZoom: testZoom })} />
+          )}
+        </BackendGate>
       )}
     </RecoveryGate>
   </StrictMode>,

@@ -6,6 +6,20 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: P17 recovered and review repair verified
+
+- **Task:** resumed the named P17 session; user explicitly authorizes P18 after P17, stop before P19. Preserved completed daemon/DocumentStore work and current branch. No paid service or core algorithm change.
+- **Changed:** completed daemon HTTP/WS ownership, native I/O and auth/config, public protocol, confirmed shared/standalone stores and BackendGate/App/main integration. Updated architecture/setup/conventions/testing/agent parity and linked recovery guide. Source review found a stale floating-transform dialog; main observed16→32pixel width before the shared-context dialog invalidation repair and both focused browser cases pass afterward.
+- **Verified:** final1,849unit/80files,110Chromium,lint268,nativefulltypecheck,fivebuilds,frozeninstall and30doc/built checks pass. A native4096-cel5stimeout during concurrent checks resolves on an unchanged isolated full rerun. Built public-daemon probe covers IPv4/localhost/IPv6 ownership and unauthenticated HTTP/WS rejection. Actual desktop/375screens inspected. The separate in-app browser refused5173; no live in-app console claim. Main bundle748.59kBwarning remains; reviewed publication is next.
+- **Review:** one general read-only whole-source review completed after the reviewer role failed authentication. All findings are addressed; no independent post-repair reacceptance claimed. Four documentation corrections are applied and final repair re-audit accepts all15listed paths; parent reviews subsequent factual receipts. All agents finished. No package release/hosted deployment, latency/aggregate-heap/hardware/power-loss claim.
+
+## 2026-12-08: P17 explicitly authorized and started
+
+- **Startup:** user said next prompt after verified P16 publication. Read handoff/tasks/decisions/conventions and full P17 requirements; clean main at `b418d3d`, fresh1,769tests/74filesPASS. Created `p17/daemon-live-sync`; stop before P18.
+- **Plan:** D-048–050 and [[2026-12-08-p17-daemon-live-sync]] define command-owned loopback HTTP/WS projects, auth/token/native I/O and confirmed shared edits behind DocumentStore. Reuse core/Zod/native controls; pin maintained ws transport rather than writing a protocol parser. No paid services.
+- **Ownership:** daemon worker owns packages/daemon/src; store worker owns apps/web/src/document. Parent owns manifests/lock/config aliases/App/main/browser acceptance/docs. No P17 feature or check beyond startup is claimed yet.
+- **Advancement update:** during P17, the user explicitly instructed starting the next prompt after this one is done. Finish P17 verification/publication first, then start P18; stop before P19. Original bounded workers remain P17-only.
+
 ## 2026-12-08: P16 documentation accepted and publication verified
 
 - **Task:** resumed the interrupted P16 closeout; no advancement beyond P16. Recovered the terminal documentation audit and corrected three factual claims in PROJECT_BRIEF, ARCHITECTURE and TESTING. No product/test/build/dependency input changed.

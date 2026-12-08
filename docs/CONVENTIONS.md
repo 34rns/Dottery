@@ -2,7 +2,7 @@
 name: dottery-conventions
 description: Code, documentation, package, and contribution conventions
 tags: [dottery, conventions, workflow]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Conventions
 
@@ -27,7 +27,8 @@ P1 supplies a pnpm workspace for `packages/*` and `apps/*`. Install the pinned m
 
 | Command | Actual behavior |
 | --- | --- |
-| `pnpm dev` | Start only `@dottery/web` on `127.0.0.1:5173`; fail if that port is occupied. No daemon starts yet. |
+| `pnpm dev` | Start only `@dottery/web` on `127.0.0.1:5173`; fail if that port is occupied. Start the daemon separately. |
+| `pnpm daemon` | Build core and daemon, then start the loopback HTTP/WebSocket backend; authentication config is created locally on first startup. |
 | `pnpm build` | Run all five workspace builds: four ESM/declaration outputs and the Vite production bundle. |
 | `pnpm test` | Run root Vitest: package/render smoke, all implemented core tools/history, codecs/export/slicing/animation and real-filesystem CLI tests. |
 | `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, and the generated lockfile. |
@@ -38,13 +39,17 @@ Exact pins: pnpm 12.26.0; TypeScript 7.0.2; Biome 2.6.10; Vitest 5.1.2; Vite 8.4
 
 Use LF line endings. `.gitattributes` enforces this for detected text files even when a contributor's Git has `core.autocrlf=true`; `.editorconfig` guides editors to the same result. Do not change a user's global Git settings to make project lint pass. See D-013.
 
-Headless packages export `version` from `src/index.ts`; core also exports the P2 model/snapshot API and the P8 `@dottery/core/formats` subpath. Pins are Zod4.6.7, fast-png8.0.0, fflate0.8.3, gifenc1.0.3 and pako3.0.3. Package exports resolve to built JavaScript/declarations; build before using them in plain Node. Production configs exclude tests/helpers, while check configs include tests. CLI depends on workspace core and has Node types; core remains ES-only. All manifests remain private; see D-009/D-012/D-014/D-015/D-025/D-028/D-033–D-036.
+Headless packages export `version` from `src/index.ts`; core also exports the P2 model/snapshot API and the P8 `@dottery/core/formats` subpath. Core pins Zod4.6.7, fast-png8.0.0, fflate0.8.3, gifenc1.0.3 and pako3.0.3; daemon pins Zod4.6.7, ws8.23.1 and @types/ws8.18.2. Package exports resolve to built JavaScript/declarations; build before using them in plain Node. Production configs exclude tests/helpers, while check configs include tests. CLI and daemon depend on workspace core and have Node types; core remains ES-only. All manifests remain private; see D-009/D-012/D-014/D-015/D-025/D-028/D-033–D-036 and D-049.
 
 P3 raster functions are organized behind `packages/core/src/raster/index.ts`; their tests consume that local barrel/modules without changing the package-root export contract. Use explicit standalone buffers in algorithm fixtures; application document edits must use the P4 command boundary. See D-016 through D-018 and [[TESTING]] for signed extents, rounding, indexed behavior, work limits, and ASCII legends.
 
 P4 commands/history use `packages/core/src/commands/index.ts`, also without changing package-root exports. Use plain `{type,params}` JSON descriptors or the frozen runtime objects returned by `createCommand`/registry factories; nested Batch children are descriptors. Omit optional JSON members rather than passing `undefined`. Existing image-cel targets use cel-local coordinates; source buffers use `serializeBuffer`. All layers sharing edited bytes and their ancestors must be unlocked. History callers supply explicit stroke merge keys and transaction labels, and must not mutate project state behind history. Generic structural patch paths refer to serialized snapshot JSON, not runtime typed arrays. See D-020/D-021 and [[ARCHITECTURE]] for locks, conflicts, identity guarantees, transactions, and retained-byte accounting.
 
 ## Documentation and commits
+
+P17 App consumes DocumentStore through useSyncExternalStore, including history metadata and confirmed patches. Standalone owns core History; daemon mode never mutates optimistically or silently forks when disconnected. Gate owns store/socket cleanup; remote events cancel previews and invalidate async actions. Preserve explicit missing targets after remote structure changes and force full rendering on snapshot replacement. Browser recovery remains standalone-only. Public daemon protocol imports must remain browser-safe and avoid Node runtime modules.
+
+Daemon tests use temporary config/native paths and ephemeral loopback ports; never create the real user token during tests or print credentials. HTTP/WS share project queues and core commands. Validate Origin, Host, Bearer, strict JSON and byte limits before accepting edits. Source checking aliases include core and protocol; production daemon compilation clears aliases and resolves built core. Browser acceptance builds core and daemon before Playwright; run full browser checks without competing unit/build work and use private output when multiple runs exist.
 
 P16's registry owns shortcut actions/labels/defaults/parsing. Preferences migrate version1to2 under `dottery.preferences.v1`; Save applies validated drafts only. Shift bindings require letters because event.key reports shifted symbols for punctuation/digits. CanvasView's managed mode delegates registered keys to App while contextual gestures retain precedence. Tool/palette/navigation actions require canvas focus; forms/dialogs/links, IME and AltGraph remain protected. See [[SHORTCUTS]].
 

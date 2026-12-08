@@ -6,6 +6,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      "@dottery/daemon/protocol": fileURLToPath(
+        new URL("../../packages/daemon/src/protocol.ts", import.meta.url),
+      ),
       "@dottery/core/tilemap": fileURLToPath(
         new URL("../../packages/core/src/tilemap/index.ts", import.meta.url),
       ),

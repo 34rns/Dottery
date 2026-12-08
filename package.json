@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @dottery/web dev",
+    "daemon": "pnpm --filter @dottery/core build && pnpm --filter @dottery/daemon build && pnpm --filter @dottery/daemon start",
     "build": "pnpm --recursive run build",
     "test": "vitest run",
     "lint": "biome check .",

@@ -3,6 +3,7 @@
   "compilerOptions": {
     "noEmit": false,
     "declaration": true,
+    "paths": {},
     "rootDir": "src",
     "outDir": "dist"
   },

@@ -2,7 +2,7 @@
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces will edit the same live document with precise integer pixels and undoable commands.
 
-**Status: P1–P16 are implemented and verified. P16 adds remappable shortcuts, browser crash recovery, cropped rendering and compact history. The editor also provides manual drawing, selection/clipboard/transforms, inspector panels, animation, tilesets, PNG sheet import, artwork export and native Save. Daemon and MCP behavior remain planned.**
+**Status: P1–P16 are published; P17 implements and verifies loopback daemon ownership and shared editing. Its source-review/publication record is in the handoff. The editor also provides manual drawing, selection/clipboard/transforms, animation, tilesets, import/export, native Save, shortcuts and browser recovery. MCP tools remain P18.**
 
 The implementation will proceed through the included [prompt pack](docs/PROMPT_PACK.md), one prompt at a time. Each prompt must finish and be verified before the project owner authorizes the next.
 
@@ -24,6 +24,10 @@ pnpm dev
 ```
 
 The development page runs at `http://127.0.0.1:5173`. The install flag allows only pnpm's own setup scripts when npm blocks lifecycle scripts. The repository pins its package manager and direct dependencies; see [conventions](docs/CONVENTIONS.md) for all scripts and tooling details.
+
+For shared editing, run `pnpm daemon` in another terminal before opening the editor. It listens on `http://127.0.0.1:7433`; the editor offers existing projects, a new shared project, or Work offline. To open a specific shared project use `?daemon=http%3A%2F%2F127.0.0.1%3A7433&project=<id>`. Initial unavailable default daemon starts standalone; connection loss in a shared project pauses edits until resync. Confirmed AI edits and revision appear in the status bar. Native downloads still work in either mode; periodic browser recovery applies to standalone mode.
+
+`pnpm --filter @dottery/daemon start --port 7434 --origin http://127.0.0.1:5173` configures an already built daemon; supported flags are `--host`, `--port`, `--config`, and repeated `--origin`. Only loopback hosts and exact configured loopback browser origins are accepted. Non-browser clients use the random Bearer token in the platform configuration's `dottery/daemon.json`; never put it in a URL or publish it. HTTP APIs list/create/open/save/snapshot/command/undo/redo/export projects; native Open/Save use explicit local paths through the API. The browser keeps its download Save workflow. See [protocol and limits](docs/ARCHITECTURE.md#p17-daemon-and-live-sync).
 
 ```sh
 pnpm test
@@ -51,7 +55,7 @@ File → Import sprite sheet previews a local PNG with a slice overlay. Choose e
 
 File → Export artwork prepares PNG, horizontal/vertical/grid/packed/by-tag sprite sheets with JSON metadata, GIF, APNG or individual PNG image-sequence files. Choose the current frame, all frames or a named tag; tag direction and repeat are honored. Integer scale, trim, transparent padding, background color and `{sprite}_{tag}_{frame}` filename templates apply to the actual prepared-pixel preview. Frame numbers follow export order; unsafe path characters are replaced and duplicate basenames receive suffixes. Single-file exports download immediately; sheets/sequences offer individual download links. Copy PNG copies the previewed prepared image with visible permission errors. Export and Save preserve artwork/history. Background GIF/APNG prepared frames must fit 2048 × 2048; other existing core raster/work limits still apply.
 
-Settings persists versioned, validated preferences in this browser: pixel/guide/checker colors, new-sprite dimensions/mode, recovery interval, central shortcuts and dark/light/system theme. Reset edits the draft; Save applies it, while Cancel preserves existing preferences. Invalid or unavailable storage is reported. Shortcuts support Ctrl (also Command on Mac), Alt, and Shift with letter keys; browser-reserved and duplicate bindings reject. File → New sprite uses those defaults and creates one undoable transparent sprite. Recovery accepts 0 (off) or 10–3600 seconds, default 60, and stores an atomic native file in IndexedDB. Restore starts fresh undo history; errors preserve the last valid file. Browser storage can be cleared or unavailable, so keep native downloads. No daemon or user-config-directory settings file is implemented.
+Settings persists versioned, validated preferences in this browser: pixel/guide/checker colors, new-sprite dimensions/mode, recovery interval, central shortcuts and dark/light/system theme. Reset edits the draft; Save applies it, while Cancel preserves existing preferences. Invalid or unavailable storage is reported. Shortcuts support Ctrl (also Command on Mac), Alt, and Shift with letter keys; browser-reserved and duplicate bindings reject. File → New sprite uses those defaults and creates one undoable transparent sprite. Standalone recovery accepts 0 (off) or 10–3600 seconds, default 60, and stores an atomic native file in IndexedDB. Restore starts fresh undo history; errors preserve the last valid file. Browser storage can be cleared or unavailable, so keep native downloads. Daemon config stores authentication only; browser preferences are not written to the user config directory.
 
 After building, export the first sprite from a `.dottery` project:
 

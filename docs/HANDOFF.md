@@ -1,12 +1,12 @@
 ---
 name: dottery-handoff
-description: P16 complete reviewed verified and published; P17 awaits explicit advancement
+description: P17 complete reviewed verified; commit and publication next before authorized P18
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
 # Handoff
 
-P16 is complete, reviewed, verified and published on `main`. Code commit `2e28ab0bade52ed87a500cbd433a3058403f1330` was fast-forwarded from `p16/shortcuts-recovery-performance`; exact local/remote/GitHub SHA equality and a clean publication boundary were verified. All 60 published candidate files match the accepted documentation audit. P17 remains gated; a resume or new chat is not advancement.
+The user explicitly authorized finishing P17 and then P18. P17 is implemented but uncommitted on `p17/daemon-live-sync` from `b418d3d799bc339ec0ba824d8f665f6158a66774`. Finish P17 verification/publication before P18; stop before P19. No P17 publication or P18 implementation is claimed yet.
 
 ## Verified state
 
@@ -19,8 +19,10 @@ Plan [[2026-12-07-p16-shortcuts-recovery-performance]] and D-045–047 implement
 - On2026-12-08, fresh `pnpm test`, `pnpm lint`, `pnpm typecheck` and `pnpm build` pass with the same counts/output sizes above. Document/built checks pass29metadata/link records,60path/credential scans,45factories and225ES-only inputs/130outputs. The108Chromium and Node benchmark results are explicitly reused for unchanged product/test/build/dependency inputs.
 - Final documentation repair re-audit resolves three stale claims in [[PROJECT_BRIEF]], [[ARCHITECTURE]] and [[TESTING]], and accepts all60candidate hashes. All implementers and auditors are stopped. Parent reviews this publication-status-only follow-up; no further independent acceptance is claimed. No package release or hosted deployment occurred.
 
-## Exact next step
+## P17 plan and next step
 
-Stop and wait for the user's explicit instruction to begin P17. No P16 work remains. This follow-up records publication only; product/test/build inputs are unchanged. For the next authorized task, read this handoff, [[TASKS]], [[DECISIONS]] and [[CONVENTIONS]], inspect Git state, and run `pnpm test` before coding. P17's full requirements are in [[PROMPT_PACK]].
+P17 is complete/reviewed/verified. Final1849unit/80files,110Chromium,lint268,nativefulltypecheck,fivebuilds and frozeninstall pass; doc/built probes retain30metadata/45factories/225ESinputs130outputs. Built daemon probe covers IPv4/localhost/IPv6. One general whole-source review after reviewer-role authentication failure found KI049; main observed16→32sprite width before the three-line shared-context dialog invalidation fix, then focused/final suites pass. No finding deferred or independent post-repair source reacceptance claimed. Final documentation re-audit accepts all15listed paths. Parent reviews these subsequent factual receipts. All agents are finished. Bundle748.59kBwarning, timeout-path/slow-reader/latency/heap/power-loss/hardware limits remain in [[TESTING]].
+
+Next: accept/fix source findings with regressions, finish browser/render inspection, audit final docs and reviewed staging, commit/publish P17 and verify exact remote SHA/clean boundary. Then begin authorized P18 using its full requirements and SDK-client integration test. Preserve the existing5173development server. No paid services, package release or hosted deployment.
 
 Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[TESTING]], [[KNOWN_ISSUES]].

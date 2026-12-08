@@ -1,11 +1,20 @@
-import { cloneProject, type Project, type RGBA } from "@dottery/core";
-import { type CelTarget, type CommandData, History, type Patch } from "@dottery/core/commands";
+import type { Project, RGBA } from "@dottery/core";
+import type { CelTarget, CommandData } from "@dottery/core/commands";
 import type { RasterImage } from "@dottery/core/formats";
 import { findNearestColor } from "@dottery/core/palette";
 import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
 import type { TileMode } from "@dottery/core/symmetry";
 import type { TileRef } from "@dottery/core/tilemap";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { AnimationPreview } from "./animation/AnimationPreview.js";
 import { OnionControls } from "./animation/OnionControls.js";
 import { renderOnion } from "./animation/onion.js";
@@ -16,6 +25,7 @@ import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/C
 import { EditorCompositor } from "./canvas/composite.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
+import { createStandaloneStore, type DocumentStore } from "./document/store.js";
 import { ExportDialog } from "./export/ExportDialog.js";
 import { downloadNativeProject, newSpriteAction } from "./files/actions.js";
 import { NewSpriteDialog } from "./files/NewSpriteDialog.js";
@@ -48,28 +58,24 @@ import { createDrawingTool } from "./tools/drawing.js";
 import type { Tool, ToolSettings } from "./tools/types.js";
 import "./settings-theme.css";
 
-type AppProps = { project?: Project; initialZoom?: number };
+type AppProps = { project?: Project; initialZoom?: number; store?: DocumentStore };
 const GUIDE: GuideGrid = { enabled: false, spacingX: 8, spacingY: 8, offsetX: 0, offsetY: 0 };
 
 function colorHex(color: NonNullable<CanvasStatus["color"]>): string {
   return `#${[color.r, color.g, color.b, color.a].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export function App({ project: initialProject, initialZoom }: AppProps) {
-  const [project] = useState(() =>
-    initialProject ? cloneProject(initialProject) : createDemoProject(),
+export function App({ project: initialProject, initialZoom, store: suppliedStore }: AppProps) {
+  const [initialStore] = useState(
+    () => suppliedStore ?? createStandaloneStore(initialProject ?? createDemoProject()),
   );
-  const [history] = useState(() => new History(project));
-  const [revision, setRevision] = useState(0);
-  const changes = useRef(0);
-  const lastPatch = useRef<Patch | undefined>(undefined);
+  const store = suppliedStore ?? initialStore;
+  const document = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  const { project, revision, history, lastPatch } = document;
+  const editable = document.status === "ready" && !document.pending;
+  const [sharedEditEpoch, setSharedEditEpoch] = useState(0);
   const compositeRevision = useRef(-1);
   const [compositor] = useState(() => new EditorCompositor());
-  const invalidate = useCallback((patch: Patch) => {
-    if (patch.changes.length === 0) return;
-    lastPatch.current = patch;
-    setRevision(++changes.current);
-  }, []);
   const [loadedPreferences] = useState(() => loadPreferences());
   const [preferences, setPreferences] = useState(loadedPreferences.preferences);
   const canvasColors = useMemo(
@@ -91,7 +97,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   useRecoveryAutosave({
     project,
     revision,
-    intervalSeconds: preferences.autosaveSeconds,
+    intervalSeconds: document.mode === "standalone" ? preferences.autosaveSeconds : 0,
     onError: setRecoveryError,
   });
   const [fileDialog, setFileDialog] = useState<"export" | "settings" | "new" | null>(null);
@@ -241,12 +247,11 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const commit = useCallback(
     (command: CommandData, label: string) => {
       pausePlayback.current();
-      const patch = history.execute(command, { label });
+      store.execute(command, label);
       actionVersion.current++;
       setEditError(null);
-      invalidate(patch);
     },
-    [history, invalidate],
+    [store],
   );
   const changed = useCallback(() => {
     actionVersion.current++;
@@ -464,10 +469,11 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             get drawing() {
               return baseTool.drawing || editor.preview !== null;
             },
-            onPointerDown: (sample) => baseTool.onPointerDown(sample),
+            onPointerDown: (sample) => editable && baseTool.onPointerDown(sample),
             onPointerMove: (sample) => baseTool.onPointerMove(sample),
             onPointerUp: (sample) => baseTool.onPointerUp(sample),
             onKey(key) {
+              if (!editable) return false;
               if (baseTool.onKey(key)) return true;
               if (key === "Enter" && editor.floating) {
                 editor.commit();
@@ -486,9 +492,29 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             },
           }
         : null,
-    [baseTool, editor],
+    [baseTool, editor, editable],
   );
   toolRef.current = tool;
+  useLayoutEffect(() => {
+    if (store.getState().mode !== "daemon") return;
+    let previous = store.getState();
+    return store.subscribe(() => {
+      const next = store.getState();
+      if (
+        next.project !== previous.project ||
+        next.revision !== previous.revision ||
+        next.error !== previous.error ||
+        next.status !== "ready"
+      ) {
+        pausePlayback.current();
+        toolRef.current?.cancel();
+        editor.cancel();
+        setSharedEditEpoch((value) => value + 1);
+        actionVersion.current++;
+      }
+      previous = next;
+    });
+  }, [store, editor]);
   const overlay = useCallback(() => {
     void selectionRevision;
     return {
@@ -517,16 +543,16 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
       tool?.cancel();
       editor.cancel();
       try {
-        const patch = redo ? history.redo() : history.undo();
+        if (redo) store.redo();
+        else store.undo();
         actionVersion.current++;
         editor.select(null);
-        if (patch) invalidate(patch);
         setEditError(null);
       } catch (error) {
         setEditError(error instanceof Error ? error.message : "Could not change history");
       }
     },
-    [tool, history, editor, invalidate],
+    [tool, store, editor],
   );
   const compositeCache = useRef<{
     revision: number;
@@ -541,7 +567,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
       if (cached?.revision === revision && cached.sprite === sprite && cached.frame === frameIndex)
         return { ...cached.result, error: null };
       // Batched edits may skip a render; a full composite then includes every patch.
-      const patch = revision - compositeRevision.current <= 1 ? lastPatch.current : undefined;
+      const patch = revision - compositeRevision.current <= 1 ? lastPatch : undefined;
       const result = compositor.render(project, sprite.id, frameIndex, patch);
       compositeRevision.current = revision;
       compositeCache.current = { revision, sprite, frame: frameIndex, result };
@@ -556,7 +582,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         error: error instanceof Error ? error.message : "Invalid sprite",
       };
     }
-  }, [project, revision, sprite, frameIndex, compositor]);
+  }, [project, revision, sprite, frameIndex, compositor, lastPatch]);
   const onionImage = useMemo(() => {
     void revision;
     if (!onion.enabled || playback.playing || !sprite || !palette)
@@ -976,9 +1002,10 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             </div>
           </details>
           <EditActions
+            key={sharedEditEpoch}
             enabled={!!cel}
-            undo={history.undoCount > 0}
-            redo={history.redoCount > 0}
+            undo={editable && history.undoCount > 0}
+            redo={editable && history.redoCount > 0}
             onUndo={() => navigateHistory(false)}
             onRedo={() => navigateHistory(true)}
             onAction={(action) => void editAction(action)}
@@ -1057,7 +1084,17 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             </div>
           </details>
         </nav>
-        <span className="view-only">{history.undoCount > 0 ? "Edited" : "Local document"}</span>
+        <span className="view-only" role="status" aria-label="Document connection">
+          {document.status !== "ready"
+            ? "Disconnected · reconnecting"
+            : document.pending
+              ? "Sending edit…"
+              : document.mode === "daemon"
+                ? "Shared document"
+                : history.undoCount > 0
+                  ? "Edited"
+                  : "Local document"}
+        </span>
         <button
           className="icon-button panel-toggle"
           type="button"
@@ -1129,7 +1166,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             className="button compact"
             aria-label="Undo"
             title={history.undoLabel ? `Undo ${history.undoLabel}` : "Undo"}
-            disabled={history.undoCount === 0}
+            disabled={!editable || history.undoCount === 0}
             onClick={() => navigateHistory(false)}
           >
             ↶
@@ -1139,7 +1176,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             className="button compact"
             aria-label="Redo"
             title={history.redoLabel ? `Redo ${history.redoLabel}` : "Redo"}
-            disabled={history.redoCount === 0}
+            disabled={!editable || history.redoCount === 0}
             onClick={() => navigateHistory(true)}
           >
             ↷
@@ -1314,9 +1351,9 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             </p>
           </div>
         ) : null}
-        {editError || preferenceError || recoveryError ? (
+        {editError || document.error || preferenceError || recoveryError ? (
           <div className="drawing-error" role="alert">
-            <span>{editError ?? preferenceError ?? recoveryError}</span>
+            <span>{editError ?? document.error ?? preferenceError ?? recoveryError}</span>
             <button
               type="button"
               aria-label="Dismiss drawing error"
@@ -1807,6 +1844,14 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           <span data-testid="pixel-color">{hex ?? "No pixel"}</span>
         </span>
         <span className="status-spacer" />
+        {document.mode === "daemon" && (
+          <span className="sync-status" aria-live="polite" data-testid="sync-status">
+            {document.origin?.startsWith("ai:")
+              ? `AI edited · ${document.origin.slice(3)}`
+              : "Shared"}{" "}
+            · revision {revision}
+          </span>
+        )}
         <span className="physical-scale">{status.pixelScale} screen px / sprite px</span>
         <span className="status-zoom">{status.zoom * 100}%</span>
       </footer>

@@ -3,6 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { App } from "./App.js";
+import { createDrawingTestProject } from "./demo.js";
+import { createStandaloneStore } from "./document/store.js";
 
 test("the editor exposes its workspace, navigation, view settings and status", () => {
   const html = renderToStaticMarkup(createElement(App));
@@ -47,4 +49,32 @@ test("an empty project has a useful view-only empty state", () => {
   const html = renderToStaticMarkup(createElement(App, { project }));
   expect(html).toContain("No sprite loaded");
   expect(html).toContain('aria-label="Canvas workspace"');
+});
+
+test("App reads the supplied DocumentStore project and shared history metadata", () => {
+  const source = createDrawingTestProject();
+  const store = createStandaloneStore(source);
+  store.execute(
+    { type: "SetSpriteProperties", params: { spriteId: "sample-sprite", name: "Store artwork" } },
+    "Rename artwork",
+  );
+  const html = renderToStaticMarkup(createElement(App, { store }));
+  expect(html).toContain("Store artwork");
+  expect(html).toMatch(/<button(?=[^>]*aria-label="Undo")(?![^>]*disabled="")[^>]*>/);
+  expect(html).toContain("Undo Rename artwork");
+  expect(source.sprites[0]?.name).toBe("Drawing reference");
+  store.close();
+});
+
+test("App disables document history and shows the connection state of a closed store", () => {
+  const store = createStandaloneStore(createDrawingTestProject());
+  store.execute(
+    { type: "SetSpriteProperties", params: { spriteId: "sample-sprite", name: "Kept artwork" } },
+    "Rename artwork",
+  );
+  store.close();
+  const html = renderToStaticMarkup(createElement(App, { store }));
+  expect(html).toContain("Kept artwork");
+  expect(html).toContain("Disconnected");
+  expect(html).toMatch(/<button(?=[^>]*aria-label="Undo")(?=[^>]*disabled="")[^>]*>/);
 });

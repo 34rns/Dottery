@@ -2,7 +2,7 @@
 name: dottery-known-issues
 description: Verified limitations, blockers, and explicitly tracked follow-up work
 tags: [dottery, issues, verification]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Known issues
 
@@ -10,6 +10,7 @@ No known defect remains in the implemented P1–P16 scope after the recorded rep
 
 | ID | State | Limitation and impact | Next action / resolution evidence |
 | --- | --- | --- | --- |
+| KI-049 | Resolved during P17 review | A remote update canceled floating paste content while leaving its transform dialog open; Apply could scale the whole sprite instead. | Main's actual two-client regression observes16→32pixel sprite width before repair. Shared invalidation remounts EditActions to discard stale dialogs; both focused live-sync cases and final110Chromium/1849unit suites pass. |
 | KI-044 | Resolved during P16 integration | Strict Mode duplicate memo evaluation advanced EditorCompositor twice, so the first committed edit named an unseen predecessor and uploaded the full sprite. | Main's real single-pixel commit/Undo/Redo browser regression observed full16×16uploads before revision/target result caching and cropped1×1uploads afterward. Skipped intermediate images still trigger the intentional full-upload safety fallback. |
 | KI-045 | Resolved during P16 review | Move shortcut canceled a floating paste or displacement before selecting Move, discarding pending artwork. | Source review identified the path; main's floating paste→V→arrow→V→Enter→one Undo browser golden fails before routing through existing Move preservation and passes afterward. |
 | KI-046 | Resolved during P16 review | Remapping global Undo to Tab swallowed native focus navigation when focus was on the initial body. | One registry and one real reload/custom-Tab/skip-link regression fail before requiring canvas focus for every Tab binding, then pass. Native Shift+Tab and controls remain covered. |

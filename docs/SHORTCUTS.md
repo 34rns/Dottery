@@ -2,7 +2,7 @@
 name: dottery-shortcuts
 description: Remappable editor shortcuts, focus rules and recovery controls
 tags: [dottery, shortcuts, recovery, reference]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Shortcuts and recovery
 
@@ -33,8 +33,8 @@ Ctrl+Y aliases Redo while Redo retains its default; the plus-key alias follows t
 
 Space-drag and middle drag pan; Alt-click temporarily picks a committed color. Escape cancels pending drawing/selection gestures; Enter accepts a floating move before playback. These contextual gestures are separate from remappable actions.
 
-Settings → Recovery interval accepts 0 (off) or 10–3600 seconds (default 60). After committed edits, a worker encodes a native project file and stores it atomically in this browser's IndexedDB. Idle documents and transient previews do not trigger saves. A restart checks recovery before mounting the editor and offers Restore or Discard. Restore opens exact project data with fresh undo history; Escape keeps the choice and stored file open. Discard removes the recovery file and opens the normal initial document.
+Settings → Recovery interval accepts 0 (off) or 10–3600 seconds (default 60). In standalone mode, after committed edits a worker encodes a native project file and stores it atomically in this browser's IndexedDB. Shared daemon sessions do not write browser recovery. Idle documents and transient previews do not trigger saves. A restart checks recovery before mounting the editor and offers Restore or Discard. Restore opens exact project data with fresh standalone undo history; Escape keeps the choice and stored file open. Discard removes the recovery file and opens the normal initial document.
 
-Storage/encoding errors keep the last valid file and provide a visible error. A startup failure offers Retry or Continue without recovery; continuing preserves stored recovery and disables automatic writes for that session. Concurrent tabs cannot overwrite an unanswered/newer file silently. Browser recovery depends on retained browser storage, is capped at 128 MiB encoded bytes, and does not replace a native download via Save project. Filesystem/daemon recovery and config-directory settings remain P17 work.
+Storage/encoding errors keep the last valid file and provide a visible error. A startup failure offers Retry or Continue without recovery; continuing preserves stored recovery and disables automatic writes for that session. Concurrent tabs cannot overwrite an unanswered/newer file silently. Browser recovery depends on retained browser storage, is capped at 128 MiB encoded bytes, and does not replace a native download via Save project. P17 supports explicit native Open/Save through the daemon API and stores daemon authentication in a config file. Filesystem autosave and preference-file migration remain unimplemented.
 
 Related: [[DECISIONS]], [[ARCHITECTURE]], [[TESTING]], [[HANDOFF]].
