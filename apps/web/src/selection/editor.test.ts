@@ -99,6 +99,26 @@ const mask = (x: number, y: number, width: number, height = 1) =>
   rectangleSelection(5, 2, { x, y, width, height });
 
 describe("P11 selection editor", () => {
+  test("selection move previews retain visible guides before commit", () => {
+    const project = fixture();
+    project.sprites[0]!.layers.push(createLayer({ id: "guide", isGuide: true }));
+    project.sprites[0]!.cels.push(
+      createCel({
+        layerId: "guide",
+        frameIndex: 0,
+        buffer: fromAscii(".....\n....B", legend, "rgba"),
+      }),
+    );
+    const s = setup(project);
+    s.editor.select(mask(0, 0, 1));
+    s.editor.move(1, 0);
+    expect(ascii(s.editor.preview)).toBe(".RB..\n....B");
+    expect(s.errors).toEqual([]);
+    s.editor.commit();
+    expect(project.sprites[0]!.layers.find((layer) => layer.id === "guide")?.isGuide).toBe(true);
+    expect(s.history.undoCount).toBe(1);
+  });
+
   test("copy owns trimmed hidden RGBA and membership; empty selection selects nothing", () => {
     const s = setup(fixture(".RH..\n....."));
     const selected = mask(1, 0, 2);

@@ -1,27 +1,31 @@
 ---
 name: dottery-handoff
-description: P19 complete reviewed verified and published; P20 authorized next
+description: P20 implementation verified; reviewed publication is next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
 # Handoff
 
-P19 is complete/reviewed/verified/published at code commit `8acf3630ea4e2354f6a3eda2b23d72b1c4df3e3a`. Local main, remote main and GitHub Git-ref matched exactly at a clean publication boundary; all36staged blobs matched the accepted candidate. This parent-reviewed status-only follow-up records publication and will be committed/pushed next. Product/test/build/dependency inputs are unchanged.
+P19 code `8acf363` and receipt `3e89c2ffcba824f75dfc3f0d886aa47b2379e36d` are published. P20 implementation and verification are complete on `p20/high-level-helpers`; reviewed staging, commit, publication and exact-SHA/clean-boundary checks remain. The user authorizes P20–P24 in order, with verification/review/publication after each. No new advancement question is needed. No paid services or global client/configuration changes.
 
-## P19 result
+## Current state
 
-42strict stdio tools include10vision tools over the shared daemon. Headless exact text preserves hidden transparent RGBA and duplicate palette indices; text edits use conditional core commands/History. Integer PNG previews/grid/bitmap labels, fully labeled capped filmstrips, exact measurements/diffs and128bounded revision summaries are implemented. Public Patch1 and existing command behavior remain compatible.
+Branch `p20/high-level-helpers` began at the P19 receipt. P20 adds seven paint edits, five animation helpers, reports/previews, image import/palette tracing, templates, sprite placement and tag-sheet export through61MCP tools. Helpers build existing core commands; document writes remain under shared History. Guide layers survive native files and are excluded from artwork exports. D-057 rejects destructive guide/artwork bakes that cannot preserve this distinction.
 
-Final `pnpm test --maxWorkers=4`:1953tests/89files PASS. `pnpm lint`:288files PASS. Native root/all-package `pnpm typecheck`, all five `pnpm build` targets,32document metadata/link checks,42tool/44leaf/10vision-export checks and36path scans PASS. Main748.67kBwarning remains. Installed CodexCLI0.172.0executes all10new tools plus native/drawing/PNG/errors/Undo/Redo/textUndo; OpenCode2.4.3connects/discovers42tools. Both hosts exit0, test daemons close and observed MCP processes are absent. Both Chromium live-sync regressions PASS.
+Final repaired checks pass2185tests/95files,lint300,native root/all-package typechecks,five builds and111Chromium e2e cases. Main748.95kBwarning remains. Focused repair suites pass115tests; `git diff --check` is clean. Documentation/built checker passes33metadata/link notes,44path/credential scans,61tools,44leaf commands and7helper exports. A rerun of installed Codex0.172.0discovers61tools and exercises all19P20 helpers with one-step Undo/read-only checks; process exits0 and temporary daemon closes. OpenCode2.4.3runtime discovery of61tools is reused from unchanged MCP registration. An independent postrepair reviewer could not start because provider access was rejected; main manually re-read the three repairs, and no independent postrepair acceptance is claimed. Actual GUI, direct OpenCode execution, maximum-document latency, aggregate heap, physical hardware/other engines and power-loss durability remain unverified.
 
-One whole-source review found2material gaps; main reproduced both before repairing cropped isolated group reads and mandatory narrow-filmstrip labels. No finding deferred and no independent postrepair source reacceptance claimed. Final documentation audit corrected9factual files with no blockers; parent reviews subsequent factual receipts. All agents/writers and acceptance processes are finished.
+## Ownership and next step
 
-## Next step and authorization
+- Paint worker `ses_dab5809daffewVGh7BTjCOR10O`, animation worker `ses_dab57b7f6ffeCY6dnVmroCYvxi` and assets/guide worker `ses_dab576134ffeHl214uSkWybpqR` are finished. No implementation writer remains.
+- Three whole-source review findings were addressed and manually re-read; D-057/KI-054–056 plus the focused and full suites record the repairs. The attempted independent postrepair rereview failed before review began due provider access.
+- Parent owns final documentation acceptance, reviewed staging/commit/publication and exact SHA/clean checks. After publication, begin the already-authorized P21 playbook/prompts/resources task; P22–P24 follow in order.
 
-Commit/push this status-only receipt, verify exact local/remote/GitHub SHA and clean tree, then begin P20 from [[PROMPT_PACK]]. The user's later instruction already authorizes P20–P24 in order, with verification/review/publication after each. No new advancement question is needed. No paid services, global client/configuration changes, package release or hosted deployment are authorized by this receipt.
+Current shared interfaces are recorded in the P20 plan. All edits remain existing core commands/History with conditional daemon commits. PNG imports cap4MiBcompressed input. Helper images retain256KiBbinary/1MiBtotal MCP bounds. Presets are deterministic offset/shape scaffolds, not generated character poses. Guide layers remain visible in editing and native files but excluded from artwork exports.
 
-P20 adds deterministic high-level drawing/animation/import/template/scene helpers through core commands, each one undo step. Read its full requirements and inspect existing core helpers before implementation. [[MCP_TOOLS]] owns exact current schemas; [[TESTING]] records evidence.
+## Verification and limits
 
-Actual desktop GUIs, OpenCode direct tool execution/automatic project-config startup, deadline expiry, maximum-document latency, aggregate heap, physical hardware/other engines and power-loss durability remain unverified. The other108P17browser cases were not rerun in P19. Tests use temporary authentication/native files, never live-user credentials.
+Final P20 verification: `pnpm test --maxWorkers=4` 2185/2185; `pnpm lint` 300 files; `pnpm typecheck` pass; `pnpm build` all five targets pass; web e2e111/111; focused repair suites115/115; installed Codex all19 helpers and61-tool discovery pass. Re-run the repository's read-only P20 docs/built checks after final note edits, review staged content, publish, and verify exact local/remote/GitHub SHA equality plus a clean boundary. P19's1953tests/89files,lint288,typechecks/fivebuilds,42tools,Codex10vision calls,OpenCode42 discovery and2live-sync cases remain published baseline evidence.
 
-Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[KNOWN_ISSUES]], [[MCP_TOOLS]], [[TESTING]], [[2026-12-08-p19-vision-tools]].
+Actual desktop GUIs, OpenCode direct execution/automatic project-config startup, deadline expiry, maximum-document latency, aggregate heap, physical hardware/other engines and power-loss durability remain unverified. Test credentials/native files stay temporary.
+
+Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[MCP_TOOLS]], [[TESTING]], [[KNOWN_ISSUES]], [[2026-12-08-p20-high-level-helpers]].

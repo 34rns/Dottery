@@ -138,6 +138,23 @@ function gesture(harness: ReturnType<typeof setup>, from: ToolSample, to = from)
 }
 
 describe("captured drawing context", () => {
+  it("picker reads visible guides from the editing composite", () => {
+    const s = setup({ name: "picker" });
+    const sprite = s.project.sprites[0];
+    if (!sprite) throw new Error("Missing fixture sprite");
+    sprite.layers.push(createLayer({ id: "guide", isGuide: true }));
+    sprite.cels.push(
+      createCel({
+        layerId: "guide",
+        frameIndex: 0,
+        buffer: createRgbaBuffer(1, 1, new Uint8ClampedArray([0, 0, 255, 255])),
+      }),
+    );
+    s.tool.onPointerDown(sample(0, 0));
+    expect(s.picks).toEqual([{ color: BLUE, secondary: false }]);
+    expect(s.errors).toEqual([]);
+  });
+
   it.each([
     [{ mode: "horizontal", axisX2: 4 }, ".....\n.R.R.\n.....\n.....\n....."],
     [{ mode: "vertical", axisY2: 4 }, ".....\n.R...\n.....\n.R...\n....."],

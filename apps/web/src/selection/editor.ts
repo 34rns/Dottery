@@ -20,7 +20,7 @@ import {
   createCommand,
   serializeBuffer,
 } from "@dottery/core/commands";
-import { type RasterImage, renderFrames } from "@dottery/core/formats";
+import type { RasterImage } from "@dottery/core/formats";
 import { copyRegion, getPixel, type PixelColor, type Rect } from "@dottery/core/raster";
 import {
   cloneSelection,
@@ -35,6 +35,7 @@ import {
   transformSelectedBuffer,
   validateTransformOperation,
 } from "@dottery/core/transform";
+import { EditorCompositor } from "../canvas/composite.js";
 import type { SelectionEditor, SelectionEditorOptions } from "./types.js";
 
 const ZERO: RGBA = { r: 0, g: 0, b: 0, a: 0 };
@@ -277,9 +278,11 @@ export function createSelectionEditor(options: SelectionEditorOptions): Selectio
     const base = source?.base ?? cloneProject(options.project);
     const preview = cloneProject(base);
     createCommand(command).apply(preview);
-    const rendered = renderFrames(preview, target.spriteId, { frames: [target.frameIndex] })[0]
-      ?.image;
-    if (!rendered) throw new Error("Selection preview frame does not exist");
+    const rendered = new EditorCompositor().render(
+      preview,
+      target.spriteId,
+      target.frameIndex,
+    ).image;
     const { sprite } = addressed(base, target);
     const padded = copyRegion(
       { ...rendered, colorMode: "rgba" },

@@ -109,12 +109,13 @@ export function applyLayerCommand(project: Project, sprite: Sprite, command: Lay
       break;
     }
     case "SetLayerProperties": {
-      const { layerId, visible, locked, opacity, blendMode } = command.params;
+      const { layerId, visible, locked, opacity, blendMode, isGuide } = command.params;
       const layer = findLayer(sprite, layerId);
       if (visible !== undefined) layer.visible = visible;
       if (locked !== undefined) layer.locked = locked;
       if (opacity !== undefined) layer.opacity = opacity;
       if (blendMode !== undefined) layer.blendMode = blendMode;
+      if (isGuide !== undefined) layer.isGuide = isGuide;
       break;
     }
   }

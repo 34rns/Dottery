@@ -1,6 +1,5 @@
 import type { Project } from "@dottery/core";
 import type { CelTarget } from "@dottery/core/commands";
-import { renderFrames } from "@dottery/core/formats";
 import { MAX_COORDINATE, type Point } from "@dottery/core/raster";
 import {
   cloneSelection,
@@ -12,6 +11,7 @@ import {
   type SelectionMask,
   wandSelection,
 } from "@dottery/core/selection";
+import { EditorCompositor } from "../canvas/composite.js";
 import type { Tool, ToolSample } from "../tools/types.js";
 import type { SelectionEditor, SelectionToolSettings } from "./types.js";
 
@@ -178,9 +178,11 @@ export function createSelectionTool(options: {
           throw new RangeError("Selection dimensions differ from the sprite");
         let wand: SelectionMask | null = null;
         if (settings.name === "wand") {
-          const image = renderFrames(options.project, sprite.id, { frames: [target.frameIndex] })[0]
-            ?.image;
-          if (!image) throw new Error("Selection composite does not exist");
+          const image = new EditorCompositor().render(
+            options.project,
+            sprite.id,
+            target.frameIndex,
+          ).image;
           wand = wandSelection({ ...image, colorMode: "rgba" }, sample, {
             contiguous: settings.contiguous,
             tolerance: settings.tolerance,

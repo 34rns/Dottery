@@ -186,6 +186,40 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
     const restored = deserializeProject(state.snapshot).sprites[0]?.cels[0]?.buffer;
     if (!restored) throw new Error("Missing restored cel");
     expect(Array.from(restored.data)).toEqual(Array(36).fill(0));
+    const helper = await client.callTool({
+      name: "dottery_dither_region",
+      arguments: {
+        ...target,
+        region: { x: 0, y: 0, width: 2, height: 2 },
+        pattern: "checker",
+        colors: ["#f00", "#0f0"],
+      },
+    });
+    expect(helper.isError).not.toBe(true);
+    expect(helper.structuredContent).toMatchObject({
+      revision: 3,
+      changed: true,
+      history: { undoCount: 1 },
+    });
+    const helperImage = await client.callTool({
+      name: "dottery_render_preview",
+      arguments: { ...target, scale: 1 },
+    });
+    const helperPng = (helperImage.content as { type: string; data?: string }[]).find(
+      (item) => item.type === "image",
+    );
+    if (!helperPng?.data) throw new Error("Helper preview missing");
+    const helperPixels = decodePng(Buffer.from(helperPng.data, "base64"));
+    expect(Array.from(helperPixels.data.slice(0, 8))).toEqual([0, 255, 0, 255, 255, 0, 0, 255]);
+    await client.callTool({ name: "dottery_undo", arguments: { project_id: "project" } });
+    const helperUndo = await fetch(`${daemon.url}/api/projects/project`, {
+      headers: { authorization: `Bearer ${daemon.token}` },
+    });
+    const helperState = (await helperUndo.json()) as { snapshot: string; revision: number };
+    expect(helperState.revision).toBe(4);
+    expect(
+      Array.from(deserializeProject(helperState.snapshot).sprites[0]?.cels[0]?.buffer.data ?? []),
+    ).toEqual(Array(36).fill(0));
     expect(
       JSON.stringify([opened, edited, text, preview, changes, exported, stderr]),
     ).not.toContain(daemon.token);

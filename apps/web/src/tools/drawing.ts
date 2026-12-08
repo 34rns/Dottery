@@ -14,7 +14,7 @@ import {
   MAX_COMMANDS,
   type Patch,
 } from "@dottery/core/commands";
-import { type RasterImage, renderFrames } from "@dottery/core/formats";
+import type { RasterImage } from "@dottery/core/formats";
 import {
   ellipse,
   floodFill,
@@ -588,10 +588,11 @@ export function createDrawingTool(options: {
     if (!sprite) throw new Error("Drawing sprite does not exist");
     if (sample.x < 0 || sample.y < 0 || sample.x >= sprite.width || sample.y >= sprite.height)
       return;
-    const image = renderFrames(options.project, sprite.id, {
-      frames: [options.target.frameIndex],
-    })[0]?.image;
-    if (!image) throw new Error("Drawing frame does not exist");
+    const image = new EditorCompositor().render(
+      options.project,
+      sprite.id,
+      options.target.frameIndex,
+    ).image;
     const offset = (sample.y * image.width + sample.x) * 4;
     let color = {
       r: image.data[offset] as number,

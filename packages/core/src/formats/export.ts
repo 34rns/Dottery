@@ -50,10 +50,9 @@ export function tagCycle(tag: Tag): number[] {
 }
 
 function selectedSprite(sprite: Sprite, ids?: readonly string[]): Sprite {
-  if (ids === undefined) return sprite;
-  const selected = new Set(ids);
+  const selected = new Set(ids ?? sprite.layers.map((layer) => layer.id));
   const layers = new Map(sprite.layers.map((layer) => [layer.id, layer]));
-  if (selected.size !== ids.length || ids.some((id) => !layers.has(id)))
+  if (ids && (selected.size !== ids.length || ids.some((id) => !layers.has(id))))
     throw new RangeError("Selected layers must exist and not repeat");
   const included = new Set(selected);
   for (const layer of sprite.layers) {
@@ -70,11 +69,24 @@ function selectedSprite(sprite: Sprite, ids?: readonly string[]): Sprite {
       parent = layers.get(parent)?.parentId;
     }
   }
+  const guides = new Set<string>();
+  for (const layer of sprite.layers) {
+    let current = layer;
+    while (true) {
+      if (current.isGuide) {
+        guides.add(layer.id);
+        break;
+      }
+      const parent = current.parentId === undefined ? undefined : layers.get(current.parentId);
+      if (!parent) break;
+      current = parent;
+    }
+  }
   // Borrow the complete cel graph read-only: links can own bytes on an excluded layer.
   return {
     ...sprite,
     layers: sprite.layers.map((layer) =>
-      included.has(layer.id) ? layer : { ...layer, visible: false },
+      included.has(layer.id) && !guides.has(layer.id) ? layer : { ...layer, visible: false },
     ),
   };
 }

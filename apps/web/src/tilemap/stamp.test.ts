@@ -1,5 +1,5 @@
-import { serializeProject } from "@dottery/core";
-import { History } from "@dottery/core/commands";
+import { createLayer, createRgbaBuffer, serializeProject } from "@dottery/core";
+import { History, serializeBuffer } from "@dottery/core/commands";
 import { renderFrames, serializeRasterImage } from "@dottery/core/formats";
 import { describe, expect, it } from "vitest";
 import { createDemoProject } from "../demo.js";
@@ -49,6 +49,40 @@ function setup() {
   return { project, history, tool, layerId: action.layerId, errors: () => errors };
 }
 describe("tile stamp UI commands", () => {
+  it("tile drag previews retain visible guide pixels", () => {
+    const { project, history, tool, errors } = setup();
+    const sprite = required(project.sprites[0]);
+    history.execute({
+      type: "Batch",
+      params: {
+        commands: [
+          {
+            type: "AddLayer",
+            params: { spriteId: sprite.id, layer: createLayer({ id: "guide", isGuide: true }) },
+          },
+          {
+            type: "SetCel",
+            params: {
+              target: { spriteId: sprite.id, layerId: "guide", frameIndex: 0 },
+              x: 6,
+              y: 6,
+              buffer: serializeBuffer(
+                createRgbaBuffer(1, 1, new Uint8ClampedArray([0, 0, 255, 255])),
+              ),
+            },
+          },
+        ],
+      },
+    });
+    expect(tool.onPointerDown(sample(0, 0))).toBe(true);
+    const image = required(tool.drawOverlay());
+    expect(
+      Array.from(image.data.slice((6 * image.width + 6) * 4, (6 * image.width + 6 + 1) * 4)),
+    ).toEqual([0, 0, 255, 255]);
+    tool.onPointerUp(sample(0, 0));
+    expect(errors()).toEqual([]);
+  });
+
   it("appends sheet frames without resizing or losing an existing tilemap", () => {
     const { project, history } = setup();
     const sprite = required(project.sprites[0]);

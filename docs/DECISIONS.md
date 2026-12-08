@@ -272,4 +272,16 @@ Accepted on2026-12-08. The resumed user's later instruction authorizes completin
 
 Accepted on2026-12-08 after the P19 source review. Extend existing compositeLayers options with an optional validated region, applying it to the isolated render plan before work/allocation guards. This preserves full-canvas callers and avoids rejecting tiny group reads on sparse2048sprites. Filmstrip slots reserve the larger of integer-scaled art width and bitmap frame-label width; returned frame rectangles still describe artwork exactly. Every filmstrip frame has a readable numeric label, including at scale1. Aggregate slot width and12pxheader remain within1024sides; reject when even scale1cannot fit. Main reproduced both gaps before repairs; [[TESTING]] records verification.
 
+## D-056: P20 deterministic builders and non-exporting guide layers
+
+Accepted on2026-12-08 for authorized P20. Headless helper builders produce validated existing commands plus compact summaries, never direct document writes. MCP keeps the existing expectedRevision/edit/staging path and one-step shared History. Raw colors, cel-local regions/explicit masks and caller-derived IDs make replay independent of browser state and randomness. Reuse existing raster/palette/compositor/format code; no new dependency. Presets create deterministic offset/shape scaffolds, not synthetic character poses.
+
+Add optional Layer.isGuide (omission preserves old documents) so templates can display guide layers while artwork export preparation excludes them, including explicit layer selections. Native files/snapshots retain guide data. This additive model/command contract is necessary to meet P20's guide-export requirement; it does not change stored integer geometry or public Patch1. [[2026-12-08-p20-high-level-helpers]] owns interfaces and verification.
+
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].
+
+## D-057: Preserve guide separation in destructive layer bakes
+
+Accepted on2026-12-08after P20 review, extending D-056. Flatten rejects sprites containing guide layers, and MergeDown rejects guide/artwork pairs before mutation. Same-kind image merges remain supported. The restriction avoids baking guide pixels into artwork or marking artwork as a non-exporting guide; exact export, unchanged-state and History tests cover each rejected case.
+
+Related: [[ARCHITECTURE]], [[KNOWN_ISSUES]], [[TESTING]], [[HANDOFF]].

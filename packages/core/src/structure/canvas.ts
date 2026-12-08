@@ -66,6 +66,8 @@ export function applyCanvasCommand(project: Project, sprite: Sprite, command: Ca
       const lower = siblings[siblings.indexOf(upper) - 1];
       if (upper.type !== "image" || lower?.type !== "image")
         throw new RangeError("MergeDown requires an immediately lower image sibling");
+      if (Boolean(upper.isGuide) !== Boolean(lower.isGuide))
+        throw new Error("MergeDown cannot mix guide and artwork layers; keep guides separate");
       const buffers = bake(project, sprite, [lower.id, upper.id]);
       removeCels(
         sprite,
@@ -80,6 +82,8 @@ export function applyCanvasCommand(project: Project, sprite: Sprite, command: Ca
     }
     case "Flatten": {
       const { layerId, name = "Flattened" } = command.params;
+      if (sprite.layers.some((layer) => layer.isGuide))
+        throw new Error("Flatten cannot preserve guide separation; remove guide layers first");
       requireNewIds(project, [layerId]);
       const buffers = bake(project, sprite);
       const layer: Layer = {

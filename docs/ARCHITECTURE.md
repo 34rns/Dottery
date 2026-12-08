@@ -6,7 +6,15 @@ updated: 2026-12-08
 ---
 # Architecture
 
-**Design status:** P1–P19 are published. P19 vision is implemented, reviewed and verified; [[HANDOFF]] owns current acceptance/publication status. The user authorizes P20–P24 next in order. [[DECISIONS]] records constraints; [[TASKS]] records progress.
+**Design status:** P1–P20 are published. P20 deterministic helpers and guide-layer handling are implemented and verified; [[HANDOFF]] owns current acceptance/publication status. P21–P24 remain authorized in order. [[DECISIONS]] records constraints; [[TASKS]] records progress.
+
+## P20 deterministic command helpers
+
+`@dottery/core/helpers` builds existing command descriptors and compact summaries from explicit projects/cel targets. Paint helpers use owned raster intermediates and net SetPixels; imports/placement reuse existing PNG/palette/compositor code. Animation builders append or reposition cels with existing structure commands and one Batch. Builders never mutate their input project. No clock/random IDs/filesystem belong in core; templates use caller-provided IDs. MCP's helper-tools module validates/translates inputs and uses the established conditional edit/staging path, preserving shared History and concurrent-revision rejection.
+
+P20 adds19strict tools: seven paint edits, a jaggies heuristic report, five animation helpers, onion preview, image import, palette trace, templates, sprite placement and tag-sheet output. Every editing call is one Undo step; reports/images/sheets leave history unchanged. Region/mask writes are cel-local and independent of browser selection. Net pixel changes cap65536, animation copies cap16MiB/64newframes and existing command/work guards apply. Walk/bob/bounce are deterministic offset/shape scaffolds, not synthesized character poses. [[MCP_TOOLS]] owns defaults, exact limits and response fields.
+
+Layer metadata gains optional `isGuide:boolean`, defaulting by omission to ordinary artwork. Existing SetLayerProperties commands can toggle it. Native snapshots/files preserve guides and the normal editing compositor displays them. Artwork preparation hides marked layers and their descendants, including explicit layer selections, so PNG/sheet/GIF/APNG exports and sprite placement omit guides. This additive field keeps schema version1and public Patch1. Imports accept only explicit local PNG paths or canonical base64, cap4MiBcompressed bytes and never alter the palette implicitly.
 
 ## P19 exact vision
 
@@ -73,7 +81,7 @@ Native Save downloads encodeNative's complete project without a history entry. F
 | `packages/cli` | Optional local export and batch entry points | Node; reuses core and daemon APIs as appropriate |
 | `docs` | Project memory, decisions, contracts, test procedures, handoffs | Markdown with frontmatter and wikilinks |
 
-These package directories now exist. Core builds ESM/declarations with the root model API and `./commands`, `./raster`, `./formats`, `./selection`, `./symmetry`, `./transform`, `./color`, `./palette`, `./compositor`, `./timeline`, `./tilemap` and `./vision` subpaths. CLI's Node executable consumes formats; daemon exports startDaemon and browser-safe protocol declarations plus a local start script. MCP exports createMcpServer, DaemonClient and parseMcpArgs, with its stdio entry at dist/main.js. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production core excludes tests and DOM/Node ambient globals; CLI/daemon/MCP have Node types. Check configs include unit tests.
+These package directories now exist. Core builds ESM/declarations with the root model API and `./commands`, `./raster`, `./formats`, `./selection`, `./symmetry`, `./transform`, `./color`, `./palette`, `./compositor`, `./timeline`, `./tilemap`, `./vision` and `./helpers` subpaths. CLI's Node executable consumes formats; daemon exports startDaemon and browser-safe protocol declarations plus a local start script. MCP exports createMcpServer, DaemonClient and parseMcpArgs, with its stdio entry at dist/main.js. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production core excludes tests and DOM/Node ambient globals; CLI/daemon/MCP have Node types. Check configs include unit tests.
 
 ## Shared live document flow
 

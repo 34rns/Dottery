@@ -4,6 +4,7 @@
     "lib": ["ES2022"],
     "types": ["node"],
     "paths": {
+      "@dottery/core/helpers": ["../core/src/helpers/index.ts"],
       "@dottery/core/vision": ["../core/src/vision/index.ts"],
       "@dottery/core/raster": ["../core/src/raster/index.ts"],
       "@dottery/core/compositor": ["../core/src/compositor/index.ts"],

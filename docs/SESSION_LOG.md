@@ -6,6 +6,13 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: P20 implementation verified; publication pending
+
+- Final repaired `pnpm test --maxWorkers=4` passes2185tests/95files, `pnpm lint` checks300files, native root/all-package `pnpm typecheck`, all five builds and full111-case web e2e PASS. `git diff --check` and focused115-case repair suites pass. The main748.95kBchunk retains Vite's warning.
+- Repaired three source-review findings: destructive layer bakes now preserve guide/art separation by rejecting unsafe cases, selection/tile previews use the editing compositor, and two-frame animation presets have observable motion. Manual source re-read plus exact regressions pass; an independent postrepair rereview could not start due provider access failure, so no independent postrepair acceptance is claimed.
+- Built installed Codex0.172.0discovers61tools, exercises all19P20 helpers with one-step Undo/read-only checks, exits0 and closes the temporary daemon. Prior OpenCode2.4.3runtime discovery of61tools is reused because registration was unchanged. Isolated documentation/build checks pass33metadata/link notes,44path/credential scans,61tools,44leaf commands and7helper exports. No GUI, direct OpenCode execution, aggregate heap, maximum-document latency, physical-hardware or other-engine claim.
+- D-057 and KI-054–056 record repair boundaries/evidence. All P20 checks are complete; reviewed staging, source commit/publication and exact local/remote/GitHub SHA/clean-boundary verification remain. P21–P24 stay authorized in order.
+
 ## 2026-12-08: P19 publication verified; P20 authorized next
 
 - Reviewed36filecandidate committed `8acf3630ea4e2354f6a3eda2b23d72b1c4df3e3a`, fast-forwarded main and pushed. Exact local/remote/GitHub SHA equality and a clean publication boundary verified; all36staged blobs matched accepted candidate hashes.

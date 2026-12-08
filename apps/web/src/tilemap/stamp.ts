@@ -1,8 +1,9 @@
 import { cloneProject, createIndexedBuffer, type Project, type Sprite } from "@dottery/core";
 import { type CommandData, createCommand } from "@dottery/core/commands";
-import { type RasterImage, renderFrames } from "@dottery/core/formats";
+import type { RasterImage } from "@dottery/core/formats";
 import { line } from "@dottery/core/raster";
 import type { TileRef } from "@dottery/core/tilemap";
+import { EditorCompositor } from "../canvas/composite.js";
 import type { Tool, ToolSample } from "../tools/types.js";
 
 type Options = {
@@ -74,9 +75,11 @@ export function createTileStampTool(options: Options): Tool {
     if (pending) {
       const preview = cloneProject(options.project);
       createCommand(pending).apply(preview);
-      gesture.overlay =
-        renderFrames(preview, options.spriteId, { frames: [options.frameIndex ?? 0] })[0]?.image ??
-        null;
+      gesture.overlay = new EditorCompositor().render(
+        preview,
+        options.spriteId,
+        options.frameIndex ?? 0,
+      ).image;
     }
   };
   return {

@@ -1,7 +1,14 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createProject, deserializeProject, serializeProject } from "@dottery/core";
+import {
+  createCel,
+  createLayer,
+  createProject,
+  createRgbaBuffer,
+  deserializeProject,
+  serializeProject,
+} from "@dottery/core";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { expect, type Page, test } from "@playwright/test";
 import { createDrawingTestProject } from "../src/demo.js";
@@ -209,4 +216,52 @@ test("a remote edit invalidates a floating transform dialog without scaling the 
   expect(deserializeProject(state.snapshot).sprites[0]?.width).toBe(16);
   expect(state.revision).toBe(1);
   await expect(dialog).toHaveCount(0);
+});
+
+test("visible guides remain on the exact canvas during a floating selection move", async ({
+  page,
+}, testInfo) => {
+  const initial = createProject({ ...createDrawingTestProject(), id: "guide-preview-project" });
+  const sprite = initial.sprites[0];
+  const layer = sprite?.layers[0];
+  const cel = sprite?.cels[0];
+  if (!sprite || !layer || !cel || cel.buffer.colorMode !== "rgba")
+    throw new Error("Missing guide fixture target");
+  layer.name = "Artwork";
+  cel.buffer.data.set([255, 0, 0, 255], (sprite.width + 1) * 4);
+  sprite.layers.push(createLayer({ id: "preview-guide", name: "Guides", isGuide: true }));
+  sprite.cels.push(
+    createCel({
+      layerId: "preview-guide",
+      frameIndex: 0,
+      x: 8,
+      y: 8,
+      buffer: createRgbaBuffer(1, 1, new Uint8ClampedArray([0, 0, 255, 255])),
+    }),
+  );
+  await request("/api/projects", { snapshot: serializeProject(initial) });
+  await page.goto(
+    `/?daemon=${encodeURIComponent(daemon.url)}&project=guide-preview-project&zoom=16`,
+  );
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  await page.getByLabel("Pixel grid", { exact: true }).uncheck();
+  await page.getByRole("button", { name: "Select Artwork", exact: true }).click();
+  await expect.poll(() => pixel(page, 8, 8)).toEqual([0, 0, 255, 255]);
+  await page
+    .locator("summary")
+    .filter({ hasText: /^Edit$/ })
+    .click();
+  await page.getByRole("button", { name: "Select all", exact: true }).click();
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await page.getByTestId("sprite-canvas").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => pixel(page, 2, 1)).toEqual([255, 0, 0, 255]);
+  await expect.poll(() => pixel(page, 8, 8)).toEqual([0, 0, 255, 255]);
+  expect((await (await request("/api/projects/guide-preview-project")).json()).revision).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath("guide-preview.png") });
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("sync-status")).toContainText("revision 1");
+  await expect.poll(() => pixel(page, 8, 8)).toEqual([0, 0, 255, 255]);
 });

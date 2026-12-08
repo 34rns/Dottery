@@ -1,12 +1,12 @@
 ---
 name: dottery-mcp-tools
-description: MCP tool contract, exact vision, batching, errors and local client setup
+description: MCP contracts, exact vision, deterministic helpers, batching and client setup
 tags: [dottery, mcp, contract]
 updated: 2026-12-08
 ---
 # MCP tools
 
-P18 provides32tools; P19 adds10vision tools through the official SDK1.32.2 and strict Zod4schemas for42total. P19 is reviewed, verified and published; [[HANDOFF]] owns the publication receipt. The stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. P21registered prompts/resources remain planned.
+P18 provides32tools, P19 adds10vision tools, and P20 adds19deterministic helpers for61total. P20 is implemented and verified; [[HANDOFF]] owns publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. Inputs use strict Zod4schemas. P21registered prompts/resources remain planned.
 
 ## README: build and connect
 
@@ -156,6 +156,25 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 | `dottery_diff_regions` | P,S; `before,after:{layer?,frame?:integer>=0=0,region?:VisionRegion}`, `limit?:integer1..4096=4096` | `{"project_id":"p","sprite_id":"s","before":{"frame":0},"after":{"frame":1}}` | Compare current regions; modes/dimensions must match. Returns exact count, region-relative bounded points and truncated. |
 | `dottery_get_changes_since` | P; `revision:integer>=0` | `{"project_id":"p","revision":4}` | Committed journal summaries from the newest128revisions, excluding staging. Expired/future cursors reject409with resync hint. |
 | `dottery_render_filmstrip` | P,S; `frames:integer>=0[]` (1..32), `scale?:integer1..2048` | `{"project_id":"p","sprite_id":"s","frames":[0,1,2],"scale":4}` | PNG with numeric frame labels and frame placements. Horizontal1pxgaps,12pxtop margin;1024side/256KiBbinary caps. |
+| `dottery_outline` | P,S,L,F; `color:C,mode?:inner/outer/both=outer,neighbors?:4/8=4,region?,selection?` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"color":"#111"}` | Hard outline, one command-backed Undo step; region/mask restrict writes. |
+| `dottery_shade_from_light` | P,S,L,F; `direction:top/top-left/left/bottom/bottom-right/right/top-right/bottom-left,ramp:C[2..32],region?,selection?` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"direction":"top-left","ramp":["#222","#888","#fff"]}` | Visible pixels map by directional projection to an exact dark-to-light ramp. |
+| `dottery_apply_ramp` | P,S,L,F; `ramp_colors:C[2..32],region?,selection?` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"ramp_colors":["#222","#fff"]}` | Visible source luminance chooses an exact ramp entry; transparent bytes remain. |
+| `dottery_dither_region` | P,S,L,F; `pattern:bayer2/bayer4/bayer8/checker,colors:[C,C],coverage?:0..1=0.5,region?,selection?` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"pattern":"checker","colors":["#111","#fff"]}` | First color is base; coverage selects the second, including transparent source pixels. |
+| `dottery_mirror_region` | P,S,L,F; `axis:x/y,region?,selection?` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"axis":"x"}` | Exact raw flip inside region; destination mask protects other pixels. |
+| `dottery_recolor` | P,S,L,F; `from:C,to:C,region?,selection?` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"from":"#f00","to":"#0f0"}` | Exact stored color replacement, including hidden RGBA bytes. |
+| `dottery_clean_orphans` | P,S,L,F; `neighbors?:4/8=4,region?,selection?` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0}` | Clear isolated visible pixels; neighbor reads include outside the write region. |
+| `dottery_check_jaggies` | P,S,L,F; `limit?:integer1..4096=4096` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0}` | Read-only inconsistent edge-step heuristic; count/points/truncated, not a complete art critique. |
+| `dottery_duplicate_and_shift` | P,S,L,F; `frames:integer>=0[1..64],dx,dy,duration_ms?:integer>=1` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"frames":[0,1],"dx":1,"dy":0}` | Append full-frame copies and move selected image cels; existing frames retained. |
+| `dottery_tween_positions` | P,S,L,F; `from,to:integer>=0` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"from":0,"to":3}` | Integer interpolated offsets; endpoints and existing interior pixels retained. Missing interiors copy first key. |
+| `dottery_walk_cycle_scaffold` | P,S,L,F; `frames?:integer2..32=4,step_x?,step_y?:integer=1,duration_ms?:integer>=1=100` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"frames":4}` | Append deterministic offset scaffolds from source; no generated character poses. |
+| `dottery_generate_idle_bob` | P,S,L,F; `frames?:integer2..32=4,amplitude?:integer0..64=1,duration_ms?:integer>=1=100` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"amplitude":1}` | Append integer bob offsets from source. |
+| `dottery_bounce_squash_stretch` | P,S,L,F; `frames?:integer2..32=4,amplitude?:integer0..64=2,strength?:integer0..64=1,duration_ms?:integer>=1=100` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0}` | Append nearest-sampled integer shape/offset scaffolds, one Undo step. |
+| `dottery_import_image` | P,S,L,F; exactly one `path?:string1..4096` or `base64?:string`, `fit?:none/contain/stretch=contain,quantize?:false,x?,y?:integer=0` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"path":"input.png","fit":"contain"}` | PNG only,4MiBcompressed cap. Nearest fit and current-palette conversion; no implicit palette edit. |
+| `dottery_trace_to_palette` | P,S,L,F | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0}` | Map to existing palette through commands; no file access. |
+| `dottery_generate_template` | P; new `sprite_id,layer_id,guide_layer_id`, existing `palette_id`, `size:16/32/64,kind:character/tile/icon/ui-button,colorMode?:rgba/indexed=rgba,name?` | `{"project_id":"p","sprite_id":"hero","layer_id":"art","guide_layer_id":"guides","palette_id":"pal","size":32,"kind":"character"}` | Blank artwork plus visible guides excluded from artwork export and preserved natively. IDs must be unique. |
+| `dottery_place_sprite` | P,S,L,F; `source_sprite_id,source_frame?:integer>=0=0,x,y` | `{"project_id":"p","sprite_id":"scene","layer":"l","frame":0,"source_sprite_id":"hero","x":8,"y":4}` | Composite source artwork into target; transparent source preserves destination; target palette handles conversion. |
+| `dottery_render_onion_skin` | P,S; `frame,previous?,next?:integer0..8=1,opacity?:byte=96,scale?:integer1..2048` | `{"project_id":"p","sprite_id":"s","frame":1,"scale":4}` | Read-only capped PNG; previous red/next blue tints. |
+| `dottery_create_spritesheet_from_tags` | P,S; `tags?:name[1..32],scale?:integer1..16=1` | `{"project_id":"p","sprite_id":"s","tags":["Idle","Walk"]}` | Read-only by-tag PNG/metadata, at most128conservative frame visits. Guides excluded. |
 
 `ExportOptions` is strict with optional `scale:integer1..2048`, `frames:integer>=0[]` (1..512), `layerIds:ID[]` (0..4096), `tag:name`, `trim:boolean`, `padding:integer0..4096`, `extrusion:integer0..4096`. Defaults: scale1, all frames or tag cycle, visible layers, no trim/padding/extrusion. Frames/tag are mutually exclusive. Animated sprites therefore need `frames:[F]` for PNG.
 
@@ -170,6 +189,14 @@ Text contains one Unicode code point per pixel. `.` represents canonical transpa
 Preview grid gutters and numeric bitmap labels sit outside art pixel blocks; no document pixel is overwritten or antialiased. Output uses integer replication. Actual geometry is in content_rect/scale; source coordinates label the requested region's origin. Crowded preview axis labels are skipped. A source that cannot fit at scale1rejects with smaller-region guidance rather than downsampling. Filmstrip slots reserve numeric label width independently of artwork, with1pxbetween slots; every frame remains labeled and returned rectangles describe exact artwork placement. If aggregate labels cannot fit, request fewer frames. All reads retain revision/history. Text, image and measurement reads show staged writes when a batch is open; get_changes_since always reads committed state with pending:false.
 
 Journal entries are `{revision,origin,structural,targets,truncated}`. Pixel targets contain core camelCase spriteId/layerId/frameIndex and cel-local bounds, including every linked placement up to64targets. Structural changes require complete reinspection; truncated targets also require broader inspection. No old pixel payloads or snapshots are retained in the journal. It resets when the daemon reopens a project. Large replies still use the1MiBcomplete-result cap; use a newer revision to narrow a long interval.
+
+## Deterministic helper limits
+
+P20 paint operations consume explicit raw cel targets. Optional region uses the VisionRegion shape and must fit inside that cel. Optional selection is strict `{width,height,encoding:"base64",data}`: canonical packed row-major LSB-first mask, matching the cel dimensions, with zero tail bits. It is independent of browser-local selection. All write masks/regions are captured in the helper descriptor. Existing shared-buffer/ancestor locks apply; no missing-target fallback is allowed. Returned `summary` describes the helper; editing calls use the same expectedRevision, staging and one-step History as ordinary tools.
+
+Helpers cap net pixel edits at65536; existing1MiBcommand and core work guards may reject smaller nominal operations. Animation appends at most64frames per helper and preserves explicit source frames. All pixel positions, cel offsets and sampled output dimensions are integers. The bounce/walk/bob tools provide editable scaffolds rather than invented poses. Reports, onion previews and tag sheets leave artwork/history/revision unchanged and can inspect detached staging.
+
+Image imports read a single explicit local PNG or canonical base64; both cap4MiBcompressed bytes before decoding. Decoder/output/core limits still apply. Path reads have local filesystem effects but never install files or change client settings. Quantization and indexed imports match the current palette, with transparent entry zero reserved in indexed mode. Generated templates use a visible guide layer with optional `isGuide:true`; native projects preserve guides while artwork PNG/sheet/animation export hides guides and their descendants even when explicitly selected.
 
 ## Batching and concurrency
 
@@ -194,6 +221,6 @@ Every MCP command submission, including committed batches, submits the snapshot'
 
 `pnpm test packages/mcp/src --maxWorkers=4` covers strict schemas, literal RGBA/indexed drawing goldens, tool families, batching/undo/stale revisions, and the official SDK client with a real temporary daemon. The subprocess test builds the actual entry point, opens a native file, draws/batches/undoes, decodes literal PNG pixels, checks token absence and closes cleanly. Tests use temporary auth/native files, not live user credentials.
 
-P19adds capped previews/text/diffs/measurements/filmstrips; its verification is recorded separately from P18. P20higher-level helpers and P21playbooks/prompts/resources remain planned.
+P19vision and P20helper verification are recorded separately from P18. P21playbooks/prompts/resources remain planned.
 
 Related: [[AI_PLAYBOOK]], [[ARCHITECTURE]], [[DECISIONS]], [[TESTING]], [[HANDOFF]], [[2026-12-08-p18-mcp-core-tools]], [[2026-12-08-p19-vision-tools]].

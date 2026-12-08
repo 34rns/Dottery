@@ -169,6 +169,24 @@ function ascii(mask: SelectionMask | null): string {
 }
 
 describe("selection pointer masks", () => {
+  it("wand uses visible guide pixels rather than the artwork export", () => {
+    const project = projectFor();
+    const sprite = project.sprites[0];
+    if (!sprite) throw new Error("Missing fixture sprite");
+    sprite.layers.push(createLayer({ id: "guide", isGuide: true }));
+    sprite.cels.push(
+      createCel({
+        layerId: "guide",
+        frameIndex: 0,
+        buffer: createRgbaBuffer(1, 1, new Uint8ClampedArray([100, 20, 30, 255])),
+      }),
+    );
+    const h = setup({ name: "wand" }, project);
+    expect(h.tool.onPointerDown(sample(0, 0))).toBe(true);
+    expect(ascii(h.editor.selection)).toBe("#....\n.....\n.....\n.....\n.....");
+    expect(h.errors).toEqual([]);
+  });
+
   it("previews inclusive reversed rectangles, clips them and finalizes only on release", () => {
     const h = setup();
     const before = serializeProject(h.project);

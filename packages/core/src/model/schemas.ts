@@ -179,6 +179,7 @@ export const layerSchema = z.strictObject({
   opacity: byte,
   blendMode: blendModeSchema,
   parentId: idSchema.optional(),
+  isGuide: z.boolean().optional(),
 });
 export type Layer = z.infer<typeof layerSchema>;
 export const frameSchema = z.strictObject({ index: nonnegative, durationMs: positive });

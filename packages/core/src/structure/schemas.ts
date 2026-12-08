@@ -64,6 +64,7 @@ export const structureParamSchemas = {
     locked: z.boolean().optional(),
     opacity: z.number().int().min(0).max(255).optional(),
     blendMode: blendModeSchema.optional(),
+    isGuide: z.boolean().optional(),
   }),
   AddFrame: z.strictObject({
     ...sprite,

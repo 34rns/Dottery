@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./helpers": {
+      "types": "./dist/helpers/index.d.ts",
+      "import": "./dist/helpers/index.js"
+    },
     "./vision": {
       "types": "./dist/vision/index.d.ts",
       "import": "./dist/vision/index.js"

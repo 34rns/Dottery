@@ -6,6 +6,16 @@ updated: 2026-12-08
 ---
 # Testing
 
+## P20 verification
+
+Final repaired `pnpm test --maxWorkers=4` passes2185tests/95files, `pnpm lint` checks300files, native root/all-package `pnpm typecheck` passes and all five `pnpm build` targets pass. The main bundle748.95kBretains Vite's size warning; native worker191.68kB. `git diff --check` is clean. A focused rerun of the three P20 repair suites passes115tests. No timeout/oracle was relaxed.
+
+Core helpers include77paint,59animation and asset/guide tests plus the shared net-command boundary case. Literal RGBA/indexed/hidden-color goldens, regions/explicit masks, source immutability, determinism, links/locks, malformed inputs/caps and one-step History restoration are covered. Assets test nearest fitting, palette conversion, native guide preservation and guide exclusion from PNG/sheet/GIF/APNG artwork, including explicit selections. P20 review reproductions led to three repairs: preserve guide separation by rejecting destructive mixed bakes, show guides through the editor compositor during selection/tile previews, and give two-frame presets distinct phases. The relevant code was manually re-read; the attempted independent postrepair rereview could not start because its provider connection rejected the request, so no independent postrepair acceptance is claimed.
+
+Fifteen actual-SDK/temporary-daemon MCP helper cases cover all19tools, input rejection, path/base64 PNG import, template/placement, tweening, palette tracing, staged reads/one shared commit and report/image state preservation. The built stdio test checks literal2×2dither pixels and exact one-step Undo. An isolated installed CodexCLI0.172.0rerun discovers61tools, calls all19helpers, checks one-step Undo/read-only reports, and exits0 with the temporary daemon closed. OpenCode2.4.3runtime connection/discovery of61tools was verified on the unchanged MCP registration; direct OpenCode tool execution/automatic project-config startup and actual desktop GUI interactions remain unverified. No model generation or global configuration changes occur.
+
+The full web e2e suite passes111Chromiumtests, including a real floating selection guide-preview regression and the tile-stamp/history flow; unit tests assert exact guide pixels in both preview paths. The two live-sync cases are included in the run. Built/client/doc acceptance records are retained in [[HANDOFF]]. Maximum-document latency, aggregate heap, physical hardware/other engines and power-loss durability remain unverified.
+
 ## P19 verification
 
 Reviewed36filecode `8acf3630ea4e2354f6a3eda2b23d72b1c4df3e3a` is published on main. Exact local/remote/GitHub Git-ref SHA equality and a clean publication boundary are verified; all36staged blobs matched the accepted documentation/source candidate. Final documentation audit corrected9factual notes with no blockers, preserving all other candidate fingerprints. Parent reviews this publication-status-only follow-up; product/test/build/dependency inputs and passing execution evidence below are unchanged.
