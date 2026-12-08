@@ -14,6 +14,18 @@ export {
   createTag,
   generateId,
 } from "./model/factories.js";
+export type { ReferenceAsset, ReferenceImageDecoder, RefImage } from "./model/reference.js";
+export {
+  createReferenceAsset,
+  DEFAULT_REFERENCE_ASSET_BYTES,
+  MAX_REFERENCE_ASSET_BYTES,
+  MAX_REFERENCE_ASSET_TOTAL_BYTES,
+  MAX_REFERENCE_ASSETS,
+  referenceAssetSchema,
+  referenceHash,
+  referenceMimeSchema,
+  refImageSchema,
+} from "./model/reference.js";
 export type {
   BlendMode,
   Cel,

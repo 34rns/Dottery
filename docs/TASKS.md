@@ -50,7 +50,7 @@ The user supplied and authorized E0–E26 in order, with verification at each bo
 | Status | Task | Title | Owner |
 | --- | --- | --- | --- |
 | [x] | E0 | Rename compatibility and extension registration | |
-| [ ] | E1 | Reference data model | |
+| [x] | E1 | Reference data model | |
 | [ ] | E2 | Reference commands and compositor rules | |
 | [ ] | E3 | Reference UI | |
 | [ ] | E4 | Reference assist tools | |

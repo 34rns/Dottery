@@ -119,6 +119,7 @@ describe("native project container", () => {
     const files = unzipSync(encodeNative(project()));
     const manifest = JSON.parse(strFromU8(files["project.json"]!));
     manifest.version = 0;
+    manifest.project.schemaVersion = 1;
     files["project.json"] = strToU8(JSON.stringify(manifest));
     const bytes = zip(files);
     expect(() => decodeNative(bytes)).toThrow(/version|migration/);
@@ -135,7 +136,7 @@ describe("native project container", () => {
     expect(() =>
       decodeNative(bytes, { migrate: () => ({ format: "dottery", version: 0 }) }),
     ).toThrow();
-    manifest.version = 2;
+    manifest.version = 3;
     files["project.json"] = strToU8(JSON.stringify(manifest));
     expect(() =>
       decodeNative(zip(files), {
@@ -145,6 +146,23 @@ describe("native project container", () => {
       }),
     ).toThrow(/future|version/);
     expect(() => decodeNative(bytes, { unknown: true } as never)).toThrow();
+  });
+
+  it("automatically migrates v1 ZIPs with exact RGBA, indexed and linked cels", () => {
+    const source = project();
+    const files = unzipSync(encodeNative(source));
+    const manifest = JSON.parse(strFromU8(files["project.json"]!));
+    manifest.version = 1;
+    manifest.project.schemaVersion = 1;
+    const legacy = zip({ ...files, "project.json": strToU8(JSON.stringify(manifest)) });
+    const restored = decodeNative(legacy, {
+      migrate: () => {
+        throw new Error("v1 migration must be automatic");
+      },
+    });
+    expect(restored.schemaVersion).toBe(2);
+    expect(serializeProject(restored)).toBe(serializeProject(source));
+    expect(restored.sprites[0]!.cels[0]!.buffer).toBe(restored.sprites[0]!.cels[1]!.buffer);
   });
 
   it("rejects unsafe, duplicate and unexpected archive names", () => {
@@ -326,7 +344,7 @@ function filesForEmpty(): Uint8Array {
   return strToU8(
     JSON.stringify({
       format: "dottery",
-      version: 1,
+      version: 2,
       project: createProject({ id: "empty", createdAt: "2026-12-07T00:00:00.000Z" }),
     }),
   );

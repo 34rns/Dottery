@@ -1,4 +1,5 @@
 import { cloneBuffer, cloneProject, cloneSprite } from "./clone.js";
+import { assertReferenceHash } from "./reference.js";
 import {
   type Cel,
   type CelLink,
@@ -133,7 +134,7 @@ export function createSprite(options: SpriteOptions): Sprite {
 export function createProject(options: Partial<Project> = {}): Project {
   const createdAt = options.createdAt === undefined ? new Date().toISOString() : options.createdAt;
   const updatedAt = options.updatedAt === undefined ? createdAt : options.updatedAt;
-  return cloneProject({
+  const project = cloneProject({
     schemaVersion: SCHEMA_VERSION,
     id: generateId(),
     name: "Untitled Project",
@@ -143,4 +144,7 @@ export function createProject(options: Partial<Project> = {}): Project {
     createdAt,
     updatedAt,
   });
+  for (const [id, asset] of Object.entries(project.assets ?? {}))
+    assertReferenceHash(id, asset.bytes);
+  return project;
 }

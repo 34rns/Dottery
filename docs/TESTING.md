@@ -6,6 +6,10 @@ updated: 2026-12-08
 ---
 # Testing
 
+## Extension checks
+
+E0 tests legacy `.pforge` migration through the daemon, including a competing writer and simulated lack of hard links; the built stdio handshake identifies as `dottery`. E1's focused fixtures cover reference schema and asset ownership, exact v2 snapshot and native round trips, genuine v1 sample loading, and PNG decoding. `packages/core/src/reference-isolation.test.ts` adds a visible reference, exercises command staging and Undo, and compares PNG, sprite sheet, GIF and APNG output byte for byte to the same art without references. See [[HANDOFF]] for each completed gate rather than treating focused checks as full-suite verification.
+
 ## P24 final audit verification
 
 The audit compares 41 brief bullets to source and behavior, with 29 DONE and 12 PARTIAL. Missing subfeatures and limits have backlog entries. `node scripts/check-mcp-contract.mjs` compares the complete built SDK schemas with `docs/MCP_SCHEMAS.json` and validates the 61 Markdown examples. To refresh that reference after an authorized tool change, build, run the checker with `--write`, and review the diff.

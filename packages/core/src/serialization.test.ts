@@ -49,7 +49,7 @@ test("round-trips mixed typed buffers, Unicode, hidden RGB, and forward links", 
   const project = fixture();
   const text = core.serializeProject(project);
   const json = JSON.parse(text);
-  expect(json.schemaVersion).toBe(1);
+  expect(json.schemaVersion).toBe(2);
   expect(json.sprites[0].cels[0].buffer).toBeUndefined();
   expect(json.sprites[0].cels[1].buffer).toEqual({
     colorMode: "rgba",
@@ -70,6 +70,25 @@ test("round-trips mixed typed buffers, Unicode, hidden RGB, and forward links", 
     );
   }
   expect(core.serializeProject(loaded)).toBe(text);
+});
+
+test("migrates v1 snapshots without changing existing data or link ownership", () => {
+  const project = fixture();
+  const legacy = { ...JSON.parse(core.serializeProject(project)), schemaVersion: 1 };
+  const migrated = core.deserializeProject(JSON.stringify(legacy));
+  expect(migrated.schemaVersion).toBe(2);
+  expect(migrated).toEqual(project);
+  expect(migrated.sprites[0]?.cels[0]?.buffer).toBe(migrated.sprites[0]?.cels[1]?.buffer);
+});
+
+test("does not treat a version-1 snapshot carrying v2 fields as a legacy snapshot", () => {
+  const json = JSON.parse(core.serializeProject(fixture()));
+  expect(() =>
+    core.deserializeProject(JSON.stringify({ ...json, schemaVersion: 1, assets: {} })),
+  ).toThrow();
+  json.schemaVersion = 1;
+  json.sprites[0].references = [];
+  expect(() => core.deserializeProject(JSON.stringify(json))).toThrow();
 });
 
 test.each([1, 2, 3, 4, 255, 256])(

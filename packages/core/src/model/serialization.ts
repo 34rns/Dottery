@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { decodeBase64, encodeBase64, validateBase64 } from "./base64.js";
 import {
+  assertReferenceHash,
+  MAX_REFERENCE_ASSET_BYTES,
+  referenceAssetRecordSchema,
+  referenceMimeSchema,
+} from "./reference.js";
+import {
   type Cel,
   celFields,
   celKey,
@@ -13,6 +19,7 @@ import {
   type Project,
   projectBaseSchema,
   projectSchema,
+  SCHEMA_VERSION,
   spriteBaseSchema,
   type Tilemap,
   tilemapFields,
@@ -79,20 +86,52 @@ export function deserializeTilemap(input: SerializedTilemap): Tilemap {
     }),
   };
 }
+
+function assetByteLength(data: string): number {
+  const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+  return (data.length / 4) * 3 - padding;
+}
+
+const serializedReferenceAssetSchema = z
+  .strictObject({
+    mime: referenceMimeSchema,
+    encoding: z.literal("base64"),
+    data: z.string(),
+  })
+  .refine(({ data }) => {
+    const length = assetByteLength(data);
+    return Number.isInteger(length) && length > 0 && length <= MAX_REFERENCE_ASSET_BYTES;
+  }, "Reference asset base64 length is invalid or exceeds 64 MiB");
+
+const snapshotSpriteSchema = spriteBaseSchema.extend({
+  cels: z.array(snapshotCelSchema),
+  tilemaps: z.array(serializedTilemapSchema).max(4096).optional(),
+});
 export const projectSnapshotSchema = projectBaseSchema
   .extend({
-    sprites: z.array(
-      spriteBaseSchema.extend({
-        cels: z.array(snapshotCelSchema),
-        tilemaps: z.array(serializedTilemapSchema).max(4096).optional(),
-      }),
-    ),
+    sprites: z.array(snapshotSpriteSchema),
+    assets: referenceAssetRecordSchema(serializedReferenceAssetSchema, (asset) =>
+      assetByteLength(asset.data),
+    ).optional(),
   })
   .superRefine((snapshot, ctx) => validateTilemapTotals(snapshot.sprites, ctx));
 export type ProjectSnapshot = z.infer<typeof projectSnapshotSchema>;
 
+const legacyProjectSnapshotSchema = projectBaseSchema
+  .extend({
+    schemaVersion: z.literal(1),
+    sprites: z.array(snapshotSpriteSchema.omit({ references: true })),
+  })
+  .superRefine((snapshot, ctx) => validateTilemapTotals(snapshot.sprites, ctx));
+
+function parseSnapshot(input: unknown): ProjectSnapshot {
+  if (input && typeof input === "object" && "schemaVersion" in input && input.schemaVersion === 1)
+    return { ...legacyProjectSnapshotSchema.parse(input), schemaVersion: SCHEMA_VERSION };
+  return projectSnapshotSchema.parse(input);
+}
+
 export function serializeProject(project: Project): string {
-  const parsed = projectSchema.parse(project);
+  const { assets, ...parsed } = projectSchema.parse(project);
   const snapshot: ProjectSnapshot = {
     ...parsed,
     sprites: parsed.sprites.map((sprite) => ({
@@ -112,12 +151,31 @@ export function serializeProject(project: Project): string {
             };
       }),
     })),
+    assets:
+      assets &&
+      Object.fromEntries(
+        Object.entries(assets)
+          .sort(([left], [right]) => (left < right ? -1 : 1))
+          .map(([id, { mime, bytes }]) => {
+            assertReferenceHash(id, bytes);
+            return [id, { mime, encoding: "base64" as const, data: encodeBase64(bytes) }];
+          }),
+      ),
   };
   return JSON.stringify(snapshot);
 }
 
 export function deserializeProject(text: string): Project {
-  const snapshot = projectSnapshotSchema.parse(JSON.parse(text));
+  const { assets, ...snapshot } = parseSnapshot(JSON.parse(text));
+  const decodedAssets =
+    assets &&
+    Object.fromEntries(
+      Object.entries(assets).map(([id, { mime, data }]) => {
+        const bytes = decodeBase64(data, assetByteLength(data), MAX_REFERENCE_ASSET_BYTES);
+        assertReferenceHash(id, bytes);
+        return [id, { mime, bytes }];
+      }),
+    );
   const sprites = snapshot.sprites.map((sprite) => {
     const owners = new Map<string, Cel>();
     for (const cel of sprite.cels) {
@@ -155,5 +213,9 @@ export function deserializeProject(text: string): Project {
       ...(sprite.tilemaps ? { tilemaps: sprite.tilemaps.map(deserializeTilemap) } : {}),
     };
   });
-  return projectSchema.parse({ ...snapshot, sprites });
+  return projectSchema.parse({
+    ...snapshot,
+    sprites,
+    ...(decodedAssets && { assets: decodedAssets }),
+  });
 }

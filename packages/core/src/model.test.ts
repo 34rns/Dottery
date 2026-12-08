@@ -43,7 +43,7 @@ describe("model creation and byte ownership", () => {
   test("constructs an empty versioned project with matching timestamps", () => {
     const project = core.createProject({ id: "project", name: "Example", createdAt: instant });
     expect(project).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: "project",
       name: "Example",
       sprites: [],
@@ -199,7 +199,7 @@ describe("strict structural validation", () => {
     expect(core.layerSchema.safeParse({ ...core.createLayer(), surprise: true }).success).toBe(
       false,
     );
-    expect(core.projectSchema.safeParse({ ...sample(), schemaVersion: 2 }).success).toBe(false);
+    expect(core.projectSchema.safeParse({ ...sample(), schemaVersion: 3 }).success).toBe(false);
     expect(core.projectSchema.safeParse({ ...sample(), createdAt: "tomorrow" }).success).toBe(
       false,
     );

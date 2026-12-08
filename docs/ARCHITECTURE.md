@@ -8,6 +8,14 @@ updated: 2026-12-08
 
 **Design status:** [[HANDOFF]] records exact verification and publication status. [[DECISIONS]] records constraints; [[TASKS]] records progress.
 
+## E1 reference image data
+
+The reference contract in D-064 adds ordered sprite metadata and a project-wide asset store keyed by the SHA-256 of original image bytes. References have an independent display transform and source metadata. Layer IDs, cels, drawing tools, and normal artwork composites do not include references. Reference display scale is the only fractional document geometry exception; positions, source dimensions, opacity and rotation remain discrete.
+
+Model and native ZIP versions advance from 1 to 2. Transport snapshots carry canonical base64 asset data, while the native manifest describes each asset once and its bytes reside in a deterministic `references/<digest>.bin` entry. Reference-free version-1 data continues to open; the native exporter remains the project persistence path, separate from artwork exports. The core `ReferenceImageDecoder` type accepts an injected RGBA decoder; the daemon's first adapter uses bounded PNG decoding. See [[HANDOFF]] for E1 verification.
+
+The daemon's 128 MiB snapshot guard counts artwork, references and JSON/base64 overhead together. A document that fits the separate native or reference budgets can exceed the shared transport limit. A command that would make a shared snapshot too large rejects before creating a revision; the transport limit is unchanged.
+
 ## P23 conversion and distribution
 
 Core reads Aseprite containers into a new validated RGBA project without Node or browser APIs. Indexed cels use the palette active in their frame; reuse exact linked buffers when converted data can be shared. `dottery import` performs local file I/O and uses the existing safe CLI output path. [[ASEPRITE]] describes supported data, bounds and explicit limits.

@@ -100,15 +100,24 @@ export function invertPatch(input: unknown): Patch {
 /** Structural commands/transactions retain only their net, canonical snapshot endpoints. */
 export function rootPatch(before: Project, after: Project): Patch {
   if (before.id !== after.id) throw new Error("Cannot patch different projects");
-  const oldValue = copyJson(JSON.parse(serializeProject(before)));
-  const newValue = copyJson(JSON.parse(serializeProject(after)));
-  return {
-    version: 1,
-    projectId: before.id,
-    changes: equalJson(oldValue, newValue)
-      ? []
-      : [{ kind: "value", path: [], before: oldValue, after: newValue }],
-  };
+  const oldValue = copyJson(JSON.parse(serializeProject(before))) as Record<string, JsonValue>;
+  const newValue = copyJson(JSON.parse(serializeProject(after))) as Record<string, JsonValue>;
+  const changes: ValueChange[] = [];
+  // Reuse Patch1 field changes so ordinary edits do not copy reference payloads into Undo.
+  if (
+    oldValue.assets !== undefined &&
+    newValue.assets !== undefined &&
+    equalJson(oldValue.assets, newValue.assets)
+  ) {
+    for (const [key, value] of Object.entries(oldValue)) {
+      const next = newValue[key];
+      if (key !== "assets" && next !== undefined && !equalJson(value, next))
+        changes.push({ kind: "value", path: [key], before: value, after: next });
+    }
+  } else if (!equalJson(oldValue, newValue)) {
+    changes.push({ kind: "value", path: [], before: oldValue, after: newValue });
+  }
+  return { version: 1, projectId: before.id, changes };
 }
 
 function stagePixels(project: Project, change: PixelChange): void {
@@ -282,12 +291,29 @@ export function applyPatch(project: Project, input: unknown): void {
       throw new Error("Structural patches cannot change project identity");
     checkStructuralLocks(project, working);
     checkStructuralLocks(working, project);
+    const assetDescriptor = Object.getOwnPropertyDescriptor(project, "assets");
+    const addingAssets = working.assets !== undefined && assetDescriptor === undefined;
+    const removingAssets = working.assets === undefined && assetDescriptor !== undefined;
+    if (
+      (addingAssets && !Object.isExtensible(project)) ||
+      (removingAssets && !assetDescriptor?.configurable)
+    )
+      throw new Error("Structural patches require an editable reference asset store");
     for (const key of Object.keys(working)) {
+      if (key === "assets" && addingAssets) continue;
       const descriptor = Object.getOwnPropertyDescriptor(project, key);
       if (!descriptor || !("value" in descriptor) || !descriptor.writable)
         throw new Error("Structural patches require writable own project members");
     }
+    if (addingAssets)
+      Object.defineProperty(project, "assets", {
+        value: working.assets,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
     Object.assign(project, working);
+    if (removingAssets) delete project.assets;
   } else {
     const copied = new Set<Uint8Array | Uint8ClampedArray>();
     for (const change of patch.changes)

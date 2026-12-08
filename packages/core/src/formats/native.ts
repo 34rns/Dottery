@@ -1,6 +1,15 @@
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { z } from "zod";
 import {
+  assertReferenceHash,
+  DEFAULT_REFERENCE_ASSET_BYTES,
+  MAX_REFERENCE_ASSET_BYTES,
+  MAX_REFERENCE_ASSET_TOTAL_BYTES,
+  MAX_REFERENCE_ASSETS,
+  referenceAssetRecordSchema,
+  referenceMimeSchema,
+} from "../model/reference.js";
+import {
   type Cel,
   celFields,
   celKey,
@@ -10,6 +19,7 @@ import {
   type Project,
   projectBaseSchema,
   projectSchema,
+  SCHEMA_VERSION,
   spriteBaseSchema,
   tilemapFields,
   validateTilemapLayout,
@@ -23,8 +33,13 @@ const MAX_INPUT = 128 * 1024 * 1024;
 const MAX_MANIFEST = 4 * 1024 * 1024;
 const MAX_PLANES = 64 * 1024 * 1024;
 const MAX_CELS = 4096;
+const NATIVE_VERSION = 2;
+const celPathPattern = /^cels\/(0|[1-9][0-9]*)\.png$/;
+const referencePathPattern = /^references\/[0-9a-f]{64}\.bin$/;
+const referencePath = (id: string) => `references/${id}.bin`;
+
 const assetSchema = z.strictObject({
-  path: z.string().regex(/^cels\/(0|[1-9][0-9]*)\.png$/),
+  path: z.string().regex(celPathPattern),
   encoding: z.enum(["rgba", "index-plane"]),
   width: dimensionSchema,
   height: dimensionSchema,
@@ -48,42 +63,68 @@ const nativeTilemapSchema = z
       ctx,
     );
   });
-const manifestSchema = z.strictObject({
-  format: z.literal("dottery"),
-  version: z.literal(1),
-  project: projectBaseSchema
-    .extend({
-      sprites: z.array(
-        spriteBaseSchema.extend({
-          cels: z.array(nativeCelSchema).max(MAX_CELS),
-          tilemaps: z.array(nativeTilemapSchema).max(MAX_CELS).optional(),
-        }),
-      ),
-    })
-    .superRefine((project, ctx) =>
-      validateTilemapTotals(
-        project.sprites.map((sprite) => ({
-          tilemaps: sprite.tilemaps?.map((map) => ({
-            ...map,
-            tiles: map.tiles.map((asset) => ({
-              ...asset,
-              colorMode: asset.encoding === "rgba" ? ("rgba" as const) : ("indexed" as const),
-            })),
+const nativeSpriteSchema = spriteBaseSchema.extend({
+  cels: z.array(nativeCelSchema).max(MAX_CELS),
+  tilemaps: z.array(nativeTilemapSchema).max(MAX_CELS).optional(),
+});
+const referenceMetadataSchema = z.strictObject({ mime: referenceMimeSchema });
+const nativeProjectSchema = projectBaseSchema.extend({
+  sprites: z.array(nativeSpriteSchema),
+  // The manifest contains no reference bytes; ZIP headers supply their size bounds.
+  assets: referenceAssetRecordSchema(referenceMetadataSchema, () => 0).optional(),
+});
+const manifestSchema = z
+  .discriminatedUnion("version", [
+    z.strictObject({
+      format: z.literal("dottery"),
+      version: z.literal(1),
+      project: projectBaseSchema.extend({
+        schemaVersion: z.literal(1),
+        sprites: z.array(nativeSpriteSchema.omit({ references: true })),
+      }),
+    }),
+    z.strictObject({
+      format: z.literal("dottery"),
+      version: z.literal(NATIVE_VERSION),
+      project: nativeProjectSchema,
+    }),
+  ])
+  .superRefine(({ project }, ctx) =>
+    validateTilemapTotals(
+      project.sprites.map((sprite) => ({
+        tilemaps: sprite.tilemaps?.map((map) => ({
+          ...map,
+          tiles: map.tiles.map((asset) => ({
+            ...asset,
+            colorMode: asset.encoding === "rgba" ? ("rgba" as const) : ("indexed" as const),
           })),
         })),
-        ctx,
-      ),
+      })),
+      ctx,
     ),
-});
+  );
 
-export type NativeLoadOptions = {
+export type NativeSaveOptions = {
+  /** Maximum bytes per reference asset (1 byte to 64 MiB). Defaults to 16 MiB. */
+  maxReferenceAssetBytes?: number;
+};
+
+export type NativeLoadOptions = NativeSaveOptions & {
   /** One synchronous migration for an older nonnegative version (currently only 0).
-   * No historical v0 schema shipped. Return a complete v1 manifest referencing the
-   * same bounded ZIP assets; output is size-checked and fully validated again.
+   * No historical v0 schema shipped. Return a complete v1 or v2 manifest referencing
+   * the same bounded ZIP assets; output is size-checked and fully validated again.
    * Future versions never invoke this callback. The callback must be trusted code.
    */
   migrate?: (manifest: unknown, version: number) => unknown;
 };
+
+function referenceAssetLimit(limit = DEFAULT_REFERENCE_ASSET_BYTES): number {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_REFERENCE_ASSET_BYTES)
+    throw new Error(
+      `Native reference asset limit must be an integer from 1 to ${MAX_REFERENCE_ASSET_BYTES} bytes`,
+    );
+  return limit;
+}
 
 function equal(a: Uint8Array | Uint8ClampedArray, b: Uint8Array | Uint8ClampedArray): boolean {
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
@@ -98,13 +139,25 @@ function manifestBytes(value: unknown): Uint8Array {
   return bytes;
 }
 
-/** v1: project.json contains {format,version,project}; each cel has asset
+/** project.json contains {format,version,project}; each cel has asset
  * {path,encoding,width,height}, optional linkedTo and its usual position/identity.
  * Optional tilemaps store each tile with the same sequential PNG asset descriptor.
  * Palettes are project metadata. Raw indices occupy opaque grayscale RGBA PNGs.
+ * v2 adds MIME-only reference records with raw bytes in references/<sha256>.bin.
  */
-export function encodeNative(project: Project): Uint8Array {
-  const parsed = projectSchema.parse(project);
+export function encodeNative(project: Project, options?: NativeSaveOptions): Uint8Array {
+  if (
+    options !== undefined &&
+    (!options ||
+      Object.getPrototypeOf(options) !== Object.prototype ||
+      Object.keys(options).some((key) => key !== "maxReferenceAssetBytes"))
+  )
+    throw new Error("Invalid native save options");
+  const maxReferenceAssetBytes = referenceAssetLimit(options?.maxReferenceAssetBytes);
+  const { assets: referenceAssets, ...parsed } = projectSchema.parse(project);
+  for (const asset of Object.values(referenceAssets ?? {}))
+    if (asset.bytes.byteLength > maxReferenceAssetBytes)
+      throw new Error("Native reference asset exceeds the per-asset byte limit");
   let count = 0;
   let planes = 0;
   for (const sprite of parsed.sprites)
@@ -160,7 +213,23 @@ export function encodeNative(project: Project): Uint8Array {
         : {}),
     })),
   };
-  const json = manifestBytes({ format: "dottery", version: 1, project: metadata });
+  const referenceMetadata: Record<string, z.infer<typeof referenceMetadataSchema>> = {};
+  const references = Object.entries(referenceAssets ?? {}).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
+  for (const [id, { mime, bytes }] of references) {
+    assertReferenceHash(id, bytes);
+    assets[referencePath(id)] = bytes;
+    referenceMetadata[id] = { mime };
+  }
+  const json = manifestBytes({
+    format: "dottery",
+    version: NATIVE_VERSION,
+    project: {
+      ...metadata,
+      ...(referenceAssets === undefined ? {} : { assets: referenceMetadata }),
+    },
+  });
   const files = { "project.json": json, ...assets };
   let total = json.length;
   for (const asset of Object.values(assets)) total += asset.length;
@@ -184,7 +253,7 @@ type Entry = {
   data?: Uint8Array;
 };
 
-function readArchive(bytes: Uint8Array): Map<string, Entry> {
+function readArchive(bytes: Uint8Array, maxReferenceAssetBytes: number): Map<string, Entry> {
   if (
     !(bytes instanceof Uint8Array) ||
     !(bytes.buffer instanceof ArrayBuffer) ||
@@ -200,11 +269,19 @@ function readArchive(bytes: Uint8Array): Map<string, Entry> {
     throw new Error("Invalid or truncated native ZIP ending");
   const count = u16(end + 10);
   const start = u32(end + 16);
-  if (!count || count > MAX_CELS + 1 || count !== u16(end + 8) || start + u32(end + 12) !== end)
+  if (
+    !count ||
+    count > MAX_CELS + MAX_REFERENCE_ASSETS + 1 ||
+    count !== u16(end + 8) ||
+    start + u32(end + 12) !== end
+  )
     throw new Error("Invalid native ZIP directory bounds");
   const entries = new Map<string, Entry>();
   let pos = start;
   let total = 0;
+  let celCount = 0;
+  let referenceCount = 0;
+  let referenceBytes = 0;
   const checkExtra = (offset: number, length: number) => {
     const limit = offset + length;
     while (offset < limit) {
@@ -223,9 +300,14 @@ function readArchive(bytes: Uint8Array): Map<string, Entry> {
     const commentSize = u16(pos + 32);
     const next = pos + 46 + nameSize + extraSize + commentSize;
     if (next > end) throw new Error("Truncated ZIP central name");
-    const name = strFromU8(bytes.subarray(pos + 46, pos + 46 + nameSize));
-    if (name !== "project.json" && !/^cels\/(0|[1-9][0-9]*)\.png$/.test(name))
-      throw new Error("Unsafe or unexpected native ZIP path");
+    // The allowed paths are ASCII; interpreting each byte directly rejects encoding aliases.
+    const name = strFromU8(bytes.subarray(pos + 46, pos + 46 + nameSize), true);
+    const isManifest = name === "project.json";
+    const isReference = referencePathPattern.test(name);
+    if (!isManifest && !isReference) {
+      if (!celPathPattern.test(name)) throw new Error("Unsafe or unexpected native ZIP path");
+      if (++celCount > MAX_CELS) throw new Error("Native cel count exceeds bounds");
+    }
     if (entries.has(name)) throw new Error("Duplicate native ZIP entry");
     const entry: Entry = {
       name,
@@ -252,10 +334,20 @@ function readArchive(bytes: Uint8Array): Map<string, Entry> {
       throw new Error("Unsupported ZIP version, flags, method or file type");
     if (entry.method === 0 && entry.compressed !== entry.size)
       throw new Error("Stored ZIP compressed and uncompressed size mismatch");
+    if (isReference) {
+      if (entry.size === 0 || entry.size > maxReferenceAssetBytes)
+        throw new Error(
+          `Native reference asset size must be between 1 and ${maxReferenceAssetBytes} bytes`,
+        );
+      referenceCount++;
+      referenceBytes += entry.size;
+      if (referenceCount > MAX_REFERENCE_ASSETS || referenceBytes > MAX_REFERENCE_ASSET_TOTAL_BYTES)
+        throw new Error("Native reference asset count or total bytes exceeds bounds");
+    }
     total += entry.size;
     if (
       entry.compressed > MAX_INPUT ||
-      entry.size > (name === "project.json" ? MAX_MANIFEST : MAX_PLANES) ||
+      (!isReference && entry.size > (isManifest ? MAX_MANIFEST : MAX_PLANES)) ||
       total > MAX_INPUT ||
       entry.offset >= start
     )
@@ -309,11 +401,11 @@ export function decodeNative(bytes: Uint8Array, options?: NativeLoadOptions): Pr
     options !== undefined &&
     (!options ||
       Object.getPrototypeOf(options) !== Object.prototype ||
-      Object.keys(options).some((key) => key !== "migrate") ||
+      Object.keys(options).some((key) => key !== "migrate" && key !== "maxReferenceAssetBytes") ||
       (options.migrate !== undefined && typeof options.migrate !== "function"))
   )
     throw new Error("Invalid native load options");
-  const entries = readArchive(bytes);
+  const entries = readArchive(bytes, referenceAssetLimit(options?.maxReferenceAssetBytes));
   const manifestEntry = entries.get("project.json");
   if (!manifestEntry) throw new Error("Missing native manifest");
   const json = extract(manifestEntry);
@@ -332,35 +424,57 @@ export function decodeNative(bytes: Uint8Array, options?: NativeLoadOptions): Pr
   )
     throw new Error("Invalid native format/version");
   const version = value.version as number;
-  if (version > 1) throw new Error("Unsupported future native version");
+  if (version > NATIVE_VERSION) throw new Error("Unsupported future native version");
   if (version < 1) {
     if (!options?.migrate) throw new Error("Older native version requires an explicit migration");
     value = options.migrate(value, version);
     manifestBytes(value);
   }
   const manifest = manifestSchema.parse(value);
+  const project: z.infer<typeof nativeProjectSchema> =
+    manifest.version === 1
+      ? { ...manifest.project, schemaVersion: SCHEMA_VERSION }
+      : manifest.project;
+  const { assets: referenceMetadata, ...metadata } = project;
+  // Match every declared asset to a ZIP entry before inflating any asset payload.
   let count = 0;
   let planes = 0;
-  const paths = new Set<string>();
-  for (const sprite of manifest.project.sprites)
+  for (const sprite of metadata.sprites) {
+    for (const reference of sprite.references ?? []) {
+      const record = referenceMetadata?.[reference.assetId];
+      if (!record) throw new Error("Missing native reference asset record");
+      if (record.mime !== reference.sourceInfo.mime)
+        throw new Error("Native reference MIME disagrees with its asset record");
+    }
     for (const asset of [
       ...sprite.cels.map((cel) => cel.asset),
       ...(sprite.tilemaps ?? []).flatMap((map) => map.tiles),
     ]) {
       if (
         asset.path !== `cels/${count}.png` ||
-        paths.has(asset.path) ||
         !entries.has(asset.path) ||
         asset.encoding !== (sprite.colorMode === "rgba" ? "rgba" : "index-plane")
       )
         throw new Error("Invalid native asset path, encoding or missing asset");
-      paths.add(asset.path);
       count++;
       planes += asset.width * asset.height * (asset.encoding === "rgba" ? 4 : 1);
       if (count > MAX_CELS || planes > MAX_PLANES)
         throw new Error("Native cel count or decoded planes exceeds bounds");
     }
-  if (entries.size !== count + 1) throw new Error("Unexpected native ZIP assets");
+  }
+  const references = Object.entries(referenceMetadata ?? {}).map(([id, { mime }]) => {
+    const entry = entries.get(referencePath(id));
+    if (!entry) throw new Error("Missing native reference asset");
+    return { id, mime, entry };
+  });
+  if (entries.size !== count + references.length + 1)
+    throw new Error("Unexpected native ZIP assets");
+  const assets: NonNullable<Project["assets"]> = {};
+  for (const { id, mime, entry } of references) {
+    const data = extract(entry);
+    assertReferenceHash(id, data);
+    assets[id] = { mime, bytes: data };
+  }
   const decodeAsset = (asset: z.infer<typeof assetSchema>): PixelBuffer => {
     const entry = entries.get(asset.path);
     if (!entry) throw new Error("Missing native asset");
@@ -393,7 +507,7 @@ export function decodeNative(bytes: Uint8Array, options?: NativeLoadOptions): Pr
     }
     return buffer;
   };
-  const sprites = manifest.project.sprites.map((sprite) => {
+  const sprites = metadata.sprites.map((sprite) => {
     const cels = sprite.cels.map((cel): Cel => {
       const { asset, linkedTo, ...fields } = cel;
       return { ...fields, buffer: decodeAsset(asset), ...(linkedTo ? { linkedTo } : {}) };
@@ -422,5 +536,9 @@ export function decodeNative(bytes: Uint8Array, options?: NativeLoadOptions): Pr
         : {}),
     };
   });
-  return projectSchema.parse({ ...manifest.project, sprites });
+  return projectSchema.parse({
+    ...metadata,
+    sprites,
+    ...(referenceMetadata === undefined ? {} : { assets }),
+  });
 }

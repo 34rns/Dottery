@@ -218,7 +218,7 @@ describe("codec review regressions", () => {
   ] as const)("rejects bad stored NLEN in a native %s", (_label, split) => {
     const source = createProject({ id: "empty", createdAt: "2026-12-07T00:00:00.000Z" });
     const data = strToU8(
-      `${JSON.stringify({ format: "dottery", version: 1, project: source })}${" ".repeat(1200)}`,
+      `${JSON.stringify({ format: "dottery", version: source.schemaVersion, project: source })}${" ".repeat(1200)}`,
     );
     expect(serializeProject(decodeNative(deflatedManifest(data, storedStream(data, split))))).toBe(
       serializeProject(source),

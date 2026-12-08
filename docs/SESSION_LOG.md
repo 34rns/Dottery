@@ -6,6 +6,12 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: E1 reference model and native v2 migration
+
+- Implemented D-064 in core model/snapshot and native ZIP, with a bounded daemon PNG decoder. Genuine released `samples/courier.dottery` loads from v1; built CLI artwork bytes match E0. Visible references survive ordinary edits and Undo without affecting PNG, sheet, GIF or APNG exports.
+- Two independent reviews found save/load limit drift, invalid link preflight, excess Undo payloads, digest mismatch acceptance, optional asset-store commit and a decoder limit issue. Fixed them with seven reproduced regressions. The scoped 16 MiB test has a 20-second validation budget under coverage; its assertions are unchanged.
+- Final `pnpm test:coverage --maxWorkers=4`: 2,246 passed in 103 files, 98.34% core lines and 93.73% branches. Lint (320), native typecheck, all five builds, frozen install and the 61-tool wire check pass. The integrated build before review repairs passed 13 Chromium recovery/shared/export cases. Reference drawing commands and visible overlays follow in E2/E3.
+
 ## 2026-12-08: E0 extension registration and rename compatibility
 
 - Baseline P24: 2,203 tests pass. Registered E0–E26 from [[EXTENSION_PROMPT_PACK]], kept both agent instruction files identical, and recorded identity and filename behavior in D-063.

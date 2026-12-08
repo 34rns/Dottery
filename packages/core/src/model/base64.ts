@@ -5,25 +5,33 @@ const lookup = new Int16Array(128).fill(-1);
 for (let i = 0; i < alphabet.length; i++) lookup[alphabet.charCodeAt(i)] = i;
 
 export function encodeBase64(bytes: Uint8Array | Uint8ClampedArray): string {
-  let result = "";
+  const chunks: string[] = [];
+  const groups: string[] = [];
   for (let i = 0; i < bytes.length; i += 3) {
     const a = bytes[i] ?? 0;
     const b = bytes[i + 1] ?? 0;
     const c = bytes[i + 2] ?? 0;
-    result +=
+    groups.push(
       alphabet.charAt(a >> 2) +
-      alphabet.charAt(((a & 3) << 4) | (b >> 4)) +
-      (i + 1 < bytes.length ? alphabet.charAt(((b & 15) << 2) | (c >> 6)) : "=") +
-      (i + 2 < bytes.length ? alphabet.charAt(c & 63) : "=");
+        alphabet.charAt(((a & 3) << 4) | (b >> 4)) +
+        (i + 1 < bytes.length ? alphabet.charAt(((b & 15) << 2) | (c >> 6)) : "=") +
+        (i + 2 < bytes.length ? alphabet.charAt(c & 63) : "="),
+    );
+    if (groups.length === 4096) {
+      // Flatten bounded groups to avoid retaining one string per triplet for large assets.
+      chunks.push(groups.join(""));
+      groups.length = 0;
+    }
   }
-  return result;
+  chunks.push(groups.join(""));
+  return chunks.join("");
 }
 
-function scanBase64(text: string, byteLength: number, result?: Uint8Array): void {
+function scanBase64(text: string, byteLength: number, maxBytes: number, result?: Uint8Array): void {
   if (
     !Number.isSafeInteger(byteLength) ||
     byteLength < 0 ||
-    byteLength > MAX_BUFFER_BYTES ||
+    byteLength > maxBytes ||
     text.length !== Math.ceil(byteLength / 3) * 4
   ) {
     throw new Error("Base64 length does not match the bounded buffer dimensions");
@@ -63,12 +71,16 @@ function scanBase64(text: string, byteLength: number, result?: Uint8Array): void
 }
 
 export function validateBase64(text: string, byteLength: number): void {
-  scanBase64(text, byteLength);
+  scanBase64(text, byteLength, MAX_BUFFER_BYTES);
 }
 
-export function decodeBase64(text: string, byteLength: number): Uint8Array {
-  validateBase64(text, byteLength);
+export function decodeBase64(
+  text: string,
+  byteLength: number,
+  maxBytes = MAX_BUFFER_BYTES,
+): Uint8Array {
+  scanBase64(text, byteLength, maxBytes);
   const result = new Uint8Array(byteLength);
-  scanBase64(text, byteLength, result);
+  scanBase64(text, byteLength, maxBytes, result);
   return result;
 }

@@ -650,6 +650,20 @@ test.each([false, true])(
   },
 );
 
+test("a v1 shared snapshot opens as v2 without changing its art or revision", async () => {
+  const handle = await daemon();
+  const current = JSON.parse(projectSnapshot());
+  const opened = await request(handle.url, "/api/projects", {
+    method: "POST",
+    headers: headers(handle),
+    body: JSON.stringify({ snapshot: JSON.stringify({ ...current, schemaVersion: 1 }) }),
+  });
+  expect(opened.status).toBe(200);
+  const reply = (await opened.json()) as { snapshot: string; revision: number };
+  expect(reply.revision).toBe(0);
+  expect(JSON.parse(reply.snapshot)).toEqual({ ...current, schemaVersion: 2 });
+});
+
 test("concurrent config creation converges on one atomically published random token", async () => {
   const directory = await mkdtemp(join(tmpdir(), "dottery-daemon-"));
   directories.push(directory);

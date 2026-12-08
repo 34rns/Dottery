@@ -1,19 +1,13 @@
 import { z } from "zod";
+import { idSchema, nameSchema } from "./identity.js";
+import { referenceAssetRecordSchema, referenceAssetSchema, refImageSchema } from "./reference.js";
 
-export const SCHEMA_VERSION = 1;
+export { idSchema } from "./identity.js";
+
+export const SCHEMA_VERSION = 2;
 export const MAX_DIMENSION = 2048;
 export const MAX_BUFFER_BYTES = MAX_DIMENSION * MAX_DIMENSION * 4;
 
-export const idSchema = z
-  .string()
-  .min(1)
-  .max(128)
-  .refine((value) => value.trim().length > 0);
-const nameSchema = z
-  .string()
-  .min(1)
-  .max(256)
-  .refine((value) => value.trim().length > 0);
 const integer = z.number().int();
 const nonnegative = integer.min(0);
 const positive = integer.min(1);
@@ -224,6 +218,7 @@ export const spriteBaseSchema = z.strictObject({
     offsetX: integer,
     offsetY: integer,
   }),
+  references: z.array(refImageSchema).optional(),
 });
 const spriteShape = spriteBaseSchema.extend({
   cels: z.array(celSchema),
@@ -256,6 +251,11 @@ export const spriteSchema = spriteShape
     validateTilemapTotals([sprite], ctx);
     const layers = new Map(sprite.layers.map((layer) => [layer.id, layer]));
     if (layers.size !== sprite.layers.length) issue(ctx, ["layers"], "Layer IDs must be unique");
+    if (
+      sprite.references &&
+      new Set(sprite.references.map((reference) => reference.id)).size !== sprite.references.length
+    )
+      issue(ctx, ["references"], "Reference IDs must be unique within a sprite");
     for (const [index, layer] of sprite.layers.entries()) {
       if (layer.parentId !== undefined && layers.get(layer.parentId)?.type !== "group") {
         issue(ctx, ["layers", index, "parentId"], "Parent must reference a group in this sprite");
@@ -353,15 +353,20 @@ export const projectBaseSchema = z.strictObject({
   updatedAt: z.iso.datetime(),
 });
 export const projectSchema = projectBaseSchema
-  .extend({ sprites: z.array(spriteSchema) })
+  .extend({
+    sprites: z.array(spriteSchema),
+    assets: referenceAssetRecordSchema(
+      referenceAssetSchema,
+      (asset) => asset.bytes.byteLength,
+    ).optional(),
+  })
   .superRefine((project, ctx) => {
     validateTilemapTotals(project.sprites, ctx);
     if (Date.parse(project.updatedAt) < Date.parse(project.createdAt))
       issue(ctx, ["updatedAt"], "Update time must not precede creation time");
     const ids = new Set<string>([project.id]);
     const unique = (id: string, path: (string | number)[]) => {
-      if (ids.has(id))
-        issue(ctx, path, "Project, palette, sprite, and layer IDs must be globally unique");
+      if (ids.has(id)) issue(ctx, path, "Project entity IDs must be globally unique");
       ids.add(id);
     };
     for (const [index, palette] of project.palettes.entries())
@@ -372,6 +377,14 @@ export const projectSchema = projectBaseSchema
       unique(sprite.id, ["sprites", index, "id"]);
       for (const [layerIndex, layer] of sprite.layers.entries())
         unique(layer.id, ["sprites", index, "layers", layerIndex, "id"]);
+      for (const [referenceIndex, reference] of (sprite.references ?? []).entries()) {
+        const path = ["sprites", index, "references", referenceIndex];
+        unique(reference.id, [...path, "id"]);
+        const asset = project.assets?.[reference.assetId];
+        if (!asset) issue(ctx, [...path, "assetId"], "Reference asset does not exist");
+        else if (asset.mime !== reference.sourceInfo.mime)
+          issue(ctx, [...path, "sourceInfo", "mime"], "Reference source MIME must match its asset");
+      }
       const palette = palettes.get(sprite.paletteId);
       if (!palette) issue(ctx, ["sprites", index, "paletteId"], "Sprite palette does not exist");
       if (sprite.colorMode === "indexed" && palette?.colors[0]?.a !== 0) {
@@ -415,6 +428,10 @@ export const projectSchema = projectBaseSchema
             issue(ctx, path, "Tile index exceeds palette size");
         }
     }
+    // Payload hashes are checked at ingress; document validation only checks ownership and metadata.
+    for (const [id, asset] of Object.entries(project.assets ?? {}))
+      if (!claimBytes(ownedData, asset.bytes))
+        issue(ctx, ["assets", id, "bytes"], "Reference assets must own independent bytes");
   });
 export type Project = z.infer<typeof projectSchema>;
 

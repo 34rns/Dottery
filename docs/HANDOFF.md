@@ -1,12 +1,14 @@
 ---
 name: dottery-handoff
-description: Extension pack E0 verified; E1 reference data model next
+description: E1 verified; E2 reference commands and compositing next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
 # Handoff
 
-P0–P24 are published at `a69a309b66dede359f5095f335dd0ed0d82ec3d6`. The user authorized [[EXTENSION_PROMPT_PACK]] E0–E26 in order, with verification before each advance. Extension work is on `dottery-extension`. E0 is complete: safe legacy filename migration, canonical MCP identity, and pack registration. Source review identified the need for race coverage and Save As guidance on filesystems without hard links; both are addressed. Final checks: 2,207 tests, lint, native typechecks, five builds, 61-tool wire contract, and identical built CLI PNG bytes from compatible `.pforge` and `.dottery` names. Next: E1 headless reference model, native migration, and injected image decoding. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
+P0–P24 are published at `a69a309b66dede359f5095f335dd0ed0d82ec3d6`. The user authorized [[EXTENSION_PROMPT_PACK]] E0–E26 in order, with verification before each advance. Extension work is on `dottery-extension`. E0 is verified at `97bee64` (2,207 tests, lint, typecheck, five builds, exact 61-tool wire contract, and matching CLI PNG bytes for both filename extensions).
+
+E1 is verified on `dottery-extension`: version-2 model/snapshot/ZIP, deduplicated SHA-256 content, default and configurable caps, automatic v1 migration, and injected PNG decoding. The independent reviews led to seven regressions and fixes for matching Save/Open limits, preflight, snapshot digests, asset ownership, compact Undo and decoder caps. Final: 2,246 tests in 103 files (98.34% core lines), lint, typecheck, five builds and exact 61-tool MCP schemas pass. The integrated build before those repairs passed 13 focused Chromium checks and preserved the v1 sample's CLI PNG bytes. Keep `samples/courier.dottery` as the genuine migration fixture. E2 is next. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
 
 ## Published product baseline
 

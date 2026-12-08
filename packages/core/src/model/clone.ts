@@ -35,5 +35,6 @@ export function cloneSprite(sprite: Sprite): Sprite {
 export function cloneProject(project: Project): Project {
   const copy = projectSchema.parse(project);
   for (const sprite of copy.sprites) copySpriteBytes(sprite);
+  for (const asset of Object.values(copy.assets ?? {})) asset.bytes = new Uint8Array(asset.bytes);
   return copy;
 }
