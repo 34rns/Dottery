@@ -94,6 +94,147 @@ function image(result: CallToolResult) {
   return decodePng(Buffer.from(image.data, "base64"));
 }
 
+test.each(["sprite", "animation", "spritesheet"] as const)(
+  "the SDK follows a %s reference plan and exports only drawn pixels",
+  async (goal) => {
+    const reference_id = await addReference();
+    const frames = goal === "sprite" ? 1 : 2;
+    const before = (await call("get_sprite_info", scope)).structuredContent;
+    const input = { ...scope, reference_id, goal, frames, width: 2, height: 2, colors: 3 };
+    const planResult = await call("plan_from_reference", input);
+    expect(planResult.structuredContent).toMatchObject({
+      changed: false,
+      revision: before?.revision,
+    });
+    expect((await call("get_sprite_info", scope)).structuredContent).toEqual(before);
+    expect((await call("plan_from_reference", input)).structuredContent).toEqual(
+      planResult.structuredContent,
+    );
+    type Step = { phase: string; before: WireCall[]; after: WireCall[] };
+    type WireCall = { name: string; arguments: Record<string, unknown> };
+    const plan = planResult.structuredContent as { output_sprite_id: string; steps: Step[] };
+    expect(plan.steps.map(({ phase }) => phase)).toEqual([
+      "analyze",
+      "setup",
+      "draft",
+      "outline",
+      "shade",
+      "highlight",
+      "verify",
+      "export",
+    ]);
+    const outputs = new Map<string, CallToolResult>();
+    const outline = plan.steps.find(({ phase }) => phase === "outline");
+    expect(outline?.before.map(({ arguments: args }) => args.frame)).toEqual(
+      frames === 1 ? [0] : [0, 1],
+    );
+    const target = { ...scope, sprite_id: plan.output_sprite_id };
+    const run = async (calls: WireCall[]) => {
+      for (const request of calls) {
+        const result = await client.callTool(request);
+        expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+        outputs.set(request.name, result as CallToolResult);
+      }
+    };
+    for (const step of plan.steps) {
+      await run(step.before);
+      if (step.phase === "outline") {
+        for (let frame = 0; frame < frames; frame++) {
+          await call("draw_from_text", {
+            ...target,
+            layer: "outline",
+            frame,
+            x: 0,
+            y: 0,
+            rows: frame === 0 ? ["WB", ".."] : ["..", "BW"],
+            legend: { W: "#fff", B: "#000", ".": "#0000" },
+          });
+        }
+        if (goal === "animation")
+          await call("set_frame_duration", { ...target, frame: 1, duration_ms: 120 });
+      }
+      await run(step.after);
+    }
+    expect(outputs.get("dottery_reference_palette")?.structuredContent?.colors).toHaveLength(3);
+    for (const name of ["dottery_export_png", "dottery_export_spritesheet"]) {
+      const exported = outputs.get(name);
+      if (!exported) throw new Error(`Missing ${name} result`);
+      const rendered = image(exported);
+      const twoFrames = name === "dottery_export_spritesheet" && frames === 2;
+      expect({ width: rendered.width, height: rendered.height }).toEqual({
+        width: twoFrames ? 4 : 2,
+        height: 2,
+      });
+      expect([...rendered.data]).toEqual(
+        twoFrames
+          ? [...white, ...black, ...clear, ...clear, ...clear, ...clear, ...black, ...white]
+          : [...white, ...black, ...clear, ...clear],
+      );
+    }
+    if (goal === "animation") {
+      const gif = outputs
+        .get("dottery_export_gif")
+        ?.content.find((item) => item.type === "resource")?.resource;
+      if (!gif || !("blob" in gif)) throw new Error("Missing animation GIF");
+      const bytes = Buffer.from(gif.blob, "base64");
+      const graphicControl = Buffer.from([0x21, 0xf9, 0x04]);
+      const first = bytes.indexOf(graphicControl);
+      const second = bytes.indexOf(graphicControl, first + 1);
+      expect(first).toBeGreaterThan(0);
+      expect(second).toBeGreaterThan(first);
+      expect(bytes.indexOf(graphicControl, second + 1)).toBe(-1);
+      expect([bytes.readUInt16LE(first + 4), bytes.readUInt16LE(second + 4)]).toEqual([10, 12]);
+    }
+    expect(
+      (await call("list_references", { ...scope, sprite_id: plan.output_sprite_id }))
+        .structuredContent?.references,
+    ).toHaveLength(1);
+  },
+);
+
+test("reference planning rejects a dense oversized draft before issuing any edit requests", async () => {
+  const reference_id = await addReference();
+  const before = (await call("get_sprite_info", scope)).structuredContent;
+  const result = await call(
+    "plan_from_reference",
+    {
+      ...scope,
+      reference_id,
+      goal: "animation",
+      width: 257,
+      height: 257,
+      colors: 3,
+      frames: 128,
+    },
+    true,
+  );
+  expect(JSON.stringify(result.content)).toMatch(/draft.*16384|draft.*16,384/i);
+  expect((await call("get_sprite_info", scope)).structuredContent).toEqual(before);
+});
+
+test("a reference sheet previews grid bounds and appends source poses in one Undo step", async () => {
+  const reference_id = await addReference();
+  const args = { ...scope, reference_id, grid: { cell_width: 2, cell_height: 1 } };
+  const preview = await call("slice_reference_sheet", args);
+  expect(preview.structuredContent).toMatchObject({
+    changed: false,
+    slices: [
+      { x: 0, y: 0, width: 2, height: 1 },
+      { x: 0, y: 1, width: 2, height: 1 },
+    ],
+  });
+  expect(
+    (await call("slice_reference_sheet", { ...scope, reference_id, auto: true })).structuredContent,
+  ).toMatchObject({ slices: [{ x: 0, y: 0, width: 2, height: 2 }], changed: false });
+  await call("slice_reference_sheet", { ...args, auto: true, target: { layer: "ink" } }, true);
+  await call("slice_reference_sheet", { ...args, target: { layer: "ink", duration_ms: 120 } });
+  const last = image(await call("export_png", { ...scope, options: { frames: [2] } }));
+  expect([...last.data]).toEqual([...black, ...white, ...clear, ...clear]);
+  await call("undo", { project_id: scope.project_id });
+  await call("export_png", { ...scope, options: { frames: [2] } }, true);
+  expect((await call("list_references", scope)).structuredContent?.references).toHaveLength(1);
+});
+
 test("discovers all twelve E5 entry points, including strict tool outputs", async () => {
   const { tools } = await client.listTools();
   const expected = [

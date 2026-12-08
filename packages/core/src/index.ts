@@ -92,3 +92,4 @@ export {
   type ReferenceFitMode,
   referenceGridSuggestion,
 } from "./references/index.js";
+export { prepareReferenceSheet } from "./references/sheet.js";

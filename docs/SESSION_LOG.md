@@ -6,6 +6,11 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: E6 make-from-reference workflows
+
+- Added four MCP prompts, an executable read-only plan, original-pixel grid/auto sheet discovery, and append-only pose import. Main files: `packages/mcp/src/{prompts,reference-workflows}.ts`, `packages/core/src/references/sheet.ts`, `packages/core/src/commands/history.ts`, and the canonical/packaged playbook. Independent review led to a 16,384-pixel draft limit and first/last-frame comparison calls. Reference-sheet imports that cannot retain Undo reject before commit; regressions cover a direct edit, Batch and transaction.
+- `pnpm lint` (352 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,419 tests in 115 files, 98.34% core lines), `pnpm build` (five workspaces), and `node scripts/check-mcp-contract.mjs` (74 exact schemas and examples) passed. Source SDK tests followed plans for all three output types, checked exact PNG/sheet pixels and GIF timing, and proved reference and guide exclusion. Browser UI was unchanged; the full Chromium suite was not rerun for E6. The existing Vite bundle warning remains.
+
 ## 2026-12-08: E5 MCP reference tools and Inbox
 
 - Added four-format intake in the daemon and editor, 11 dedicated MCP tools and the `dottery://inbox` resource, and a watched Inbox tray that adopts into shared History. Updated the exact wire contract and intake configuration docs. Main files: `packages/daemon/src/{server,session,reference-image,reference-files,inbox}.ts`, `packages/mcp/src/reference-tools.ts`, `apps/web/src/reference/InboxDialog.tsx`, and `apps/web/src/document/{inbox,store}.ts`.

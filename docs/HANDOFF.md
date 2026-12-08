@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E5 verified; E6 make-from-reference workflows next
+description: E6 verified; E7 watch mode next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
@@ -14,7 +14,9 @@ E2 is verified at `99ec3c1` (2,304 coverage tests, 98.37% core lines, lint, nati
 
 E3 is verified at `3aefc8d` (2,319 coverage tests, 125 Chromium, all root gates). E4 reference assist is verified at `f5a32d6`: 2,346 tests in 110 files (98.35% core lines), four focused Chromium flows, lint, typecheck, five builds and exact MCP schemas. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
 
-E5 reference intake, watched Inbox and 11 new MCP tools are reviewed and verified: 2,394 coverage tests in 114 files (98.35% core lines), 131 Chromium tests, lint/typecheck/five builds, frozen install, 72 exact MCP schemas and a fresh Windows tarball with real GIF adoption and shared Undo. The desktop Inbox capture was inspected. The next authorized task is E6, make-from-reference workflows; verify and review it before E7. Use `pnpm test:coverage --maxWorkers=4`, `pnpm lint`, `pnpm typecheck`, `pnpm build` and `node scripts/check-mcp-contract.mjs` for the root gates. No additional user approval is needed to advance through the pack in order.
+E5 `813d9a3` is verified: 2,394 coverage tests in 114 files (98.35% core lines), 131 Chromium tests, lint/typecheck/five builds, frozen install, 72 exact MCP schemas and a fresh installed Windows tarball with real GIF adoption and shared Undo. The desktop Inbox capture was inspected.
+
+E6's planner, four prompts, original-pixel sheet preview/import, and playbook are reviewed and verified. All 2,419 tests in 115 files passed with 98.34% core line coverage; lint, typecheck, five builds and the 74-tool exact MCP check passed. SDK flows verify PNG/sheet pixels, palette limits, GIF timing and Undo. No new browser behavior in E6. The next authorized task is E7, Watch mode; run root gates, review and the live-browser pixel/Undo acceptance before E8. No additional approval is needed to advance in order.
 
 ## Published product baseline
 

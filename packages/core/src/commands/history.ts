@@ -13,6 +13,7 @@ import {
   rootPatch,
 } from "./patch.js";
 import { commandData, prepareCommand } from "./registry.js";
+import type { CommandData } from "./schemas.js";
 import { resolveTarget, targetKey } from "./target.js";
 
 const nonnegative = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -42,6 +43,12 @@ interface Entry {
   stroke?: Stroke;
 }
 
+function requiresUndo(command: CommandData): boolean {
+  return command.type === "Batch"
+    ? command.params.commands.some(requiresUndo)
+    : command.type === "ImportSpriteSheet" && command.params.requireUndo === true;
+}
+
 /** One non-nesting transaction at a time; edits are visible immediately until commit/rollback. */
 export class History {
   readonly #project: Project;
@@ -49,7 +56,7 @@ export class History {
   readonly #budget: number;
   #undo: Entry[] = [];
   #redo: Entry[] = [];
-  #pending: { label: string; patch: Patch; structural: boolean } | undefined;
+  #pending: { label: string; patch: Patch; structural: boolean; requireUndo: boolean } | undefined;
   #mergeOpen = false;
 
   constructor(project: Project, options: HistoryOptions = {}) {
@@ -97,7 +104,12 @@ export class History {
     return { ...entry, bytes: utf8Length(metadata) + payload };
   }
 
-  #retain(patch: Patch, label: string, stroke?: Stroke): { undo: Entry[]; mergeOpen: boolean } {
+  #retain(
+    patch: Patch,
+    label: string,
+    stroke?: Stroke,
+    requireUndo = false,
+  ): { undo: Entry[]; mergeOpen: boolean } {
     const undo = [...this.#undo];
     const previous = undo.at(-1);
     let next = this.#entry(patch, label, stroke);
@@ -116,7 +128,10 @@ export class History {
     }
     if (next.patch.changes.length === 0) return { undo, mergeOpen: false };
     const bytes = this.#bytes([next]);
-    if (this.#maxEntries === 0 || bytes > this.#budget) return { undo: [], mergeOpen: false };
+    if (this.#maxEntries === 0 || bytes > this.#budget) {
+      if (requireUndo) throw new RangeError("Edit exceeds the Undo history limit.");
+      return { undo: [], mergeOpen: false };
+    }
     undo.push(next);
     let total = this.#bytes(undo);
     while (undo.length > this.#maxEntries || total > this.#budget) {
@@ -168,8 +183,9 @@ export class History {
       else commitPixels(this.#project, patch, staged);
       this.#pending.patch = pending;
       this.#pending.structural = structural;
+      this.#pending.requireUndo ||= requiresUndo(data);
     } else {
-      const retained = this.#retain(patch, settings.label ?? data.type, stroke);
+      const retained = this.#retain(patch, settings.label ?? data.type, stroke, requiresUndo(data));
       if (patch.changes.some((change) => change.kind === "value")) applyPatch(this.#project, patch);
       else commitPixels(this.#project, patch, staged);
       this.#undo = retained.undo;
@@ -216,6 +232,7 @@ export class History {
       label: parsed,
       patch: { version: 1, projectId: this.#project.id, changes: [] },
       structural: false,
+      requireUndo: false,
     };
     this.#mergeOpen = false;
   }
@@ -225,7 +242,7 @@ export class History {
     if (!pending) throw new Error("No active transaction");
     if (pending.patch.changes.length) {
       applyPatch(cloneProject(this.#project), invertPatch(pending.patch));
-      const retained = this.#retain(pending.patch, pending.label);
+      const retained = this.#retain(pending.patch, pending.label, undefined, pending.requireUndo);
       this.#undo = retained.undo;
       this.#redo = [];
     }

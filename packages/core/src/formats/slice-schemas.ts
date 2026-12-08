@@ -103,6 +103,7 @@ export const importSpriteSheetParamsSchema = z.strictObject({
   slicing: sliceOptionsSchema,
   mode: z.enum(["append", "replace"]).optional(),
   durationMs: frameSchema.shape.durationMs.optional(),
+  requireUndo: z.boolean().optional(),
 });
 export type ImportSpriteSheetCommandData = {
   type: "ImportSpriteSheet";

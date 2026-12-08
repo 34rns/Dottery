@@ -55,7 +55,7 @@ The user supplied and authorized E0–E26 in order, with verification at each bo
 | [x] | E3 | Reference UI | |
 | [x] | E4 | Reference assist tools | |
 | [x] | E5 | MCP reference tools and inbox | |
-| [ ] | E6 | Make-from-reference workflows | |
+| [x] | E6 | Make-from-reference workflows | |
 | [ ] | E7 | Watch mode (live AI drawing) | |
 | [ ] | E8 | Headless mode | |
 | [ ] | E9 | Beginner mode | |

@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-P18–P20 provide 61 tools. E5 adds 11 reference and inbox tools for 72 total. P21 adds four workflow prompts and playbook/palette resources. [[HANDOFF]] owns verification/publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
+P18–P20 provide 61 tools. E5 adds 11 reference and inbox tools, and E6 adds two reference workflow tools for 74 total. P21 and E6 provide eight prompts. [[HANDOFF]] owns verification/publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
 
 ## README: build and connect
 
@@ -190,6 +190,8 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 | `dottery_compare_to_reference` | P,S; `reference_id`, `frame?=0`, `region?:VisionRegion` | `{"project_id":"p","sprite_id":"s","reference_id":"r","region":{"x":0,"y":0,"width":16,"height":16}}` | Returns mean OKLab-plus-alpha distance, similarity 0..1 and up to five worst regions in sprite coordinates. |
 | `dottery_list_inbox` | none | `{}` | Returns image items `{id,name,size}` in bytes; no paths or image contents. |
 | `dottery_adopt_inbox_item` | P,S; `item_id`, `mode:asSprite/asReference` | `{"project_id":"p","sprite_id":"s","item_id":"i","mode":"asReference"}` | Adds an editable RGBA sprite or a reference on the selected sprite. Uses shared Undo and keeps the original file. Rejects during a batch. |
+| `dottery_plan_from_reference` | P,S; `reference_id`, `goal:sprite/animation/spritesheet`, `width,height:integer1..1024` and at most 16,384 total pixels, `colors:integer1..256`, `frames?:integer1..128` | `{"project_id":"p","sprite_id":"s","reference_id":"r","goal":"animation","width":24,"height":24,"colors":8,"frames":4}` | Returns an ordered plan with exact MCP calls and a prospective output sprite ID. Planning alone does not draw, create layers, or change the project. |
+| `dottery_slice_reference_sheet` | P,S; `reference_id`, exactly one `grid:{cell_width,cell_height,spacing?,margin?}` or `auto:true`; `target?:{layer,duration_ms?}` | `{"project_id":"p","sprite_id":"s","reference_id":"r","grid":{"cell_width":16,"cell_height":16},"target":{"layer":"l","duration_ms":100}}` | Returns up to 128 source-space pose bounds. An explicit target appends frames to that image layer in one Undo step. With no target, it only inspects. |
 
 `ExportOptions` is strict with optional `scale:integer1..2048`, `frames:integer>=0[]` (1..512), `layerIds:ID[]` (0..4096), `tag:name`, `trim:boolean`, `padding:integer0..4096`, `extrusion:integer0..4096`. Defaults: scale1, all frames or tag cycle, visible layers, no trim/padding/extrusion. Frames/tag are mutually exclusive. Animated sprites therefore need `frames:[F]` for PNG.
 
@@ -238,9 +240,11 @@ Every MCP command submission, including committed batches, submits the snapshot'
 
 P19vision, P20helpers and P21prompts/resources have separate evidence in [[TESTING]].
 
-## P21 prompts and resources
+## Prompts and resources
 
 `prompts/list` discovers `draw_character`, `draw_tile`, `animate_walk_cycle`, and `fix_my_sprite`. Each requires string arguments `project_id`, `sprite_id` (1..128characters, nonblank), and `request` (1..4096characters). `prompts/get` returns one user text message with the exact request, explicit scope, palette URI, specialized workflow, inspect-first/batching/verification guidance. It never draws or saves. The SDK validates required arguments and bounds; unknown argument names use the SDK's ordinary stripping behavior, unlike strict tool input schemas.
+
+E6 adds `sprite_from_reference`, `animation_from_reference`, `spritesheet_from_reference`, and `redraw_in_my_style`. All take string arguments `project_id`, `sprite_id`, `reference_id`, `width`, `height`, `colors`, and optional `style_notes`, `frames`, and comma-separated `tag_names`. These prompts point to the read-only planner and, for a sheet source, pose slicing. They do not draw or write files.
 
 `resources/list` includes `dottery://playbook` (`text/markdown`), serving the complete [[AI_PLAYBOOK]] from the packaged `packages/mcp/SKILL.md`. That file is also a ready-to-load instruction skill; copy its folder into your client's skill location explicitly if desired. Dottery does not install client configuration or skills automatically. An exact-parity test prevents the packaged guide drifting from the canonical document.
 
@@ -259,6 +263,10 @@ The daemon accepts PNG, JPEG, WebP and GIF by magic bytes, not extension. GIF an
 Add `inboxPath` (local directory), `watchInbox` (boolean) or `referenceRoots` (array of local directories) to the existing daemon config to customize intake. Default Inbox is `~/Dottery/inbox`; default allowed roots also include `~/Downloads` and the open native project's parent folder, if any. Explicit `referenceRoots` replaces that file-import allowlist. Allowed roots are resolved to canonical directories; a reference file must resolve inside one and pass regular-file and size checks before it is read. File intake never writes back to the source. The Inbox is nonrecursive, exposes at most 128 image items, and retains files after adoption. The editor's **File → Inbox** tray refreshes while open. `dottery://inbox` is the current JSON listing via `resources/read`.
 
 Comparison and numeric checks use guide-free artwork and the oriented source sampled onto the sprite's grid. The middle divider is outside the artwork in side-by-side mode; overlay uses 50% source opacity and flicker-strip places labeled art and reference samples in order. PNG tools cap each side at 1024 pixels and encoded output at 256 KiB. For numeric comparison, `region` is an in-bounds sprite-space rectangle of at most 262,144 pixels; the tool reports `similarity = 1 / (1 + mean_distance)` and ranks up to five nonmatching regions. A perfect match returns `1` and an empty list. Reference reads are safe inside a batch; intake requires a committed project and is never replayed automatically.
+
+The plan includes `steps` with `phase`, `instructions`, `before`, and `after`. Each item is a complete `Client.callTool` request. Run `before`, do the artistic work on the explicit layers, and run `after`. Setup creates a separate RGBA study that shares the original reference asset. The draft is a guide; the art uses separate Outline, Shading, and Highlights layers. `colors` limits the suggested swatches and draft palette, including transparent zero. The plan defaults to one frame for a sprite and four for animation or sheet; animation plans include GIF export. The supplied pass checks cover the first and last frame; use the same calls for other frames you change. Generated IDs are prospective at the reported revision; replan if another edit has taken the output ID. The 16,384-pixel canvas cap keeps a fully opaque draft within the shared command limit. Encoded exports still have their own byte limits.
+
+Sheet slicing uses original decoded pixel coordinates, independent of the reference's editor placement and rotation. `grid` uses integer cell dimensions, optional spacing and margin; `auto:true` detects separated nontransparent picture regions. `target` appends at the end of the sprite's timeline and uses 100 ms by default. The operation keeps original frames and stored source bytes, and may expand the canvas to fit a larger pose. The format, frame, layer-lock, and transport limits still apply. If the import cannot be retained for Undo, it rejects without changing the project or its history.
 
 The following names are core command descriptors for `dottery_apply_operations`, not individual MCP tools. They use camelCase parameters. Every command takes `spriteId`; all except `AddReference` take `referenceId`.
 

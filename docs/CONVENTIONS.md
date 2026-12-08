@@ -34,7 +34,7 @@ P1 supplies a pnpm workspace for `packages/*` and `apps/*`. Install the pinned m
 | `pnpm test:coverage --maxWorkers=4` | Run the same suite with V8 coverage for core; reports go in `coverage/`. |
 | `pnpm --filter @dottery/web test:e2e` | Build core, daemon and MCP and run Chromium editor flows against an isolated Vite server. Install Chromium with `pnpm --filter @dottery/web exec playwright install chromium` first. |
 | `pnpm pack:local` | Build all five workspaces and create `dottery-0.1.0.tgz` with the launcher, editor, MCP skill and sample. Run it with `npx --yes --package=./dottery-0.1.0.tgz -- dottery`. |
-| `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, and the generated lockfile. |
+| `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, the lockfile and generated MCP schemas. `node scripts/check-mcp-contract.mjs` checks the generated schemas against live discovery. |
 | `pnpm typecheck` | Check root Vitest config, then all five packages, including tests and the web Vite config; emit nothing. |
 | `pnpm format` | Format the same supported source/configuration scope without rewriting project prose or prompt text. |
 

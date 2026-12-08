@@ -95,16 +95,12 @@ test("playbook is complete and shipped as an identical loadable skill", async ()
     expect(playbook.toLowerCase()).toContain(phrase.toLowerCase());
 });
 
-test("registers four actionable MCP prompt templates with bounded explicit arguments", async () => {
+test("keeps the four original MCP prompt templates actionable", async () => {
+  const originalPrompts = ["animate_walk_cycle", "draw_character", "draw_tile", "fix_my_sprite"];
   const { prompts } = await client.listPrompts();
-  expect(prompts.map((prompt) => prompt.name).sort()).toEqual([
-    "animate_walk_cycle",
-    "draw_character",
-    "draw_tile",
-    "fix_my_sprite",
-  ]);
+  expect(prompts.map((prompt) => prompt.name)).toEqual(expect.arrayContaining(originalPrompts));
   const request = 'Keep the quote "red" and preserve the 8×8 grid.';
-  for (const name of ["draw_character", "draw_tile", "animate_walk_cycle", "fix_my_sprite"]) {
+  for (const name of originalPrompts) {
     const prompt = await client.getPrompt({
       name,
       arguments: { project_id: "project", sprite_id: "sprite", request },
@@ -125,6 +121,166 @@ test("registers four actionable MCP prompt templates with bounded explicit argum
       arguments: { project_id: "project", sprite_id: "sprite", request: "x".repeat(4097) },
     }),
   ).rejects.toThrow();
+});
+
+const referenceCases = [
+  ["sprite_from_reference", "sprite", "dottery_export_png"],
+  ["animation_from_reference", "animation", "dottery_export_gif"],
+  ["spritesheet_from_reference", "spritesheet", "dottery_export_spritesheet"],
+  ["redraw_in_my_style", "sprite", "dottery_export_png"],
+] as const;
+const requiredReferenceArgs = {
+  project_id: "project",
+  sprite_id: "sprite",
+  reference_id: 'ref "poses"',
+  width: "1024",
+  height: "16",
+  colors: "256",
+};
+
+test("discovers the four reference workflows with their exact required and optional arguments", async () => {
+  const { prompts } = await client.listPrompts();
+  const referencePrompts = prompts.filter(({ name }) =>
+    referenceCases.some(([expected]) => name === expected),
+  );
+  expect(referencePrompts).toHaveLength(4);
+  for (const prompt of referencePrompts) {
+    expect(prompt.description).toBeTruthy();
+    expect(
+      Object.fromEntries((prompt.arguments ?? []).map(({ name, required }) => [name, required])),
+    ).toEqual({
+      project_id: true,
+      sprite_id: true,
+      reference_id: true,
+      width: true,
+      height: true,
+      colors: true,
+      style_notes: false,
+      frames: false,
+      tag_names: false,
+    });
+  }
+});
+
+test.each(referenceCases)(
+  "%s points to the exact reference, plan, and export",
+  async (name, goal, exportTool) => {
+    const frames = goal === "sprite" ? 1 : 128;
+    const prompt = await client.getPrompt({
+      name,
+      arguments: {
+        ...requiredReferenceArgs,
+        frames: String(frames),
+        style_notes: 'Use a "warm" outline.',
+        tag_names: "Idle, Walk Cycle",
+      },
+    });
+    const content = prompt.messages[0]?.content;
+    const text = content?.type === "text" ? content.text : "";
+    const source = { project_id: "project", sprite_id: "sprite", reference_id: 'ref "poses"' };
+    const inspect = text.match(/dottery_get_reference_info (\{[^\n]+\})/)?.[1];
+    expect(JSON.parse(inspect ?? "null")).toEqual(source);
+    const plan = text.match(/dottery_plan_from_reference (\{[^\n]+\})/)?.[1];
+    expect(JSON.parse(plan ?? "null")).toEqual({
+      ...source,
+      goal,
+      width: 1024,
+      height: 16,
+      colors: 256,
+      frames,
+    });
+    const slice = text.match(/dottery_slice_reference_sheet (\{[^\n]+\})/)?.[1];
+    expect(JSON.parse(slice ?? "null")).toEqual({ ...source, auto: true });
+    for (const phrase of [
+      'Use a "warm" outline.',
+      '["Idle","Walk Cycle"]',
+      exportTool,
+      "grid: {cell_width, cell_height, spacing?, margin?}",
+      "target: {layer, duration_ms?}",
+      "dottery_render_reference_compare before and after each pass",
+      "dottery_compare_to_reference",
+      "three passes",
+      "Planning does not draw or edit",
+      "direct conversion",
+      "approximated",
+    ])
+      expect(text).toContain(phrase);
+  },
+);
+
+test("reference prompts accept minimum values and omit the optional frame count from the plan", async () => {
+  const prompt = await client.getPrompt({
+    name: "sprite_from_reference",
+    arguments: { ...requiredReferenceArgs, width: "1", height: "1", colors: "1" },
+  });
+  const content = prompt.messages[0]?.content;
+  const plan =
+    content?.type === "text"
+      ? content.text.match(/dottery_plan_from_reference (\{[^\n]+\})/)?.[1]
+      : undefined;
+  expect(JSON.parse(plan ?? "null")).toEqual({
+    project_id: "project",
+    sprite_id: "sprite",
+    reference_id: 'ref "poses"',
+    goal: "sprite",
+    width: 1,
+    height: 1,
+    colors: 1,
+  });
+});
+
+test("a multi-frame request in a single-sprite prompt directs the user to a compatible workflow", async () => {
+  const prompt = await client.getPrompt({
+    name: "sprite_from_reference",
+    arguments: { ...requiredReferenceArgs, frames: "2" },
+  });
+  const content = prompt.messages[0]?.content;
+  expect(content).toMatchObject({ type: "text", text: expect.stringContaining("uses one frame") });
+  if (content?.type === "text") {
+    expect(content.text).toContain("animation_from_reference or spritesheet_from_reference");
+    expect(content.text).not.toMatch(/dottery_plan_from_reference \{/);
+  }
+});
+
+test("reference prompts reject missing, unknown, and invalid wire arguments", async () => {
+  const missing = Object.keys(requiredReferenceArgs).map((key) =>
+    Object.fromEntries(Object.entries(requiredReferenceArgs).filter(([name]) => name !== key)),
+  );
+  const invalid: Array<Record<string, string>> = [
+    { unknown: "extra" },
+    { reference_id: " " },
+    { width: 16 as unknown as string },
+    { width: "0" },
+    { width: "1025" },
+    { height: "1025" },
+    { width: "016" },
+    { width: "16.0" },
+    { width: "1e2" },
+    { width: "+16" },
+    { width: "0x10" },
+    { width: "16\n" },
+    { colors: "257" },
+    { frames: "129" },
+    { frames: "0" },
+    { tag_names: "Idle,,Walk" },
+  ];
+  for (const args of [
+    ...missing,
+    ...invalid.map((values) => ({ ...requiredReferenceArgs, ...values })),
+  ]) {
+    await expect(
+      client.getPrompt({ name: "animation_from_reference", arguments: args }),
+    ).rejects.toThrow();
+  }
+});
+
+test("reference prompts reject a canvas above the enclosed draft's area limit", async () => {
+  await expect(
+    client.getPrompt({
+      name: "animation_from_reference",
+      arguments: { ...requiredReferenceArgs, height: "17" },
+    }),
+  ).rejects.toThrow(/16,384 pixels/);
 });
 
 test("serves canonical playbook and current sprite palette as read-only resources", async () => {
@@ -223,6 +379,6 @@ test.each(["prompt", "resource"])(
       expect(error).toHaveProperty("code");
       expect(Buffer.byteLength(String(error))).toBeLessThan(4096);
     }
-    expect((await client.listTools()).tools).toHaveLength(72);
+    expect((await client.listTools()).tools).toHaveLength(74);
   },
 );

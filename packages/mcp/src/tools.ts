@@ -44,6 +44,7 @@ import { compactToolError } from "./errors.js";
 import { registerHelperTools } from "./helper-tools.js";
 import { registerPrompts } from "./prompts.js";
 import { registerReferenceTools } from "./reference-tools.js";
+import { registerReferenceWorkflows } from "./reference-workflows.js";
 
 export const MAX_RESULT_BYTES = 1024 * 1024;
 export const MAX_EXPORT_BYTES = 256 * 1024;
@@ -1240,6 +1241,7 @@ export function registerTools(
         throw new Error("Call end_batch before adding a reference or adopting an inbox item");
     },
   });
+  registerReferenceWorkflows({ register, view, edit, result });
   const exportFields = {
     scale: z.number().int().min(1).max(2048).optional(),
     frames: z.array(index).min(1).max(512).optional(),

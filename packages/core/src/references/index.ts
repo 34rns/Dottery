@@ -45,7 +45,7 @@ const pixelateOptionsSchema = z.strictObject({
 });
 export type PixelateReferenceOptions = z.infer<typeof pixelateOptionsSchema>;
 
-function decodeReference(
+export function decodeReference(
   project: Project,
   spriteId: string,
   referenceId: string,
@@ -71,7 +71,7 @@ function decodeReference(
     decoded.height !== reference.sourceInfo.height
   )
     throw new RangeError("Decoded reference source dimensions must match source metadata");
-  return { decoded, reference };
+  return { decoded, reference, sprite };
 }
 
 function applyPalette(buffer: RgbaBuffer, palette: Palette): void {

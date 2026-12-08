@@ -72,7 +72,7 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
     expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["dottery_apply_operations", "dottery_add_reference"]),
     );
-    expect((await client.listPrompts()).prompts).toHaveLength(4);
+    expect((await client.listPrompts()).prompts).toHaveLength(8);
     expect((await client.readResource({ uri: "dottery://playbook" })).contents[0]).toMatchObject({
       mimeType: "text/markdown",
       text: expect.stringContaining("Dottery AI playbook"),
@@ -236,7 +236,7 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
     });
     expect(largeBase64.isError).toBe(true);
     expect(JSON.stringify(largeBase64.content)).toContain("canonical base64");
-    expect((await client.listTools()).tools).toHaveLength(72);
+    expect((await client.listTools()).tools).toHaveLength(74);
     expect(
       JSON.stringify([opened, edited, text, preview, changes, exported, stderr]),
     ).not.toContain(daemon.token);

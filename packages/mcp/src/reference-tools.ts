@@ -124,20 +124,20 @@ type Context = {
   requireNoBatch(): void;
 };
 
-function spriteIn(project: Project, spriteId: string) {
+export function spriteIn(project: Project, spriteId: string) {
   const sprite = project.sprites.find((item) => item.id === spriteId);
   if (!sprite)
     throw new Error("Sprite does not exist; inspect list_projects and use its sprite_id");
   return sprite;
 }
 
-function referenceIn(sprite: Sprite, referenceId: string) {
+export function referenceIn(sprite: Sprite, referenceId: string) {
   const reference = sprite.references?.find((item) => item.id === referenceId);
   if (!reference) throw new Error("Reference does not exist in this sprite; call list_references");
   return reference;
 }
 
-async function decoderFor(project: Project, args: ReferenceScope) {
+export async function decoderFor(project: Project, args: ReferenceScope) {
   const reference = referenceIn(spriteIn(project, args.sprite_id), args.reference_id);
   const asset = project.assets?.[reference.assetId];
   if (!asset) throw new Error("Stored reference asset is missing; check the project snapshot");

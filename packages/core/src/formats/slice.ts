@@ -1,6 +1,7 @@
 import { rgbaToIndexed } from "../image/conversion.js";
 import { encodeBase64 } from "../model/base64.js";
-import type { PixelBuffer, Project } from "../model/schemas.js";
+import { MAX_DIMENSION, type PixelBuffer, type Project } from "../model/schemas.js";
+import type { Rect } from "../raster/internal.js";
 import { applyCanvasCommand } from "../structure/canvas.js";
 import { applyCelCommand } from "../structure/cel.js";
 import { applyFrameCommand } from "../structure/frame.js";
@@ -18,18 +19,19 @@ import {
 
 export type { SerializedRasterImage, SliceOptions } from "./slice-schemas.js";
 
-type Rect = { x: number; y: number; width: number; height: number };
 export type ImageSlice = Rect & { image: RasterImage };
+const MAX_SHEET_FRAMES = 4096;
 
-function rectangles(image: RasterImage, options: SliceOptions): Rect[] {
+/** Find source-space slices without copying their pixels. */
+export function sliceRectangles(
+  image: RasterImage,
+  options: SliceOptions,
+  maxSlices = MAX_SHEET_FRAMES,
+): Rect[] {
   validateRasterImage(image);
   plainOptions(options);
   const opts = sliceOptionsSchema.parse(options);
   const rects: Rect[] = [];
-  const add = (rect: Rect) => {
-    if (rects.length === 4096) throw new RangeError("Slicing exceeds 4096 frames");
-    rects.push(rect);
-  };
   if (opts.mode !== "auto") {
     const margin = opts.mode === "grid" ? (opts.margin ?? 0) : 0;
     const spacing = opts.mode === "grid" ? (opts.spacing ?? 0) : 0;
@@ -39,12 +41,14 @@ function rectangles(image: RasterImage, options: SliceOptions): Rect[] {
     const rows = (image.height - margin * 2 + spacing) / (height + spacing);
     if (
       ![width, height, columns, rows].every((value) => Number.isInteger(value) && value > 0) ||
-      rows * columns > 4096
+      rows * columns > maxSlices
     )
-      throw new RangeError("Slice grid must fit exactly within margins/spacing and 4096 frames");
+      throw new RangeError(
+        `Slice grid must fit exactly within margins/spacing and ${maxSlices} frames`,
+      );
     for (let row = 0; row < rows; row++)
       for (let column = 0; column < columns; column++)
-        add({
+        rects.push({
           x: margin + column * (width + spacing),
           y: margin + row * (height + spacing),
           width,
@@ -56,6 +60,7 @@ function rectangles(image: RasterImage, options: SliceOptions): Rect[] {
     const queue = new Uint32Array(pixels);
     for (let start = 0; start < pixels; start++) {
       if (visited[start] || !image.data[start * 4 + 3]) continue;
+      if (rects.length === maxSlices) throw new RangeError(`Slicing exceeds ${maxSlices} frames`);
       let head = 0;
       let tail = 1;
       queue[0] = start;
@@ -84,7 +89,7 @@ function rectangles(image: RasterImage, options: SliceOptions): Rect[] {
             queue[tail++] = next;
           }
       }
-      add({ x: left, y: top, width: right - left + 1, height: bottom - top + 1 });
+      rects.push({ x: left, y: top, width: right - left + 1, height: bottom - top + 1 });
     }
     rects.sort((a, b) => a.y - b.y || a.x - b.x);
   }
@@ -105,7 +110,7 @@ function materialize(image: RasterImage, rects: Rect[]): ImageSlice[] {
 }
 
 export function sliceImage(image: RasterImage, options: SliceOptions): ImageSlice[] {
-  return materialize(image, rectangles(image, options));
+  return materialize(image, sliceRectangles(image, options));
 }
 export function serializeRasterImage(image: RasterImage): SerializedRasterImage {
   validateRasterImage(image);
@@ -115,6 +120,17 @@ export function serializeRasterImage(image: RasterImage): SerializedRasterImage 
     encoding: "base64",
     data: encodeBase64(image.data),
   };
+}
+
+export function validateImportSlices(rects: readonly Rect[], existingFrames: number): void {
+  if (!rects.length) throw new RangeError("Cannot import an empty sheet");
+  if (
+    rects.some((rect) => rect.width > MAX_DIMENSION || rect.height > MAX_DIMENSION) ||
+    rects.length + existingFrames > MAX_SHEET_FRAMES
+  )
+    throw new RangeError(
+      `Imported document cels/frames exceed ${MAX_DIMENSION} sides or ${MAX_SHEET_FRAMES} frames`,
+    );
 }
 
 /** Internal command stage: only the registry's isolated clone may be edited here. */
@@ -141,13 +157,8 @@ export function applyImportSpriteSheet(
       decodeRasterBytes(encoded.data, encoded.width * encoded.height * 4),
     ),
   };
-  const rects = rectangles(image, slicing);
-  if (!rects.length) throw new RangeError("Cannot import an empty sheet");
-  if (
-    rects.some((rect) => rect.width > 2048 || rect.height > 2048) ||
-    rects.length + (mode === "append" ? sprite.frames.length : 0) > 4096
-  )
-    throw new RangeError("Imported document cels/frames exceed 2048 sides or 4096 frames");
+  const rects = sliceRectangles(image, slicing);
+  validateImportSlices(rects, mode === "append" ? sprite.frames.length : 0);
   const width = Math.max(...rects.map((rect) => rect.width));
   const height = Math.max(...rects.map((rect) => rect.height));
   const palette = project.palettes.find((palette) => palette.id === sprite.paletteId);
