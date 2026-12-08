@@ -2,7 +2,7 @@
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces edit the same live document with precise integer pixels and undoable commands.
 
-**Status: P1–P18 are published. P19 implements exact text vision, capped labeled previews, measurements, diffs, filmstrips and revision summaries; recorded checks pass and publication is pending. See the handoff for current acceptance/publication status.**
+**Status: P1–P19 are published. P19 provides exact text vision, capped labeled previews, measurements, diffs, filmstrips and revision summaries. See the handoff for current acceptance/publication status and authorized P20–P24 work.**
 
 The implementation follows the included [prompt pack](docs/PROMPT_PACK.md). The owner has authorized P19–P24 in order, with verification, review and publication after each prompt.
 

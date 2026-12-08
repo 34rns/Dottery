@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-P18 provides32tools; P19 adds10vision tools through the official SDK1.32.2 and strict Zod4schemas for42total. Recorded P19 checks pass; publication is pending and [[HANDOFF]] owns acceptance/publication status. The stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. P21registered prompts/resources remain planned.
+P18 provides32tools; P19 adds10vision tools through the official SDK1.32.2 and strict Zod4schemas for42total. P19 is reviewed, verified and published; [[HANDOFF]] owns the publication receipt. The stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. P21registered prompts/resources remain planned.
 
 ## README: build and connect
 

@@ -1,28 +1,27 @@
 ---
 name: dottery-handoff
-description: P19 verified and source-reviewed; final documentation audit and publication next
+description: P19 complete reviewed verified and published; P20 authorized next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
 # Handoff
 
-The user's later instruction explicitly requests actual OpenCode/Codex testing and completing all remaining prompts, with verification/review/publication after each. This supersedes the older P19 advancement gate. Complete P19, then P20–P24 in order. No paid services or global client settings changes.
+P19 is complete/reviewed/verified/published at code commit `8acf3630ea4e2354f6a3eda2b23d72b1c4df3e3a`. Local main, remote main and GitHub Git-ref matched exactly at a clean publication boundary; all36staged blobs matched the accepted candidate. This parent-reviewed status-only follow-up records publication and will be committed/pushed next. Product/test/build/dependency inputs are unchanged.
 
-## Current state
+## P19 result
 
-P18 code `716b672` and receipt `028b812ab80ff57154c17e1e0b4804486d5112df` are published. Branch `p19/vision-tools` starts from that receipt. Resumed the interrupted P19 parent and preserved all work. Both delegated implementers finished; the older parent was interrupted to prevent concurrent writes. Startup caught missing core vision modules while the worker was still implementing them; do not report that startup as passing.
+42strict stdio tools include10vision tools over the shared daemon. Headless exact text preserves hidden transparent RGBA and duplicate palette indices; text edits use conditional core commands/History. Integer PNG previews/grid/bitmap labels, fully labeled capped filmstrips, exact measurements/diffs and128bounded revision summaries are implemented. Public Patch1 and existing command behavior remain compatible.
 
-P19 plan [[2026-12-08-p19-vision-tools]] and D-054 define exact raw/composite reads, reversible text, capped integer images, measurements/diffs and128revision summaries. Final repaired `pnpm test --maxWorkers=4`:1953tests/89files PASS, including built stdio text/PNG-label/grid/journal checks. `pnpm lint`:288files PASS. Native root/all-package `pnpm typecheck` and all five `pnpm build` targets PASS. Built contract/document probe passes32notes,34changed paths,42tool names/44leaves/10visionexports, agent parity and unchanged prompt. One whole-source reviewer found two gaps; main reproduced both before repair and the same regressions pass. No finding deferred; no independent postrepair source reacceptance claimed. D-055/KI-052/KI-053 own the repairs.
+Final `pnpm test --maxWorkers=4`:1953tests/89files PASS. `pnpm lint`:288files PASS. Native root/all-package `pnpm typecheck`, all five `pnpm build` targets,32document metadata/link checks,42tool/44leaf/10vision-export checks and36path scans PASS. Main748.67kBwarning remains. Installed CodexCLI0.172.0executes all10new tools plus native/drawing/PNG/errors/Undo/Redo/textUndo; OpenCode2.4.3connects/discovers42tools. Both hosts exit0, test daemons close and observed MCP processes are absent. Both Chromium live-sync regressions PASS.
 
-Repaired-build installed CodexCLI0.172.0discovers42tools and executes all10new vision tools plus native open/drawing/exact PNG/errors/Undo/Redo/one-step text Undo. Installed OpenCode2.4.3runtime API/CLI connects and discovers42tools; direct execution remains unverified. Both hosts exit0and temporary daemons close. Both Chromium live-sync cases pass against repaired inputs. [[TESTING]] records exact scope and the initial temporary-CODEX_HOME setup failure before the successful rerun.
+One whole-source review found2material gaps; main reproduced both before repairing cropped isolated group reads and mandatory narrow-filmstrip labels. No finding deferred and no independent postrepair source reacceptance claimed. Final documentation audit corrected9factual files with no blockers; parent reviews subsequent factual receipts. All agents/writers and acceptance processes are finished.
 
-## Next step
+## Next step and authorization
 
-- Complete one bounded final documentation audit and any factual corrections; parent owns final receipt updates. All source implementers/reviewer and client/browser processes have finished.
-- Inspect every staged file, commit with P19 subject and publish reviewed P19. Verify local/remote/GitHub SHA and clean tree, record the publication receipt, then begin authorized P20. No advancement question is needed.
+Commit/push this status-only receipt, verify exact local/remote/GitHub SHA and clean tree, then begin P20 from [[PROMPT_PACK]]. The user's later instruction already authorizes P20–P24 in order, with verification/review/publication after each. No new advancement question is needed. No paid services, global client/configuration changes, package release or hosted deployment are authorized by this receipt.
 
-## Limits and commands
+P20 adds deterministic high-level drawing/animation/import/template/scene helpers through core commands, each one undo step. Read its full requirements and inspect existing core helpers before implementation. [[MCP_TOOLS]] owns exact current schemas; [[TESTING]] records evidence.
 
-Use `pnpm test --maxWorkers=4`, `pnpm lint`, `pnpm typecheck`, `pnpm build`. Do not run competing production builds during stdio tests. Actual desktop GUI connections, OpenCode direct tool execution, deadline expiry, maximum-document latency, aggregate heap, hardware/other engines and power-loss durability remain unverified. Main bundle748.67kBwarning remains. Tests use temporary daemon authentication, never live-user credentials.
+Actual desktop GUIs, OpenCode direct tool execution/automatic project-config startup, deadline expiry, maximum-document latency, aggregate heap, physical hardware/other engines and power-loss durability remain unverified. The other108P17browser cases were not rerun in P19. Tests use temporary authentication/native files, never live-user credentials.
 
-Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[MCP_TOOLS]], [[TESTING]], [[KNOWN_ISSUES]].
+Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[KNOWN_ISSUES]], [[MCP_TOOLS]], [[TESTING]], [[2026-12-08-p19-vision-tools]].

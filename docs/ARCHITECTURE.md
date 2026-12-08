@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # Architecture
 
-**Design status:** P1–P18 are published. P19 vision is implemented with recorded passing checks; publication is pending and [[HANDOFF]] owns current acceptance/publication status. The user authorizes P19–P24 sequentially. [[DECISIONS]] records constraints; [[TASKS]] records progress.
+**Design status:** P1–P19 are published. P19 vision is implemented, reviewed and verified; [[HANDOFF]] owns current acceptance/publication status. The user authorizes P20–P24 next in order. [[DECISIONS]] records constraints; [[TASKS]] records progress.
 
 ## P19 exact vision
 

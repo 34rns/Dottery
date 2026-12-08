@@ -34,7 +34,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P16 | Shortcuts, autosave, performance | | Add remappable shortcuts, crash recovery, dirty updates, and measured benchmarks. |
 | [x] | P17 | Daemon and live sync | | Implement localhost project ownership, HTTP/WebSocket commands, revisions, and resync. |
 | [x] | P18 | MCP server core tools | | Implement validated stdio tools, batching, SDK integration, and real client setup. |
-| [ ] | P19 | AI vision loop tools | | Active: capped previews, exact text round trips, diffs, measurements, filmstrips and revision summaries. |
+| [x] | P19 | AI vision loop tools | | Capped previews, exact text round trips, diffs, measurements, filmstrips and revision summaries. |
 | [ ] | P20 | AI high-level helpers | | Compose deterministic drawing/animation/import/template helpers as single undo steps. |
 | [ ] | P21 | AI playbook and MCP prompts | | Finalize the drawing guide and expose MCP prompts/resources and instructions. |
 | [ ] | P22 | Test hardening and e2e | | Add properties/fuzzing, complete manual/AI flows, coverage, and GitHub Actions CI. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-P18 code `716b6728202566e64d2bb56b917041686de56f83` and receipt `028b812` are reviewed/verified/published with exact local/remote/GitHub SHA equality. Startup1870tests/84files pass. The resumed session's later user instruction explicitly authorizes P19–P24 sequentially, with testing/review/publication after each. P19 is active; [[HANDOFF]] owns current state. No package release or hosted deployment is claimed.
+P19 code `8acf3630ea4e2354f6a3eda2b23d72b1c4df3e3a` is reviewed/verified/published with exact local/remote/GitHub SHA equality and a clean publication boundary. All36staged blobs matched the accepted candidate. Final1953tests/89files,lint288,typechecks/fivebuilds,built42tool contracts,actual Codex calls/OpenCode discovery and2Chromiumlive-sync cases pass. This parent-reviewed status-only follow-up records publication; product/test/build/dependency inputs are unchanged. P20–P24 remain explicitly authorized in order; [[HANDOFF]] owns the next step. No package release or hosted deployment.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].
