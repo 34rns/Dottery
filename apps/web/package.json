@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --project tsconfig.json",
-    "test:e2e": "pnpm --filter @dottery/core build && pnpm --filter @dottery/daemon build && playwright test"
+    "test:e2e": "pnpm --filter @dottery/core build && pnpm --filter @dottery/daemon build && pnpm --filter @dottery/mcp build && playwright test"
   },
   "dependencies": {
     "@dottery/core": "workspace:*",
@@ -16,6 +16,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@playwright/test": "1.65.2",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

@@ -37,12 +37,12 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P19 | AI vision loop tools | | Capped previews, exact text round trips, diffs, measurements, filmstrips and revision summaries. |
 | [x] | P20 | AI high-level helpers | | Published07ee9e2: deterministic helpers, exact one-step Undo and non-exporting guides. |
 | [x] | P21 | AI playbook and MCP prompts | | Drawing guide, four prompts, playbook/palette resources and packaged skill. |
-| [ ] | P22 | Test hardening and e2e | | Add properties/fuzzing, complete manual/AI flows, coverage, and GitHub Actions CI. |
+| [x] | P22 | Test hardening and e2e | | Seeded properties/input validation, full manual/MCP flows, core coverage gate and GitHub Actions CI. |
 | [ ] | P23 | Aseprite import, packaging, license, README | | Add practical Aseprite import, local packaging, final license/docs, and samples. |
 | [ ] | P24 | Final audit | | Compare every claimed feature/contract to evidence and prioritize remaining gaps. |
 
 ## Advancement boundary
 
-P19 code `8acf3630ea4e2354f6a3eda2b23d72b1c4df3e3a` is reviewed/verified/published with exact local/remote/GitHub SHA equality and a clean publication boundary. All36staged blobs matched the accepted candidate. Final1953tests/89files,lint288,typechecks/fivebuilds,built42tool contracts,actual Codex calls/OpenCode discovery and2Chromiumlive-sync cases pass. This parent-reviewed status-only follow-up records publication; product/test/build/dependency inputs are unchanged. P20–P24 remain explicitly authorized in order; [[HANDOFF]] owns the next step. No package release or hosted deployment.
+P23 and P24 are authorized in order, with verification, review and GitHub publication at each boundary. [[HANDOFF]] records exact publication and verification status.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

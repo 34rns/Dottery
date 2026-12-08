@@ -17,6 +17,67 @@ async function openExport(page: Page) {
   return dialog;
 }
 
+test("create, draw, layer, animate and export a new sprite in one manual workflow", async ({
+  page,
+}) => {
+  await page.goto("/?fixture=drawing&zoom=16");
+  await page.getByText("File", { exact: true }).click();
+  await page.getByRole("button", { name: "New sprite", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "New sprite", exact: true });
+  await create.getByLabel("Width", { exact: true }).fill("4");
+  await create.getByLabel("Height", { exact: true }).fill("4");
+  await create.getByRole("button", { name: "Create sprite", exact: true }).click();
+  await expect(page.locator(".document-meta")).toHaveText("4 × 4 px");
+  const canvas = page.getByTestId("sprite-canvas");
+  const paint = async (x: number, hex: string) => {
+    await page.getByLabel("Color hex", { exact: true }).fill(hex);
+    await page.getByLabel("Color hex", { exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Pencil", exact: true }).click();
+    const point = await canvas.evaluate((node: HTMLCanvasElement, x) => {
+      const rect = node.getBoundingClientRect();
+      const scale = Number(node.dataset.pixelScale);
+      return {
+        x:
+          rect.left +
+          ((Number(node.dataset.originX) + (x + 0.5) * scale) * rect.width) / node.width,
+        y: rect.top + ((Number(node.dataset.originY) + 1.5 * scale) * rect.height) / node.height,
+      };
+    }, x);
+    await page.mouse.click(point.x, point.y);
+  };
+  await paint(0, "#ff0000ff");
+  await page.getByRole("button", { name: "Add image layer", exact: true }).click();
+  await page.getByRole("button", { name: "Rename layer", exact: true }).click();
+  await page.getByLabel("Layer name", { exact: true }).fill("Highlights");
+  await page.getByRole("button", { name: "Save name", exact: true }).click();
+  await paint(1, "#00ff00ff");
+  await page.getByRole("button", { name: "New frame from copy", exact: true }).click();
+  await expect(page.getByTestId("active-frame")).toHaveText("2");
+  await paint(2, "#0000ffff");
+  await page.getByRole("button", { name: /^Set duration/ }).click();
+  await page.getByLabel("Frame duration milliseconds", { exact: true }).fill("175");
+  await page.getByRole("button", { name: "Apply duration", exact: true }).click();
+
+  const dialog = await openExport(page);
+  await dialog.getByRole("combobox", { name: "Format", exact: true }).selectOption("sheet");
+  await dialog.getByRole("combobox", { name: "Frames", exact: true }).selectOption("all");
+  await dialog.getByRole("button", { name: "Prepare downloads", exact: true }).click();
+  const links = dialog.getByRole("list", { name: "Export files" }).getByRole("link");
+  const png = page.waitForEvent("download");
+  await links.filter({ hasText: /\.png$/u }).click();
+  const image = decodePng(await bytes(await png));
+  expect([image.width, image.height]).toEqual([8, 4]);
+  const expected = new Uint8ClampedArray(8 * 4 * 4);
+  for (const x of [0, 4]) expected.set([255, 0, 0, 255], (8 + x) * 4);
+  for (const x of [1, 5]) expected.set([0, 255, 0, 255], (8 + x) * 4);
+  expected.set([0, 0, 255, 255], (8 + 6) * 4);
+  expect(image.data).toEqual(expected);
+  const json = page.waitForEvent("download");
+  await links.filter({ hasText: /\.json$/u }).click();
+  const metadata = JSON.parse((await bytes(await json)).toString("utf8"));
+  expect(metadata.frames.map((frame: { duration: number }) => frame.duration)).toEqual([100, 175]);
+});
+
 async function taggedAnimation(page: Page) {
   await page.goto("/?fixture=4x4&zoom=16");
   await page.getByRole("button", { name: "New empty frame", exact: true }).click();

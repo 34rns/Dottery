@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # Architecture
 
-**Design status:** P1–P20 are published. P20 deterministic helpers and guide-layer handling are implemented and verified; [[HANDOFF]] owns current acceptance/publication status. P21–P24 remain authorized in order. [[DECISIONS]] records constraints; [[TASKS]] records progress.
+**Design status:** P1–P21 are verified and published. [[HANDOFF]] records the current verification and publication status. [[DECISIONS]] records constraints; [[TASKS]] records progress.
 
 ## P21 AI guidance
 

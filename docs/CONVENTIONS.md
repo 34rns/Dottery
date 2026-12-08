@@ -31,6 +31,8 @@ P1 supplies a pnpm workspace for `packages/*` and `apps/*`. Install the pinned m
 | `pnpm daemon` | Build core and daemon, then start the loopback HTTP/WebSocket backend; authentication config is created locally on first startup. |
 | `pnpm build` | Run all five workspace builds: four ESM/declaration outputs and the Vite production bundle. |
 | `pnpm test` | Run root Vitest: package/render smoke, all implemented core tools/history, codecs/export/slicing/animation and real-filesystem CLI tests. |
+| `pnpm test:coverage --maxWorkers=4` | Run the same suite with V8 coverage for core; reports go in `coverage/`. |
+| `pnpm --filter @dottery/web test:e2e` | Build core, daemon and MCP and run Chromium editor flows against an isolated Vite server. Install Chromium with `pnpm --filter @dottery/web exec playwright install chromium` first. |
 | `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, and the generated lockfile. |
 | `pnpm typecheck` | Check root Vitest config, then all five packages, including tests and the web Vite config; emit nothing. |
 | `pnpm format` | Format the same supported source/configuration scope without rewriting project prose or prompt text. |

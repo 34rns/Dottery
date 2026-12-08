@@ -6,6 +6,11 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: P22 quality and CI verified locally
+
+- Confirmed P21 publication at `c51fe2315301b9fdc631203f608826f029e16fe4`. P22 adds seeded core properties, SDK input validation, browser drawing and MCP stdio flows, and the coverage/CI configuration. Review checked test oracles, the pinned workflow and clean-checkout order.
+- Windows: 2,198 tests across 97 files, 113 Chromium cases, lint 304 files, native typecheck, five builds and document/built probes pass. Core coverage reached 98.80% lines and 94.57% branches. Hosted CI is not yet verified; it starts on push. See [[TESTING]] and [[HANDOFF]].
+
 ## 2026-12-08: P21 review and final checks complete
 
 - Added one-pass resource ID decoding and bounded JSON-RPC errors in `packages/mcp/src/prompts.ts` and `server.ts`, plus regressions in `prompts.test.ts`. The independent reviewer accepted both repairs.

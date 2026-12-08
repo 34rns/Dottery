@@ -10,6 +10,7 @@ No known defect remains in implemented P1–P18 scope after recorded repairs and
 
 | ID | State | Limitation and impact | Next action / resolution evidence |
 | --- | --- | --- | --- |
+| KI-059 | Resolved in P22 test infrastructure | The live-sync suite assumed a machine-local temporary subdirectory existed; coverage could time out while validating two 22 MB base64 fixtures. | Create the daemon fixture directly under the OS temp directory. Give the existing size test a scoped 20-second budget; its byte-limit and invalid-encoding assertions remain unchanged. |
 | KI-057 | Resolved in P21 | Percent-encoded palette resource IDs could select a literal percent name instead. | A collision regression verifies exact one-pass decoding for distinct sprite IDs. |
 | KI-058 | Resolved in P21 | SDK prompt errors could echo an oversized unknown name in a JSON-RPC reply. | The public transport bounds error detail, preserves code/request ID and drops error data; subsequent discovery still works. |
 | KI-056 | Resolved during P20 review | Two-frame walk, idle-bob and bounce presets sampled the same triangle-wave phase, so they could append no observable motion. | Two-frame presets now use distinct phases; tests assert changed positions or dimensions and exact one-step Undo. |

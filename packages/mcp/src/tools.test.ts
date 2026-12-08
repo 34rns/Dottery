@@ -16,6 +16,7 @@ import { decodePng } from "@dottery/core/formats";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import fc from "fast-check";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import * as api from "./index.js";
 
@@ -109,6 +110,33 @@ test("discovers strict tools, reports sprite structure and compact AI origin", a
     sprite: { width: 6, height: 6, colorMode: "rgba" },
   });
   expect((await call("list_projects")).projects).toMatchObject([{ id: "p", revision: 0 }]);
+});
+
+test("fuzzed MCP inputs cannot alter pixels, revision or history", async () => {
+  const before = await snapshot();
+  const validPixel = { x: 0, y: 0, color: "#f00" };
+  const malformed = fc.oneof(
+    fc
+      .integer({ min: -32, max: 32 })
+      .map((x) => ({ ...target, pixels: [{ ...validPixel, x: x + 0.5 }] })),
+    fc.jsonValue().map((value) => ({ ...target, pixels: [validPixel], unexpected: value })),
+    fc
+      .constantFrom("not hex", "#00000", -1, 256, null)
+      .map((color) => ({ ...target, pixels: [{ ...validPixel, color }] })),
+    fc
+      .jsonValue()
+      .map((value) => ({ ...target, pixels: [validPixel, { ...validPixel, unexpected: value }] })),
+  );
+  await fc.assert(
+    fc.asyncProperty(malformed, async (args) => {
+      const result = await client.callTool({ name: "dottery_set_pixels", arguments: args });
+      expect(result.isError).toBe(true);
+      expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(4096);
+    }),
+    { seed: 22026, numRuns: 120 },
+  );
+  expect(await snapshot()).toEqual(before);
+  expect(await call("get_sprite_info", scope)).toMatchObject({ revision: 0 });
 });
 
 test.each([

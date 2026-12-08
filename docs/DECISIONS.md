@@ -291,3 +291,9 @@ Related: [[ARCHITECTURE]], [[KNOWN_ISSUES]], [[TESTING]], [[HANDOFF]].
 Accepted on2026-12-08. Canonical AI_PLAYBOOK.md is packaged byte-identically as MCP/SKILL.md and served at dottery://playbook. The current-palette resource includes both explicit project and sprite IDs because a project may contain multiple palettes. It reuses the tool view, including staged batch changes, rather than inferring a browser selection. Four SDK prompt templates return task guidance only; prompts/resources never mutate artwork. Tool discovery remains61and no dependency/client configuration changes are needed.
 
 Related: [[AI_PLAYBOOK]], [[MCP_TOOLS]], [[TESTING]], [[HANDOFF]].
+
+## D-059: Seeded quality gates for core and the shared editor
+
+Accepted on 2026-12-08 for P22. Pin fast-check 4.11.0 and the matching Vitest V8 coverage provider 5.1.2 as dev dependencies. Gate core production source at 85% lines, statements and functions, and 75% branches. CI installs Chromium before the Vitest lifecycle cases or Playwright and runs builds before typecheck so runtime workspace exports resolve on a clean checkout. The AI browser flow uses the existing SDK against built stdio and a temporary daemon; it does not invoke a model.
+
+Related: [[TESTING]], [[TASKS]], [[CONVENTIONS]].

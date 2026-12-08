@@ -402,7 +402,10 @@ describe("sheet slicing", () => {
       sliceImage(image(["R".repeat(4097)]), { mode: "grid", cellWidth: 1, cellHeight: 1 }),
     ).toThrow();
   });
-  test("serialized RasterImage accepts planes larger than the16MiB document buffer cap", () => {
+  // Two 22 MB base64 validations, including under V8 coverage; this is a size test.
+  test("serialized RasterImage accepts planes larger than the16MiB document buffer cap", {
+    timeout: 20000,
+  }, () => {
     const width = 4096;
     const height = 1025;
     const data = `${"A".repeat(Math.ceil((width * height * 4) / 3) * 4 - 1)}=`;

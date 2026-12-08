@@ -13,6 +13,7 @@
     "daemon": "pnpm --filter @dottery/core build && pnpm --filter @dottery/daemon build && pnpm --filter @dottery/daemon start",
     "build": "pnpm --recursive run build",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "lint": "biome check .",
     "typecheck": "tsc --project tsconfig.json && pnpm --recursive run typecheck",
     "format": "biome format --write ."
@@ -20,6 +21,8 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@types/node": "26.6.11",
+    "@vitest/coverage-v8": "5.1.2",
+    "fast-check": "4.11.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
   }

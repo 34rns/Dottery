@@ -6,6 +6,16 @@ updated: 2026-12-08
 ---
 # Testing
 
+## P22 quality gates
+
+Run `pnpm test:coverage --maxWorkers=4` for the workspace suite and the core-only V8 report (`coverage/index.html` and `coverage/coverage-summary.json`). The minimums are 85% lines, statements and functions, and 75% branches. Windows measured 2,198 passing tests across 97 files: 98.80% lines, 97.26% statements, 99.74% functions and 94.57% branches.
+
+`packages/core/src/properties.test.ts` uses fast-check seed 22026 with 160 runs per property: exact linked-snapshot Undo/Redo, both reflection axes for rectangles/ellipses, a four-neighbor flood-fill reference, disjoint-layer compositing order, and malformed JSON/atomic batch rejection. The SDK validation property uses 120 runs and checks unchanged bytes, revision and history. fast-check prints the seed and shrink path on failure.
+
+The 113-case Windows Chromium run passes. The new manual flow creates and draws a layered two-frame sprite and decodes its downloaded sheet against literal pixels and durations. The new AI flow uses an actual SDK stdio subprocess and temporary daemon, draws text into the live browser and verifies exact shared Undo. No model call occurs. The initial browser test used sprite-info for history; the corrected test checks the daemon snapshot. Coverage initially timed out during the existing two 22 MB base64 validations; only that size test's timeout was raised. No pixel assertion was weakened.
+
+GitHub Actions runs lint, build, native typecheck, unit/coverage and the full Chromium suite on Ubuntu with pinned Node and pnpm. It uploads core coverage and Playwright reports/traces. Local Windows and hosted-run status are tracked in [[HANDOFF]].
+
 ## P21 verification
 
 Four SDK/temporary-daemon tests pass after the initial three missing-file/missing-method failures. They check exact playbook/skill parity and required content, all four prompt names and bounded required arguments, canonical Markdown resource bytes, explicit current sprite palette, missing-project/sprite rejection and staged/committed palette changes with unchanged read-only History. The built stdio integration also discovers all four prompts and reads the packaged guide through the actual subprocess.

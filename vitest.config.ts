@@ -53,5 +53,12 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["packages/*/src/**/*.test.ts", "apps/*/src/**/*.test.{ts,tsx}"],
+    coverage: {
+      provider: "v8",
+      include: ["packages/core/src/**/*.ts"],
+      exclude: ["**/*.test.ts", "**/*.d.ts", "**/test-utils.ts"],
+      reporter: ["text-summary", "html", "json-summary"],
+      thresholds: { lines: 85, statements: 85, functions: 85, branches: 75 },
+    },
   },
 });

@@ -10,12 +10,14 @@ import {
   serializeProject,
 } from "@dottery/core";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { expect, type Page, test } from "@playwright/test";
 import { createDrawingTestProject } from "../src/demo.js";
 
 let daemon: DaemonHandle, directory: string;
 test.beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), "opencode", "dottery-p17-e2e-"));
+  directory = await mkdtemp(join(tmpdir(), "dottery-p17-e2e-"));
   daemon = await startDaemon({
     port: 0,
     configPath: join(directory, "daemon.json"),
@@ -75,6 +77,76 @@ async function point(page: Page, x: number, y: number) {
     { x, y },
   );
 }
+
+test("real MCP stdio draws a sprite in the browser and shares one undo step", async ({ page }) => {
+  const initial = createProject({ ...createDrawingTestProject(), id: "p22-mcp" });
+  const original = serializeProject(initial);
+  await request("/api/projects", { snapshot: original });
+  await page.goto(`/?daemon=${encodeURIComponent(daemon.url)}&project=p22-mcp&zoom=16`);
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  await page.getByLabel("Pixel grid", { exact: true }).uncheck();
+  const client = new Client({ name: "dottery-browser-flow", version: "1" });
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [
+      "../../packages/mcp/dist/main.js",
+      "--daemon-url",
+      daemon.url,
+      "--config",
+      join(directory, "daemon.json"),
+      "--name",
+      "browser-test",
+    ],
+  });
+  const project = { project_id: initial.id, sprite_id: "sample-sprite" };
+  try {
+    await client.connect(transport);
+    expect(
+      (await client.callTool({ name: "dottery_get_sprite_info", arguments: project }))
+        .structuredContent,
+    ).toMatchObject({ revision: 0, sprite: { width: 16, height: 16 } });
+    expect(
+      (
+        await client.callTool({
+          name: "dottery_draw_from_text",
+          arguments: {
+            ...project,
+            frame: 0,
+            layer: "sample-layer",
+            x: 2,
+            y: 2,
+            rows: [".R.", "RRR", ".R."],
+            legend: { R: "#ff0000", ".": "#0000" },
+          },
+        })
+      ).structuredContent,
+    ).toMatchObject({ revision: 1, history: { undoCount: 1 } });
+    await expect(page.getByTestId("sync-status")).toContainText(
+      "AI edited · browser-test · revision 1",
+    );
+    for (const [x, y] of [
+      [3, 2],
+      [2, 3],
+      [3, 3],
+      [4, 3],
+      [3, 4],
+    ] as const)
+      await expect.poll(() => pixel(page, x, y)).toEqual([255, 0, 0, 255]);
+    expect(await pixel(page, 2, 2)).not.toEqual([255, 0, 0, 255]);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.poll(() => pixel(page, 3, 3)).not.toEqual([255, 0, 0, 255]);
+    const state = await (await request("/api/projects/p22-mcp")).json();
+    expect(state).toMatchObject({
+      revision: 2,
+      history: { undoCount: 0, redoCount: 1 },
+      snapshot: original,
+    });
+  } finally {
+    await client.close();
+  }
+});
 
 test("two editors share drawing, AI batches and undo, then resync after a missed revision", async ({
   browser,
