@@ -2,7 +2,7 @@
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces will edit the same live document with precise integer pixels and undoable commands.
 
-**Status: P1–P16 are published; P17 implements and verifies loopback daemon ownership and shared editing. Its source-review/publication record is in the handoff. The editor also provides manual drawing, selection/clipboard/transforms, animation, tilesets, import/export, native Save, shortcuts and browser recovery. MCP tools remain P18.**
+**Status: P1–P17 are published. P18 adds32validated MCP stdio tools for projects, drawing, structure, palettes, shared history, atomic batches and PNG/sheet/GIF export. Current verification/publication status is in the handoff; P19vision tools remain planned.**
 
 The implementation will proceed through the included [prompt pack](docs/PROMPT_PACK.md), one prompt at a time. Each prompt must finish and be verified before the project owner authorizes the next.
 
@@ -28,6 +28,8 @@ The development page runs at `http://127.0.0.1:5173`. The install flag allows on
 For shared editing, run `pnpm daemon` in another terminal before opening the editor. It listens on `http://127.0.0.1:7433`; the editor offers existing projects, a new shared project, or Work offline. To open a specific shared project use `?daemon=http%3A%2F%2F127.0.0.1%3A7433&project=<id>`. Initial unavailable default daemon starts standalone; connection loss in a shared project pauses edits until resync. Confirmed AI edits and revision appear in the status bar. Native downloads still work in either mode; periodic browser recovery applies to standalone mode.
 
 `pnpm --filter @dottery/daemon start --port 7434 --origin http://127.0.0.1:5173` configures an already built daemon; supported flags are `--host`, `--port`, `--config`, and repeated `--origin`. Only loopback hosts and exact configured loopback browser origins are accepted. Non-browser clients use the random Bearer token in the platform configuration's `dottery/daemon.json`; never put it in a URL or publish it. HTTP APIs list/create/open/save/snapshot/command/undo/redo/export projects; native Open/Save use explicit local paths through the API. The browser keeps its download Save workflow. See [protocol and limits](docs/ARCHITECTURE.md#p17-daemon-and-live-sync).
+
+After `pnpm build`, clients launch `node /path/to/Dottery/packages/mcp/dist/main.js --name pixel-agent` while the daemon runs separately. MCP reads its existing auth file; `--daemon-url` and `--config` select nondefault settings. [MCP tools and client setup](docs/MCP_TOOLS.md) documents all32tools, exact coordinates/colors, batching/output caps and Claude Desktop/Claude Code/OpenCode V2 snippets. SDK1.x uses classic MCP; OpenCode's snippet sets `protocol: legacy`. No client configuration is installed automatically.
 
 ```sh
 pnpm test

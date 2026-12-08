@@ -40,6 +40,7 @@ const commandBody = z.strictObject({
   origin: z.unknown(),
   command: z.unknown(),
   label: z.string().min(1).max(256).optional(),
+  expectedRevision: z.number().int().min(0).optional(),
 });
 const historyBody = z.strictObject({ origin: z.unknown() });
 const saveBody = z.strictObject({ path: pathSchema.optional() });
@@ -393,6 +394,14 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
               throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
             const parsed = commandBody.parse(await parsedBody());
             const origin = parseOrigin(parsed.origin);
+            if (
+              parsed.expectedRevision !== undefined &&
+              parsed.expectedRevision !== session.revision
+            )
+              throw Object.assign(
+                new Error("Project revision changed; inspect current state and rebuild the edit"),
+                { statusCode: 409 },
+              );
             const output = result(session, () =>
               session.apply(parsed.command as CommandData, origin, parsed.label),
             );

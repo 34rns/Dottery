@@ -12,6 +12,8 @@ P14 integrates static tilemaps, shared tile commands, exact deduplication/export
 P16 implements central shortcuts, browser crash recovery and measured dirty rendering/history performance. P17 adds loopback HTTP/WebSocket project ownership, shared command/history revisions and confirmed DocumentStores. Established shared sessions freeze on disconnect until resync; never silently fork. Browser recovery/preferences remain browser-local; daemon config holds authentication only. Preserve public Patch1 and exact grids. The user authorized completing P17 then P18; stop before P19. The handoff owns verification/publication status.
 Repository documents are the project memory; P2–P8 implement the headless model, raster, commands/history, selection/symmetry, color, structure/compositor/playback and formats/CLI. P9 adds the exact canvas/navigation; P10 adds manual drawing with isolated previews and core-command history; P11 adds selection/clipboard/transforms and symmetry/tiled drawing UI. See docs/HANDOFF.md for verified status and authorization.
 
+P18 adds32strict stdio MCP tools through the official SDK and existing daemon auth. Use explicit project/sprite/layer/frame IDs and integer cel-local coordinates. All committed edits and detached batch previews use core commands/History; never replay uncertain daemon requests. docs/MCP_TOOLS.md owns exact schemas, caps, batching and client setup. P19 vision remains gated.
+
 Claude Code: read this entire file before working. `CLAUDE.md` is a copy of this file; keep them identical.
 
 ## Current authorization and prompt order

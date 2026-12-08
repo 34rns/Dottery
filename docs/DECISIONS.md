@@ -254,4 +254,14 @@ Accepted on2026-12-08. App uses one DocumentStore interface for standalone Histo
 
 Accepted on2026-12-08 after P17 capacity testing. Before committing a nonempty daemon command, apply it through core History on an owned project clone and validate that the resulting snapshot message fits the configured transport bound. If it does not fit, reject before touching live project bytes, History/redo, or revision. This is distinct from D-049's oversized patch fallback: a patch may use a small `resync` event only when its resulting snapshot can be sent. Undo/redo return to states already admitted by this preflight. The preflight repeats command staging and increases edit CPU/memory; no daemon performance benchmark or aggregate heap claim is made.
 
+## D-052: P18 stdio MCP tools use explicit projects and daemon history
+
+Accepted on2026-12-08 for authorized P18. Use the planned `dottery_` tool prefix, explicit project IDs, process-level `ai:<name>` origin, and existing project palettes for new sprites. Pin MIT `@modelcontextprotocol/sdk`1.32.2 (Node>=18, maintained v1 compatibility line) and existing Zod4.6.7. The supplied prompt explicitly requests this SDK package; no current-v2-protocol claim is made. MCP reads existing local daemon credentials without creating or modifying them, validates loopback origins, refuses redirects, and bounds HTTP and MCP output. Commands, including detached batch previews, use public core command APIs; the daemon owns committed history. Begin/end batches reject changed baseline revisions before submission, with final ordering still owned by the daemon. P19 remains gated.
+
+## D-053: Conditional MCP commits and bounded SDK errors
+
+Accepted on2026-12-08 after P18 review, superseding D-052's baseline-check-only submission. The HTTP command envelope accepts optional expectedRevision, compared inside the existing project queue immediately before applying a command. Omission preserves P17 ordering. Every MCP command submission includes its source revision;409rejects stale work without replay/document/history changes. Undo/Redo operate on current shared history in queue order, including intervening user entries. This prevents missing-cel initialization or staged edits overwriting concurrent user pixels between snapshot and POST. Public Patch1/core/WS formats are unchanged.
+
+SDK validation precedes tool callbacks and can emit megabyte-scale errors. A small McpServer subclass bounds outgoing tool errors through the public Transport send method, preserving SDK registration/validation/framing/lifecycle. Errors include AI origin, a512character message and recovery hint. No private SDK state or custom dispatcher is used. Main reproduced both concurrency interleavings and oversized validation output before repair; focused cases pass afterward. [[TESTING]] owns final evidence.
+
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].

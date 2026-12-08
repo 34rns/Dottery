@@ -1,21 +1,25 @@
 ---
 name: dottery-handoff
-description: P17 published and verified; authorized P18 MCP tools starting
+description: P18 complete and verified; reviewed publication next; stop before P19
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
 # Handoff
 
-P17 is complete/reviewed/verified/published at code commit `d4a00fa29119d19af0003ed2442fa0c6eb0a56ec`. Local main, remote main and GitHub Git-ref match exactly at a clean boundary; all46staged blobs matched the accepted candidate. Its following status-only record will be committed/pushed before P18 implementation. No package release or hosted deployment. All P17 workers/reviewers are finished.
+P17 is published at code d4a00fa/status2d9e784. P18 is complete and verified on p18/mcp-core-tools, awaiting reviewed commit/publication. User authorization covers that publication; **stop before P19**. No paid services, package release, hosted deployment or client-wide configuration changes.
 
-## Verified state
+## P18 result
 
-Final1849unit/80files,110Chromium,lint268,native root/all-package typechecks,fivebuilds and frozenignore-scriptsinstall pass. Doc/built probes cover30metadata/link records,46path/credentialscans,45factories/native/tile/PNG and225ESinputs130outputs. Built daemon probe covers IPv4/localhost/IPv6 ownership and unauthenticated HTTP/WS rejection. Actual desktop/375screens inspected; separate in-app5173connection refused. Bundle748.59kBwarning remains.
+32strict stdio MCP tools use officialSDK1.32.2, existing daemon auth, explicit IDs and core commands/History. Drawing/structure/palette/history, detached begin/end staging, atomic apply_operations, capped PNG/sheet/GIF outputs and client setup docs are implemented. Optional daemon expectedRevision checks command submissions inside the project queue; Undo/Redo retain current shared-history queue order. Public core/Patch1/WS/editor implementations are unchanged.
 
-One whole-P17 general source review after reviewer-role auth failure found KI049; main observed stale floating scale resize16→32before a three-line shared-invalidation dialog remount repair, then focused/final suites pass. No finding deferred or independent postrepair source reacceptance claimed. Final documentation re-audit accepts all15listed paths; parent reviews subsequent factual receipts. Deadline expiration/slow-reader termination, daemon latency/heap, power-loss durability, physical hardware/other engines remain unverified; see [[TESTING]].
+Final `pnpm test --maxWorkers=4`:1870tests/84filesPASS. `pnpm lint`:278filesPASS. Native root/all-package `pnpm typecheck`, all five `pnpm build` targets and frozenignore-scriptsinstall PASS. Built probes pass31document metadata/link records, parity/unchanged prompt,32tool/44leaf/14MCPoutput checks and30P18pathscans. Reused core probes pass45factories/native/tile/PNG/Tiled/225ESinputs130outputs. Main bundle748.59kBwarning remains.
 
-## Authorized next task
+One whole-source general review finished with2material findings, both mainRED→GREEN: missing-cel/endBatch races now reject409without clearing concurrent user pixels, and SDK639031bytevalidationerrors now bound output with AI origin/hint and a working next call. RGBA opaque palette-zero regression also observed RED then repaired. No finding deferred; no independent postrepair source reacceptance claimed. Final documentation correction recheck accepts the command-versus-Undo/Redo wording across five notes, explicitly reusing unchanged prior coverage. Parent reviews final factual receipts. All agents/writers are finished.
 
-The user explicitly instructed finish P17 then P18; stop before P19. P18 is starting on `p18/mcp-core-tools` from the published P17 commit. Follow [[PROMPT_PACK]] P18 for strict stdio MCP tools, compact origin-tagged results, one-step batching, actual SDK client/test-daemon integration and working client config examples. Preserve public core commands/Patch1/exact grids, shared ownership and standalone recovery. No paid services or user-wide connector/config changes.
+## Next step and limitations
 
-Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[TESTING]], [[KNOWN_ISSUES]].
+Regenerate final candidate hashes, explicitly stage/review/commit P18, fast-forward main/push under established authorization and verify exact local/remote/GitHub SHA plus clean tree. Record publication afterward and update private continuity notes. No further feature work is authorized; P19 awaits explicit advancement.
+
+P17's110Chromiumevidence is reused for unchanged core/editor inputs. Actual Claude Desktop/Claude Code/OpenCode UI connections, HTTP deadline expiry, maximum-document/encoding latency, aggregate heap, power-loss durability and physical hardware/other engines remain unverified. Tests use temporary auth/native files, never live-user credentials. [[MCP_TOOLS]] owns exact contracts/caps/examples; [[TESTING]] records evidence.
+
+Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[KNOWN_ISSUES]], [[2026-12-08-p18-mcp-core-tools]].

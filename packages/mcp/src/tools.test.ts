@@ -1,0 +1,430 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  createCel,
+  createIndexedBuffer,
+  createPalette,
+  createProject,
+  createRgbaBuffer,
+  createSprite,
+  deserializeProject,
+  serializeProject,
+} from "@dottery/core";
+import { type DaemonHandle, startDaemon } from "@dottery/daemon";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import * as api from "./index.js";
+
+let daemon: DaemonHandle;
+let client: Client;
+let dir: string;
+const scope = { project_id: "p", sprite_id: "s" };
+const target = { ...scope, layer: "l", frame: 0 };
+function first<T>(items: readonly T[]): T {
+  const item = items[0];
+  if (item === undefined) throw new Error("Expected a fixture item");
+  return item;
+}
+beforeEach(async () => {
+  expect(api).toHaveProperty("createMcpServer");
+  dir = await mkdtemp(join(tmpdir(), "dottery-mcp-tools-"));
+  const configPath = join(dir, "daemon.json");
+  daemon = await startDaemon({ port: 0, configPath });
+  const palette = createPalette({
+    id: "pal",
+    colors: [
+      { r: 0, g: 0, b: 0, a: 0 },
+      { r: 255, g: 0, b: 0, a: 255 },
+      { r: 0, g: 255, b: 0, a: 255 },
+    ],
+  });
+  const rgba = createSprite({ id: "s", width: 6, height: 6, paletteId: "pal" });
+  first(rgba.layers).id = "l";
+  rgba.cels = [createCel({ layerId: "l", frameIndex: 0, buffer: createRgbaBuffer(6, 6) })];
+  const indexed = createSprite({
+    id: "i",
+    width: 6,
+    height: 6,
+    paletteId: "pal",
+    colorMode: "indexed",
+  });
+  first(indexed.layers).id = "il";
+  indexed.cels = [createCel({ layerId: "il", frameIndex: 0, buffer: createIndexedBuffer(6, 6) })];
+  const project = createProject({ id: "p", palettes: [palette], sprites: [rgba, indexed] });
+  await fetch(`${daemon.url}/api/projects`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${daemon.token}`, "content-type": "application/json" },
+    body: JSON.stringify({ snapshot: serializeProject(project) }),
+  });
+  const server = await api.createMcpServer({
+    daemonUrl: daemon.url,
+    configPath,
+    clientName: "test",
+  });
+  const [serverTransport, clientTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  client = new Client({ name: "test-client", version: "1" });
+  await client.connect(clientTransport);
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await client?.close();
+  await daemon?.close();
+  if (dir) await rm(dir, { recursive: true, force: true });
+});
+async function call(name: string, args: Record<string, unknown> = {}) {
+  const result = await client.callTool({ name: `dottery_${name}`, arguments: args });
+  if (result.isError) throw new Error(JSON.stringify(result.content));
+  return result.structuredContent as Record<string, unknown>;
+}
+async function snapshot() {
+  const response = await fetch(`${daemon.url}/api/projects/p`, {
+    headers: { authorization: `Bearer ${daemon.token}` },
+  });
+  const value = (await response.json()) as {
+    snapshot: string;
+    revision: number;
+    history: { undoCount: number };
+  };
+  return { ...value, project: deserializeProject(value.snapshot) };
+}
+async function rows() {
+  const buffer = first(first((await snapshot()).project.sprites).cels).buffer;
+  return Array.from({ length: 6 }, (_, y) =>
+    Array.from({ length: 6 }, (_, x) => (buffer.data[(y * 6 + x) * 4 + 3] ? "#" : ".")).join(""),
+  );
+}
+test("discovers strict tools, reports sprite structure and compact AI origin", async () => {
+  const { tools } = await client.listTools();
+  expect(tools.length).toBe(32);
+  expect(tools.every((tool) => tool.inputSchema.additionalProperties === false)).toBe(true);
+  const info = await call("get_sprite_info", scope);
+  expect(info).toMatchObject({
+    origin: "ai:test",
+    revision: 0,
+    sprite: { width: 6, height: 6, colorMode: "rgba" },
+  });
+  expect((await call("list_projects")).projects).toMatchObject([{ id: "p", revision: 0 }]);
+});
+
+test.each([
+  [
+    "set_pixels",
+    { pixels: [{ x: 1, y: 1, color: "#ff000080" }] },
+    ["......", ".#....", "......", "......", "......", "......"],
+  ],
+  [
+    "draw_line",
+    { x1: 0, y1: 0, x2: 5, y2: 5, color: "#f00" },
+    ["#.....", ".#....", "..#...", "...#..", "....#.", ".....#"],
+  ],
+  [
+    "draw_rect",
+    { x: 1, y: 1, width: 4, height: 3, color: 1 },
+    ["......", ".####.", ".#..#.", ".####.", "......", "......"],
+  ],
+  [
+    "draw_ellipse",
+    { x: 1, y: 1, width: 3, height: 3, color: "#f00", filled: true },
+    ["......", "..#...", ".###..", "..#...", "......", "......"],
+  ],
+  [
+    "flood_fill",
+    { x: 0, y: 0, color: 1 },
+    ["######", "######", "######", "######", "######", "######"],
+  ],
+  [
+    "draw_polyline",
+    {
+      points: [
+        { x: 0, y: 0 },
+        { x: 2, y: 0 },
+        { x: 2, y: 2 },
+      ],
+      color: "#f00",
+    },
+    ["###...", "..#...", "..#...", "......", "......", "......"],
+  ],
+] as const)("maps %s to exact core pixels and one history step", async (name, args, want) => {
+  expect(await call(name, { ...target, ...args })).toMatchObject({
+    revision: 1,
+    origin: "ai:test",
+    changed: true,
+  });
+  expect(await rows()).toEqual(want);
+  expect((await snapshot()).history.undoCount).toBe(1);
+  await call("undo", { project_id: "p" });
+  expect(await rows()).toEqual(Array(6).fill("......"));
+  await call("redo", { project_id: "p" });
+  expect(await rows()).toEqual(want);
+});
+
+test("clear region preserves neighbors, exact alpha and indexed hex resolves only existing colors", async () => {
+  await call("draw_rect", {
+    ...target,
+    x: 0,
+    y: 0,
+    width: 3,
+    height: 2,
+    color: "#ff000080",
+    filled: true,
+  });
+  await call("clear_region", { ...target, x: 1, y: 0, width: 1, height: 2 });
+  expect(await rows()).toEqual(["#.#...", "#.#...", "......", "......", "......", "......"]);
+  expect(
+    Array.from(first(first((await snapshot()).project.sprites).cels).buffer.data.slice(0, 4)),
+  ).toEqual([255, 0, 0, 128]);
+  await call("set_pixels", {
+    project_id: "p",
+    sprite_id: "i",
+    layer: "il",
+    frame: 0,
+    pixels: [{ x: 2, y: 3, color: "#f00" }],
+  });
+  expect(first(first((await snapshot()).project.sprites.slice(1)).cels).buffer.data[20]).toBe(1);
+  await expect(
+    call("set_pixels", {
+      project_id: "p",
+      sprite_id: "i",
+      layer: "il",
+      frame: 0,
+      pixels: [{ x: 0, y: 0, color: "#123456" }],
+    }),
+  ).rejects.toThrow(/palette/i);
+});
+
+test("invalid schemas, missing targets, locked content and atomic operation failures preserve state", async () => {
+  const before = await snapshot();
+  for (const args of [
+    { ...target, pixels: [{ x: 0.5, y: 0, color: 1 }] },
+    { ...target, pixels: [{ x: 0, y: 0, color: 256 }] },
+    { ...target, pixels: [], extra: true },
+    { ...target, layer: "gone", pixels: [{ x: 0, y: 0, color: 1 }] },
+  ]) {
+    await expect(call("set_pixels", args)).rejects.toThrow();
+  }
+  await expect(
+    call("apply_operations", {
+      project_id: "p",
+      operations: [
+        {
+          type: "SetPixels",
+          params: {
+            target: { spriteId: "s", layerId: "l", frameIndex: 0 },
+            pixels: [{ x: 1, y: 1, color: { r: 255, g: 0, b: 0, a: 255 } }],
+          },
+        },
+        { type: "RemoveLayer", params: { spriteId: "s", layerId: "absent" } },
+      ],
+    }),
+  ).rejects.toThrow();
+  expect((await snapshot()).snapshot).toBe(before.snapshot);
+  expect((await snapshot()).revision).toBe(0);
+  await call("set_layer_props", { ...scope, layer: "l", locked: true });
+  await expect(
+    call("set_pixels", { ...target, pixels: [{ x: 0, y: 0, color: 1 }] }),
+  ).rejects.toThrow(/lock/i);
+  expect((await snapshot()).revision).toBe(1);
+});
+
+test("begin/end batches stage read-your-writes and commit exactly once", async () => {
+  await call("begin_batch", { project_id: "p", label: "AI pass" });
+  await expect(call("begin_batch", { project_id: "p", label: "nested" })).rejects.toThrow(/batch/i);
+  await call("add_layer", { ...scope, layer_id: "new", name: "Ink" });
+  await call("draw_line", { ...target, layer: "new", x1: 0, y1: 0, x2: 2, y2: 0, color: 1 });
+  expect((await snapshot()).revision).toBe(0);
+  expect(await call("get_sprite_info", scope)).toMatchObject({ pending: true, revision: 0 });
+  expect(await call("end_batch", { project_id: "p" })).toMatchObject({
+    revision: 1,
+    changed: true,
+  });
+  expect((await snapshot()).history.undoCount).toBe(1);
+  await call("undo", { project_id: "p" });
+  expect(first((await snapshot()).project.sprites).layers).toHaveLength(1);
+});
+
+test("batch rejects intervening revisions and does not replay uncertain work", async () => {
+  await call("begin_batch", { project_id: "p", label: "AI pass" });
+  await call("draw_line", { ...target, x1: 0, y1: 0, x2: 1, y2: 0, color: 1 });
+  await fetch(`${daemon.url}/api/projects/p/commands`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${daemon.token}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      origin: "user",
+      command: { type: "RenameLayer", params: { spriteId: "s", layerId: "l", name: "User ink" } },
+    }),
+  });
+  await expect(call("end_batch", { project_id: "p" })).rejects.toThrow(/changed|revision/i);
+  expect(await rows()).toEqual(Array(6).fill("......"));
+  await expect(call("end_batch", { project_id: "p" })).rejects.toThrow(/batch/i);
+});
+
+test("structure, palette and exports share real daemon history", async () => {
+  const created = await call("create_sprite", {
+    project_id: "p",
+    width: 3,
+    height: 2,
+    colorMode: "indexed",
+    palette_id: "pal",
+  });
+  expect(created).toMatchObject({ revision: 1 });
+  await call("rename_layer", { ...scope, layer: "l", name: "Ink" });
+  await call("add_frame", { ...scope, duration_ms: 80 });
+  await call("draw_line", { ...target, frame: 1, x1: 0, y1: 0, x2: 1, y2: 1, color: 1 });
+  await call("duplicate_frame", { ...scope, frame: 1 });
+  await call("set_frame_duration", { ...scope, frame: 2, duration_ms: 200 });
+  await call("create_tag", {
+    ...scope,
+    name: "Walk",
+    from: 0,
+    to: 2,
+    direction: "pingpong",
+    repeat: 2,
+  });
+  await call("add_color", { project_id: "p", palette_id: "pal", color: "#00f" });
+  await call("set_palette", {
+    project_id: "p",
+    palette_id: "pal",
+    colors: ["#0000", "#f00", "#0f0", "#00f"],
+    name: "Game",
+  });
+  expect(await call("get_palette", { project_id: "p", palette_id: "pal" })).toMatchObject({
+    palette: {
+      name: "Game",
+      colors: [
+        { index: 0, hex: "#00000000" },
+        { index: 1, hex: "#ff0000ff" },
+        { index: 2, hex: "#00ff00ff" },
+        { index: 3, hex: "#0000ffff" },
+      ],
+    },
+  });
+  await call("replace_color", { ...target, frame: 1, from: 1, to: 2 });
+  const before = await snapshot();
+  for (const [name, options] of [
+    ["export_png", { frames: [1] }],
+    ["export_spritesheet", { layout: "grid", columns: 2 }],
+    ["export_gif", { tag: "Walk" }],
+  ] as const) {
+    expect(await call(name, { ...scope, options })).toMatchObject({
+      revision: before.revision,
+      changed: false,
+    });
+  }
+  expect((await snapshot()).snapshot).toBe(before.snapshot);
+  const nativePath = join(dir, "saved.dottery");
+  expect(await call("save_project", { project_id: "p", path: nativePath })).toMatchObject({
+    path: nativePath,
+    revision: before.revision,
+  });
+  await expect(call("remove_layer", { ...scope, layer: "l" })).rejects.toThrow(/final layer/i);
+  await call("add_layer", { ...scope, layer_id: "temporary", name: "Temporary" });
+  await call("remove_layer", { ...scope, layer: "temporary" });
+  expect(first((await snapshot()).project.sprites).layers).toHaveLength(1);
+});
+
+test("RGBA palette index zero keeps its actual channels rather than indexed transparency", async () => {
+  const configPath = join(dir, "daemon.json");
+  // A separate RGBA-only project may legitimately have an opaque palette entry zero.
+  const palette = createPalette({ id: "opaque-pal", colors: [{ r: 12, g: 34, b: 56, a: 78 }] });
+  const sprite = createSprite({ id: "opaque-s", width: 1, height: 1, paletteId: palette.id });
+  const layer = first(sprite.layers);
+  sprite.cels = [createCel({ layerId: layer.id, frameIndex: 0, buffer: createRgbaBuffer(1, 1) })];
+  const project = createProject({ id: "opaque-p", palettes: [palette], sprites: [sprite] });
+  await fetch(`${daemon.url}/api/projects`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${daemon.token}`, "content-type": "application/json" },
+    body: JSON.stringify({ snapshot: serializeProject(project) }),
+  });
+  await call("set_pixels", {
+    project_id: project.id,
+    sprite_id: sprite.id,
+    layer: layer.id,
+    frame: 0,
+    pixels: [{ x: 0, y: 0, color: 0 }],
+  });
+  const connection = await api.DaemonClient.connect({ daemonUrl: daemon.url, configPath });
+  const state = (await connection.json(`/api/projects/${project.id}`)) as { snapshot: string };
+  expect(
+    Array.from(first(first(deserializeProject(state.snapshot).sprites).cels).buffer.data),
+  ).toEqual([12, 34, 56, 78]);
+});
+
+test("empty, nested-descriptor and cross-project batches reject without commits", async () => {
+  await call("begin_batch", { project_id: "p", label: "empty" });
+  await expect(call("end_batch", { project_id: "p" })).rejects.toThrow(/empty/i);
+  await expect(
+    call("apply_operations", {
+      project_id: "p",
+      operations: [{ type: "Batch", params: { commands: [] } }],
+    }),
+  ).rejects.toThrow();
+  await call("begin_batch", { project_id: "p", label: "scope" });
+  await expect(call("undo", { project_id: "p" })).rejects.toThrow(/batch/i);
+  await expect(
+    call("rename_layer", { ...scope, project_id: "other", layer: "l", name: "wrong" }),
+  ).rejects.toThrow(/another project/i);
+  await expect(call("end_batch", { project_id: "other" })).rejects.toThrow(/batch/i);
+  await expect(call("end_batch", { project_id: "p" })).rejects.toThrow(/empty/i);
+  expect((await snapshot()).revision).toBe(0);
+});
+
+function userEditBeforeNextAiPost(command: unknown): void {
+  const original = globalThis.fetch;
+  let waiting = true;
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const body =
+      typeof init?.body === "string" ? (JSON.parse(init.body) as { origin?: string }) : undefined;
+    if (waiting && String(input).endsWith("/commands") && body?.origin === "ai:test") {
+      waiting = false;
+      const response = await original(`${daemon.url}/api/projects/p/commands`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${daemon.token}`, "content-type": "application/json" },
+        body: JSON.stringify({ origin: "user", command }),
+      });
+      expect(response.status).toBe(200);
+    }
+    return original(input, init);
+  });
+}
+
+test("rejects stale missing-cel drawing without clearing a concurrent user's pixels", async () => {
+  await call("add_layer", { ...scope, layer_id: "new-ink", name: "New ink" });
+  const blue = Array.from({ length: 36 }, () => [0, 0, 255, 255]).flat();
+  userEditBeforeNextAiPost({
+    type: "SetCel",
+    params: {
+      target: { spriteId: "s", layerId: "new-ink", frameIndex: 0 },
+      buffer: {
+        colorMode: "rgba",
+        width: 6,
+        height: 6,
+        encoding: "base64",
+        data: Buffer.from(blue).toString("base64"),
+      },
+    },
+  });
+  await expect(
+    call("set_pixels", { ...target, layer: "new-ink", pixels: [{ x: 0, y: 0, color: "#f00" }] }),
+  ).rejects.toThrow(/revision/i);
+  const state = await snapshot();
+  const cel = first(state.project.sprites).cels.find((cel) => cel.layerId === "new-ink");
+  expect(Array.from(cel?.buffer.data ?? [])).toEqual(blue);
+  expect(state.revision).toBe(2);
+  expect(state.history.undoCount).toBe(2);
+});
+
+test("end_batch rejects an edit arriving after its final snapshot check", async () => {
+  await call("begin_batch", { project_id: "p", label: "Atomic revision guard" });
+  await call("set_pixels", { ...target, pixels: [{ x: 0, y: 0, color: "#f00" }] });
+  userEditBeforeNextAiPost({
+    type: "RenameLayer",
+    params: { spriteId: "s", layerId: "l", name: "User ink" },
+  });
+  await expect(call("end_batch", { project_id: "p" })).rejects.toThrow(/revision/i);
+  expect((await snapshot()).revision).toBe(1);
+  expect(await rows()).toEqual(Array(6).fill("......"));
+  await expect(call("end_batch", { project_id: "p" })).rejects.toThrow(/batch/i);
+});

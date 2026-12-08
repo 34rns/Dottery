@@ -6,6 +6,14 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: P18 MCP bridge implemented and review repairs verified
+
+- **Task:** resumed ses_dabec8a17ffe4WIqAsyLk16Jj2; P17publication was complete and P18had only a plan. User authorizes P18completion; stop P19. Existing branch/plan preserved.
+- **Changed:** official SDK1.32.2stdio host, strict32tools, read-only existing-auth loopback client, core-command mappings, detached begin/end staging, atomic leaf apply_operations, capped PNG/sheet/GIF outputs, actual SDK stdio integration and full tool/client docs. Additive optional daemon expectedRevision prevents concurrent snapshot-derived overwrite; public core/Patch1/editor APIs remain.
+- **Review/repairs:** one source review found2material bugs. Main reproduced both command races and639031byteSDKerror, then verified queue-atomic revision rejection and compact origin-tagged errors with working subsequent call. Opaque RGBA palette-zero mapping also observed RED then repaired. No finding deferred; no independent postrepair source reacceptance claimed.
+- **Verified:** repaired1870unit/84files,lint278,native root/all-package typechecks,fivebuilds/frozeninstall PASS. Focused43MCP/daemon and builtSDKprocess/nativeOpen/exactPNG/Undo pass.31document metadata/link notes,32tool/44leaf/14output/29P18pathscans and unchanged core45factory/225ESinput130output probes PASS. Final doc audit/stagedreview/publication next. Reuse110Chromiumevidence for unchanged editor/core. No actual desktop-client UI, deadline-expiry/peak-heap/hardware claim;748.59kBwarning remains.
+- **Documentation:** final correction recheck accepts the one factual correction (conditional command commits versus queue-ordered Undo/Redo), reusing unchanged prior audit coverage. Parent reviews final receipts; all agents finished. Final candidate scan covers30P18paths; reviewed staging/commit/publication next.
+
 ## 2026-12-08: P17 code publication verified; authorized P18 starting
 
 - Reviewed46filecandidate committed `d4a00fa29119d19af0003ed2442fa0c6eb0a56ec`, fast-forwarded main and pushed. Exact local/remote/GitHub Git-ref SHA equality verified before this status-only closeout. The closeout doc commit/push is next, before P18 implementation. No package release/hosted deployment.

@@ -6,7 +6,15 @@ updated: 2026-12-08
 ---
 # Architecture
 
-**Design status:** P1–P16 are published and P17 is implemented and verified on `p17/daemon-live-sync`; its source-review and publication record is in [[HANDOFF]]. MCP remains P18. [[DECISIONS]] records constraints; [[TASKS]] records the advancement boundary.
+**Design status:** P1–P17 are published. P18 implements the MCP bridge; current verification/publication status is in [[HANDOFF]]. P19vision remains gated. [[DECISIONS]] records constraints; [[TASKS]] records the advancement boundary.
+
+## P18 MCP bridge
+
+`packages/mcp` uses official SDK1.32.2/classic stdio and existing Zod4. Its32strict tools expose explicit projects/targets and integer cel-local geometry. Color adaptation reuses core conversion; edits become public core descriptors sent to the daemon with `ai:<configured-name>`. Missing image cels use SetCel within the drawing Batch. Public core/Patch1/model/raster APIs remain unchanged. [[MCP_TOOLS]] owns exact parameters, examples, errors and client setup.
+
+MCP reads existing local auth without creating it, validates HTTP loopback origins, refuses redirects, caps transport bytes and gives HTTP requests a15second deadline. It never retries uncertain edits. Calls serialize per process. Begin/end staging uses core History over an owned snapshot with read-your-writes; end discards staging before network. Every command submission includes expectedRevision, checked atomically inside the daemon queue, so concurrent changes reject409without mutation. Undo/Redo act on current shared history in queue order, including intervening user entries. Staging never locks the project. apply_operations validates public leaf descriptors and posts one conditional atomic Batch/undo step. A public Transport send wrapper bounds SDK-generated errors with AI origin and512character messages.
+
+Exports return PNG image blocks or an embedded GIF resource with actual sheet metadata. Binary output caps256KiB; complete successful replies1MiB. Ordinary summaries omit pixel buffers. Before/after revision comparison rejects concurrent export changes. SDK subprocess tests build the actual entry point and use a temporary real daemon; actual desktop client UIs are not claimed tested. P19vision and P21registered prompts/resources are absent.
 
 ## P17 daemon and live sync
 
@@ -22,7 +30,7 @@ Run `pnpm daemon` to build core/daemon and start it; `pnpm dev` still starts onl
 | POST /api/projects | `{snapshot:string}` creates daemon ownership; returns SnapshotMessage |
 | POST /api/projects/open | `{path:string}` loads a native project; duplicate open IDs reject; returns SnapshotMessage |
 | GET /api/projects/:id | Returns SnapshotMessage with canonical snapshot JSON string and current history |
-| POST /api/projects/:id/commands | `{origin,command:{type,params},label?}`; returns `{revision,history,patch:Patch|null,resync?:true}` |
+| POST /api/projects/:id/commands | `{origin,command:{type,params},label?,expectedRevision?}`; optional nonnegative revision checks inside queue,409on mismatch; returns `{revision,history,patch:Patch|null,resync?:true}` |
 | POST /api/projects/:id/undo or /redo | `{origin}`; same mutation-result shape |
 | POST /api/projects/:id/save | `{path?:string}` uses supplied or remembered path; returns `{path,revision}` |
 | POST /api/projects/:id/export | `{format,spriteId?,options?}`; native/PNG/GIF/APNG return bounded binary; sheet returns `{image:base64PNG,metadata:parsedCoreSheetJSON}` |
@@ -56,7 +64,7 @@ Native Save downloads encodeNative's complete project without a history entry. F
 | `packages/cli` | Optional local export and batch entry points | Node; reuses core and daemon APIs as appropriate |
 | `docs` | Project memory, decisions, contracts, test procedures, handoffs | Markdown with frontmatter and wikilinks |
 
-These package directories now exist. Core builds ESM/declarations with the root model API and `./commands`, `./raster`, `./formats`, `./selection`, `./symmetry`, `./transform`, `./color`, `./palette`, `./compositor`, `./timeline` and `./tilemap` subpaths. CLI's Node executable consumes formats; daemon exports startDaemon and browser-safe protocol declarations plus a local start script. MCP still exposes only its version until P18. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production core excludes tests and DOM/Node ambient globals; CLI/daemon have Node types for filesystem/process access. Check configs include unit tests.
+These package directories now exist. Core builds ESM/declarations with the root model API and `./commands`, `./raster`, `./formats`, `./selection`, `./symmetry`, `./transform`, `./color`, `./palette`, `./compositor`, `./timeline` and `./tilemap` subpaths. CLI's Node executable consumes formats; daemon exports startDaemon and browser-safe protocol declarations plus a local start script. MCP exports createMcpServer, DaemonClient and parseMcpArgs, with its stdio entry at dist/main.js. `apps/web` uses Vite + React and a separate DOM-enabled TypeScript configuration. Production core excludes tests and DOM/Node ambient globals; CLI/daemon/MCP have Node types. Check configs include unit tests.
 
 ## Shared live document flow
 
@@ -75,7 +83,7 @@ Onion rendering precomposes eligible neighboring layers without removing linked 
 5. The UI applies patches and redraws dirty regions. A revision gap triggers a snapshot resync; the server's order is authoritative.
 6. Undo/redo also goes through the same owner and patch stream, so AI and manual edits stay consistent.
 
-Offline standalone mode uses core directly behind the same DocumentStore interface. In daemon-connected mode the server owns history; do not maintain divergent authoritative copies. The P17 DocumentStore and wire schemas are implemented and tested; MCP remains the later bridge.
+Offline standalone mode uses core directly behind the same DocumentStore interface. In daemon-connected mode the server owns history; do not maintain divergent authoritative copies. P18's MCP staging remains detached until acceptance by the P17 daemon.
 
 ## Document model (P2)
 

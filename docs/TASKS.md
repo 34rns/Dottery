@@ -33,7 +33,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P15 | Export dialog and settings | | Expose encoders, export previews, native save, clipboard, and persistent settings. |
 | [x] | P16 | Shortcuts, autosave, performance | | Add remappable shortcuts, crash recovery, dirty updates, and measured benchmarks. |
 | [x] | P17 | Daemon and live sync | | Implement localhost project ownership, HTTP/WebSocket commands, revisions, and resync. |
-| [ ] | P18 | MCP server core tools | | Implement validated stdio tools, batching, SDK integration, and real client setup. |
+| [x] | P18 | MCP server core tools | | Implement validated stdio tools, batching, SDK integration, and real client setup. |
 | [ ] | P19 | AI vision loop tools | | Add capped previews, ASCII round trips, diffs, measurements, and filmstrips. |
 | [ ] | P20 | AI high-level helpers | | Compose deterministic drawing/animation/import/template helpers as single undo steps. |
 | [ ] | P21 | AI playbook and MCP prompts | | Finalize the drawing guide and expose MCP prompts/resources and instructions. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-P17 code commit `d4a00fa29119d19af0003ed2442fa0c6eb0a56ec` is reviewed/verified and published with exact local/remote/GitHub SHA equality. Final1849unit/80files,110Chromium,lint268,native typechecks/fivebuilds pass. Its status-only final record is being pushed before P18 implementation. The user explicitly authorized P18 after P17; P18 starts on `p18/mcp-core-tools`. Stop before P19. [[HANDOFF]] owns current state.
+P18 is implemented with32strict tools and both source-review findings repaired. Final1870unit/84files,lint278,native typechecks/fivebuilds/frozeninstall and built contract/document probes pass. Reviewed publication is next; [[HANDOFF]] owns the exact receipt. P19 remains unstarted and requires the user's explicit advancement. No package release or hosted deployment.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].
