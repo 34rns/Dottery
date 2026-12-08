@@ -1,11 +1,14 @@
 import { lstat, mkdir, open, unlink } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import {
+  decodeAseprite,
   decodeNative,
+  encodeNative,
   exportApng,
   exportGif,
   exportImageSequence,
   exportSpriteSheet,
+  MAX_ASEPRITE_BYTES,
 } from "@dottery/core/formats";
 
 const HELP = `Usage: dottery export <file.dottery> --format png|sheet|gif|apng --out PATH [--scale N] [--tag NAME]
@@ -15,6 +18,7 @@ A .png PATH with multiple frames uses PATH-frame-0000.png, etc.
 Sheet writes PATH plus a neighboring .json. Existing files are never overwritten.
 Scale is an integer from 1 to 2048. The first sprite is exported.
 `;
+const IMPORT_HELP = "Usage: dottery import <file.ase|file.aseprite> --out <file.dottery>\n";
 
 export type ExportRequest = {
   input: string;
@@ -93,12 +97,49 @@ async function writeOutputs(outputs: readonly Output[]): Promise<void> {
   }
 }
 
-export async function runCli(args: readonly string[]): Promise<string> {
+async function importAseprite(args: readonly string[]): Promise<string> {
+  const [, source, flag, output] = args;
+  if (args.length === 2 && source === "--help") return IMPORT_HELP;
   if (
-    (args.length === 1 && args[0] === "--help") ||
-    (args.length === 2 && args[0] === "export" && args[1] === "--help")
+    args.length !== 4 ||
+    flag !== "--out" ||
+    !source ||
+    !output ||
+    ![".ase", ".aseprite"].includes(extname(source).toLowerCase()) ||
+    extname(output).toLowerCase() !== ".dottery"
   )
-    return HELP;
+    throw new Error(IMPORT_HELP);
+  const file = await open(resolve(source), "r");
+  let bytes: Uint8Array;
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || stat.size < 128 || stat.size > MAX_ASEPRITE_BYTES)
+      throw new Error("Input must be an Aseprite file of at most 128 MiB");
+    const buffer = new Uint8Array(stat.size + 1);
+    let size = 0;
+    while (size < buffer.length) {
+      const { bytesRead } = await file.read(buffer, size, buffer.length - size, size);
+      if (!bytesRead) break;
+      size += bytesRead;
+    }
+    if (size !== stat.size) throw new Error("Aseprite file changed while reading");
+    bytes = buffer.subarray(0, size);
+  } finally {
+    await file.close();
+  }
+  const name = Array.from(basename(source, extname(source)))
+    .slice(0, 128)
+    .join("")
+    .trim();
+  const project = decodeAseprite(bytes, name || "Imported sprite");
+  await writeOutputs([{ path: resolve(output), data: encodeNative(project) }]);
+  return "Imported 1 sprite into a new native project.\n";
+}
+
+export async function runCli(args: readonly string[]): Promise<string> {
+  if (args[0] === "import") return importAseprite(args);
+  if (args.length === 1 && args[0] === "--help") return `${HELP}\n${IMPORT_HELP}`;
+  if (args.length === 2 && args[0] === "export" && args[1] === "--help") return HELP;
   const request = parseExportArgs(args);
   const input = await open(resolve(request.input), "r");
   let bytes: Uint8Array;

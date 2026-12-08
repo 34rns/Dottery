@@ -297,3 +297,22 @@ Related: [[AI_PLAYBOOK]], [[MCP_TOOLS]], [[TESTING]], [[HANDOFF]].
 Accepted on 2026-12-08 for P22. Pin fast-check 4.11.0 and the matching Vitest V8 coverage provider 5.1.2 as dev dependencies. Gate core production source at 85% lines, statements and functions, and 75% branches. CI installs Chromium before the Vitest lifecycle cases or Playwright and runs builds before typecheck so runtime workspace exports resolve on a clean checkout. The AI browser flow uses the existing SDK against built stdio and a temporary daemon; it does not invoke a model.
 
 Related: [[TESTING]], [[TASKS]], [[CONVENTIONS]].
+
+## D-060: MIT license for Dottery
+
+Accepted on 2026-12-08 for P23, superseding D-009's provisional notice. The repository and original sample use the MIT License with copyright attributed to Dottery contributors. Source workspace manifests remain private. The local distribution includes the full license and Vite's bundled dependency notices; external runtime libraries ship with their respective npm licenses.
+
+## D-061: Local npm tarball and desktop wrapper evaluation
+
+Accepted on 2026-12-08 for P23. Build one local npm tarball using the installed Rolldown 1.3.4 (also used by Vite), the production web build and the existing CLI/daemon/MCP workspace entry points. Keep externally installed runtime dependencies pinned. The launcher uses loopback HTTP, serves only packaged assets, allows its exact browser origin at the daemon, and uses the system default browser. The `mcp` subcommand runs the existing SDK transport in-process. CI uploads the tarball as a build artifact. Package manifests remain private; npm registry publication requires separate authorization. See [[CONVENTIONS]].
+
+| Wrapper | Fit |
+| --- | --- |
+| Tauri | Usually smaller because it uses the OS webview. Would need Rust toolchains, per-platform WebView validation and a packaged Node sidecar for the current daemon. Pixel fidelity would need rechecking across webview engines. |
+| Electron | Bundles Chromium and Node; closer to the existing Chromium tests and daemon, at the cost of a larger install and a bundled browser that needs security updates. |
+
+Keep the browser launcher for this release. If a desktop wrapper becomes a goal, prototype Tauri first and compare exact pixel behavior and daemon lifecycle before choosing. Neither wrapper is a build dependency.
+
+## D-062: Aseprite import into a new RGBA project
+
+Accepted on 2026-12-08 for P23. Keep the parser headless and reuse strict bounded zlib inflation. Translate each indexed cel using its frame palette and transparent-index semantics. Preserve linked byte sharing when conversion inputs agree, materialize when they differ, and keep offsets as integers. Bake per-cel opacity into alpha; retain supported per-layer modes as editable metadata. CLI converts to a fresh native file using the existing no-overwrite output path. Unsupported pixel/layout features are documented in [[ASEPRITE]]. Binary export is deferred because the model does not retain the full Aseprite format, including tilemap animation, per-frame palettes and z-order metadata.

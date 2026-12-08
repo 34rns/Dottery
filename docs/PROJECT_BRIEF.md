@@ -62,8 +62,8 @@ P14 tilemaps and sprite-sheet import are implemented and verified. Tilemaps use 
 - PNG import/export with integer scale, frame/layer selection, trim, padding, and extrusion; clipboard PNG where supported.
 - Horizontal/vertical/grid/packed/per-tag sprite sheets with Aseprite-shaped JSON metadata.
 - Animated GIF, APNG, image sequences, filename templates, and command-line batch export.
-- Aseprite read-only import first; document unsupported fields and assess export separately at P23.
-- Local one-command packaging is planned for P23; desktop wrapper evaluation is optional within that prompt.
+- Aseprite read-only import to a new native project; [[ASEPRITE]] documents unsupported fields and the binary export boundary.
+- Local one-command launcher from an installable tarball; desktop wrapper evaluation in [[DECISIONS]].
 
 ## AI/MCP
 

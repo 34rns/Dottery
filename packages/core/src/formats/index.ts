@@ -1,4 +1,5 @@
 export { type AnimationOptions, exportApng, exportGif } from "./animation.js";
+export { decodeAseprite, MAX_ASEPRITE_BYTES } from "./aseprite.js";
 export {
   type ExportFrame,
   type ExportOptions,

@@ -33,6 +33,7 @@ P1 supplies a pnpm workspace for `packages/*` and `apps/*`. Install the pinned m
 | `pnpm test` | Run root Vitest: package/render smoke, all implemented core tools/history, codecs/export/slicing/animation and real-filesystem CLI tests. |
 | `pnpm test:coverage --maxWorkers=4` | Run the same suite with V8 coverage for core; reports go in `coverage/`. |
 | `pnpm --filter @dottery/web test:e2e` | Build core, daemon and MCP and run Chromium editor flows against an isolated Vite server. Install Chromium with `pnpm --filter @dottery/web exec playwright install chromium` first. |
+| `pnpm pack:local` | Build all five workspaces and create `dottery-0.1.0.tgz` with the launcher, editor, MCP skill and sample. Run it with `npx --yes --package=./dottery-0.1.0.tgz -- dottery`. |
 | `pnpm lint` | Run Biome checks on supported source/configuration files, excluding Markdown, dependency/build directories, and the generated lockfile. |
 | `pnpm typecheck` | Check root Vitest config, then all five packages, including tests and the web Vite config; emit nothing. |
 | `pnpm format` | Format the same supported source/configuration scope without rewriting project prose or prompt text. |
@@ -41,7 +42,7 @@ Exact pins: pnpm 12.26.0; TypeScript 7.0.2; Biome 2.6.10; Vitest 5.1.2; Vite 8.4
 
 Use LF line endings. `.gitattributes` enforces this for detected text files even when a contributor's Git has `core.autocrlf=true`; `.editorconfig` guides editors to the same result. Do not change a user's global Git settings to make project lint pass. See D-013.
 
-Headless packages export `version` from `src/index.ts`; core also exports the P2 model/snapshot API and the P8 `@dottery/core/formats` subpath. Core pins Zod4.6.7, fast-png8.0.0, fflate0.8.3, gifenc1.0.3 and pako3.0.3; daemon pins Zod4.6.7, ws8.23.1 and @types/ws8.18.2. Package exports resolve to built JavaScript/declarations; build before using them in plain Node. Production configs exclude tests/helpers, while check configs include tests. CLI and daemon depend on workspace core and have Node types; core remains ES-only. All manifests remain private; see D-009/D-012/D-014/D-015/D-025/D-028/D-033–D-036 and D-049.
+Headless packages export `version` from `src/index.ts`; core also exports the P2 model/snapshot API and the P8 `@dottery/core/formats` subpath. Core pins Zod4.6.7, fast-png8.0.0, fflate0.8.3, gifenc1.0.3 and pako3.0.3; daemon pins Zod4.6.7, ws8.23.1 and @types/ws8.18.2. Package exports resolve to built JavaScript/declarations; build before using them in plain Node. Production configs exclude tests/helpers, while check configs include tests. CLI and daemon depend on workspace core and have Node types; core remains ES-only. All manifests remain private under MIT, and the local tarball is built separately. See D-060–062 in [[DECISIONS]].
 
 P3 raster functions are organized behind `packages/core/src/raster/index.ts`; their tests consume that local barrel/modules without changing the package-root export contract. Use explicit standalone buffers in algorithm fixtures; application document edits must use the P4 command boundary. See D-016 through D-018 and [[TESTING]] for signed extents, rounding, indexed behavior, work limits, and ASCII legends.
 

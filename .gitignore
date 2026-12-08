@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+/dottery-*.tgz
 .vite/
 playwright-report/
 test-results/

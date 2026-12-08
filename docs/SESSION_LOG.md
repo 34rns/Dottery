@@ -6,6 +6,11 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: P23 read-only conversion and local package verified
+
+- Source review covered Aseprite chunk/decoded bounds, palette/link behavior, the CLI no-overwrite boundary, the launcher's loopback and asset allowlist, the shared stdio entry and the installed package manifest. Documentation records unsupported Aseprite features and the Tauri/Electron comparison.
+- Added original Courier Crossing sample, MIT license, contributor documents and the launcher. `pnpm pack:local`, the temporary npm install/`npx --help`, and the packaged production browser/MCP pixel smoke pass. The workspace passes 2,203 tests with coverage, 113 Chromium cases, lint, typecheck and builds. P22's published Ubuntu CI passed; [[HANDOFF]] records the latest verification/publication boundary.
+
 ## 2026-12-08: P22 quality and CI verified locally
 
 - Confirmed P21 publication at `c51fe2315301b9fdc631203f608826f029e16fe4`. P22 adds seeded core properties, SDK input validation, browser drawing and MCP stdio flows, and the coverage/CI configuration. Review checked test oracles, the pinned workflow and clean-checkout order.

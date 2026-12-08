@@ -38,7 +38,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P20 | AI high-level helpers | | Published07ee9e2: deterministic helpers, exact one-step Undo and non-exporting guides. |
 | [x] | P21 | AI playbook and MCP prompts | | Drawing guide, four prompts, playbook/palette resources and packaged skill. |
 | [x] | P22 | Test hardening and e2e | | Seeded properties/input validation, full manual/MCP flows, core coverage gate and GitHub Actions CI. |
-| [ ] | P23 | Aseprite import, packaging, license, README | | Add practical Aseprite import, local packaging, final license/docs, and samples. |
+| [x] | P23 | Aseprite import, packaging, license, README | | Read-only Aseprite conversion, local launcher tarball, MIT license and an original sample. |
 | [ ] | P24 | Final audit | | Compare every claimed feature/contract to evidence and prioritize remaining gaps. |
 
 ## Advancement boundary

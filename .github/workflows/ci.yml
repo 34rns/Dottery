@@ -23,6 +23,15 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:coverage --maxWorkers=4
       - run: pnpm --filter @dottery/web test:e2e
+      - name: Build the local install tarball
+        run: |
+          node scripts/build-distribution.mjs
+          npm pack ./dist/release --ignore-scripts
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dottery-local
+          path: dottery-*.tgz
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: ${{ !cancelled() }}
         with:

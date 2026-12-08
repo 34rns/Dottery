@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
+  build: { license: { fileName: "THIRD_PARTY_NOTICES.md" } },
   resolve: {
     alias: {
       "@dottery/daemon/protocol": fileURLToPath(

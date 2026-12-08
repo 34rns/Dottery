@@ -6,6 +6,14 @@ updated: 2026-12-08
 ---
 # Testing
 
+## P23 conversion and local distribution
+
+The four Aseprite fixtures cover raw/compressed/linked cels, group fields, signed offsets, header timing fallback, tags, per-frame indexed palette expansion, grayscale opacity, malformed containers and native round-trip identity. The CLI fixture imports a local `.aseprite`, checks the `.dottery` result and verifies that a second import leaves both paths unchanged. Focused tests first failed without the decoder/CLI dispatch. [[ASEPRITE]] records interoperability limits.
+
+Windows workspace verification: 2,203 tests in 98 files with V8 coverage (98.39% lines, 96.63% statements, 99.63% functions, 93.67% branches), 113 Chromium cases, lint (310 files), native typecheck and all five builds passed. `pnpm install --frozen-lockfile --ignore-scripts` passes. `pnpm pack:local` emits `dottery-0.1.0.tgz` with its runtime launcher, production assets, MIT notice, web dependency notices, skill and three sample files. Regenerating the native sample and GIF produced identical bytes. The existing 748.95 kB main-chunk warning persists.
+
+A clean temporary installation verified the tarball's `npx` command and the packaged launcher with `--no-open --sample` and an ephemeral daemon/config. Actual production Chromium loaded the two-sprite project; packaged MCP discovered 61 tools, four prompts and the playbook, inspected both sample sprites, and wrote an exact red pixel visible on the canvas without changing the sample file. Missing assets and disallowed methods returned 404/405 and the daemon rejected an unauthenticated read. The system default-browser handoff, macOS packaging, Aseprite binary export and desktop wrappers were not exercised.
+
 ## P22 quality gates
 
 Run `pnpm test:coverage --maxWorkers=4` for the workspace suite and the core-only V8 report (`coverage/index.html` and `coverage/coverage-summary.json`). The minimums are 85% lines, statements and functions, and 75% branches. Windows measured 2,198 passing tests across 97 files: 98.80% lines, 97.26% statements, 99.74% functions and 94.57% branches.
@@ -14,7 +22,7 @@ Run `pnpm test:coverage --maxWorkers=4` for the workspace suite and the core-onl
 
 The 113-case Windows Chromium run passes. The new manual flow creates and draws a layered two-frame sprite and decodes its downloaded sheet against literal pixels and durations. The new AI flow uses an actual SDK stdio subprocess and temporary daemon, draws text into the live browser and verifies exact shared Undo. No model call occurs. The initial browser test used sprite-info for history; the corrected test checks the daemon snapshot. Coverage initially timed out during the existing two 22 MB base64 validations; only that size test's timeout was raised. No pixel assertion was weakened.
 
-GitHub Actions runs lint, build, native typecheck, unit/coverage and the full Chromium suite on Ubuntu with pinned Node and pnpm. It uploads core coverage and Playwright reports/traces. Local Windows and hosted-run status are tracked in [[HANDOFF]].
+GitHub Actions runs lint, build, native typecheck, unit/coverage and the full Chromium suite on Ubuntu with pinned Node and pnpm. It uploads core coverage and Playwright reports/traces. [The published P22 run](https://github.com/34rns/Dottery/actions/runs/48041299702) passed.
 
 ## P21 verification
 

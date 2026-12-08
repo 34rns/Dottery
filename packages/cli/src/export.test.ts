@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { encodeNative } from "../../core/src/formats/native.js";
+import { decodeNative, encodeNative } from "../../core/src/formats/native.js";
 import { decodePng } from "../../core/src/formats/png.js";
 import {
   createCel,
@@ -69,6 +69,36 @@ async function fixture() {
 }
 
 describe("export CLI", () => {
+  it("converts an Aseprite source to a new native file without overwriting either file", async () => {
+    const { dir } = await fixture();
+    const input = join(dir, "Imported character.aseprite");
+    const output = join(dir, "result.dottery");
+    // One frame with a minimal header; the decoder creates an empty image layer.
+    const source = Buffer.alloc(144);
+    source.writeUInt32LE(source.length, 0);
+    source.writeUInt16LE(0xa5e0, 4);
+    source.writeUInt16LE(1, 6);
+    source.writeUInt16LE(2, 8);
+    source.writeUInt16LE(3, 10);
+    source.writeUInt16LE(32, 12);
+    source.writeUInt32LE(16, 128);
+    source.writeUInt16LE(0xf1fa, 132);
+    source.writeUInt16LE(175, 136);
+    await writeFile(input, source);
+    const args = ["import", input, "--out", output];
+    await expect(runCli(args)).resolves.toContain("Imported");
+    const imported = await readFile(output);
+    expect(decodeNative(imported).sprites[0]).toMatchObject({
+      name: "Imported character",
+      width: 2,
+      height: 3,
+      frames: [{ index: 0, durationMs: 175 }],
+    });
+    await expect(runCli(args)).rejects.toThrow(/already exists/i);
+    expect(await readFile(output)).toEqual(imported);
+    expect(await readFile(input)).toEqual(source);
+  });
+
   it("parses only supported, unique flags and positive integer scale", () => {
     expect(
       parseExportArgs([

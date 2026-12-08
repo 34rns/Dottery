@@ -6,7 +6,13 @@ updated: 2026-12-08
 ---
 # Architecture
 
-**Design status:** P1–P21 are verified and published. [[HANDOFF]] records the current verification and publication status. [[DECISIONS]] records constraints; [[TASKS]] records progress.
+**Design status:** [[HANDOFF]] records exact verification and publication status. [[DECISIONS]] records constraints; [[TASKS]] records progress.
+
+## P23 conversion and distribution
+
+Core reads Aseprite containers into a new validated RGBA project without Node or browser APIs. Indexed cels use the palette active in their frame; reuse exact linked buffers when converted data can be shared. `dottery import` performs local file I/O and uses the existing safe CLI output path. [[ASEPRITE]] describes supported data, bounds and explicit limits.
+
+`pnpm pack:local` builds all workspaces and packages a Rolldown Node launcher with the production browser assets, sample, license and MCP skill. The launcher serves only known packaged assets on a loopback listener and starts the existing daemon on another loopback listener (default port 7433). It authorizes the actual UI origin, optionally opens a native project through the local daemon and launches the system browser. The `mcp` subcommand reuses the same stdio implementation as the source entry. The CLI still converts/exports detached files. See D-060–062 in [[DECISIONS]].
 
 ## P21 AI guidance
 
