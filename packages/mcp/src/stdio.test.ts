@@ -71,6 +71,11 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
     expect((await client.listTools()).tools.map((tool) => tool.name)).toContain(
       "dottery_apply_operations",
     );
+    expect((await client.listPrompts()).prompts).toHaveLength(4);
+    expect((await client.readResource({ uri: "dottery://playbook" })).contents[0]).toMatchObject({
+      mimeType: "text/markdown",
+      text: expect.stringContaining("Dottery AI playbook"),
+    });
     const opened = await client.callTool({
       name: "dottery_open_project",
       arguments: { path: nativePath },

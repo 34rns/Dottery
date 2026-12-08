@@ -15,7 +15,7 @@ class DotteryMcpServer extends McpServer {
       { name: "dottery-mcp-server", version: "0.0.0" },
       {
         instructions:
-          "Use explicit project/sprite/layer IDs from Dottery tools. Integer cel-local edit coordinates only. Inspect get_sprite_info first; verify artwork with render_preview and get_region_text after each major edit. Edits use shared daemon history; apply_operations batches atomically. Inspect current state before retrying an uncertain edit.",
+          "Use explicit project/sprite/layer IDs from Dottery tools. Integer cel-local edit coordinates only. Inspect get_sprite_info first; read dottery://playbook and the sprite palette resource. Workflow prompts are draw_character, draw_tile, animate_walk_cycle, fix_my_sprite. Verify artwork with render_preview and get_region_text after each major edit. Edits use shared daemon history; apply_operations batches atomically. Inspect current state before retrying an uncertain edit.",
       },
     );
   }
@@ -24,6 +24,19 @@ class DotteryMcpServer extends McpServer {
     const send = transport.send.bind(transport);
     // SDK schema validation precedes tool callbacks; bound its failures at the public transport boundary.
     transport.send = async (message, options) => {
+      if ("error" in message) {
+        return send(
+          {
+            jsonrpc: "2.0",
+            id: message.id,
+            error: {
+              code: message.error.code,
+              message: `${this.origin}: ${message.error.message.slice(0, 512)}`,
+            },
+          },
+          options,
+        );
+      }
       if ("result" in message && message.result.isError === true) {
         const parsed = z
           .object({ content: z.array(z.object({ type: z.literal("text"), text: z.string() })) })

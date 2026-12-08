@@ -10,6 +10,8 @@ No known defect remains in implemented P1–P18 scope after recorded repairs and
 
 | ID | State | Limitation and impact | Next action / resolution evidence |
 | --- | --- | --- | --- |
+| KI-057 | Resolved in P21 | Percent-encoded palette resource IDs could select a literal percent name instead. | A collision regression verifies exact one-pass decoding for distinct sprite IDs. |
+| KI-058 | Resolved in P21 | SDK prompt errors could echo an oversized unknown name in a JSON-RPC reply. | The public transport bounds error detail, preserves code/request ID and drops error data; subsequent discovery still works. |
 | KI-056 | Resolved during P20 review | Two-frame walk, idle-bob and bounce presets sampled the same triangle-wave phase, so they could append no observable motion. | Two-frame presets now use distinct phases; tests assert changed positions or dimensions and exact one-step Undo. |
 | KI-055 | Resolved during P20 review | Selection and tile-stamp edit previews used the artwork export renderer, hiding visible guide layers until the edit ended. | Both previews now use the editor compositor. Exact guide pixels are asserted in selection and tile-stamp preview tests; a live selection-preview browser test also passes. |
 | KI-054 | Resolved during P20 review | Flatten or mixed guide/artwork MergeDown could bake guide pixels into artwork or cause artwork to become non-exporting. | Flatten with guides and mixed guide/artwork merges reject before mutation; exact export, snapshot and unchanged-history regressions pass. D-057 records the safe boundary. |

@@ -6,6 +6,12 @@ updated: 2026-12-08
 ---
 # Testing
 
+## P21 verification
+
+Four SDK/temporary-daemon tests pass after the initial three missing-file/missing-method failures. They check exact playbook/skill parity and required content, all four prompt names and bounded required arguments, canonical Markdown resource bytes, explicit current sprite palette, missing-project/sprite rejection and staged/committed palette changes with unchanged read-only History. The built stdio integration also discovers all four prompts and reads the packaged guide through the actual subprocess.
+
+The independent reviewer accepted fixes for two reproduced defects: a percent-encoded sprite ID could select a different palette, and unknown prompt names could produce an error over 1 MiB. Three added regressions check colliding IDs, bounded prompt/resource errors, and subsequent tool discovery. Final `pnpm test --maxWorkers=4` passes 2,192 tests in 96 files; lint checks 302 files, native typecheck and all five builds pass. P20's 111 Chromium cases cover the unchanged web source. The build's main chunk remains 748.95 kB. Desktop prompt/resource UI, actual skill installation and model-driven prompt use were not exercised.
+
 ## P20 verification
 
 Final repaired `pnpm test --maxWorkers=4` passes2185tests/95files, `pnpm lint` checks300files, native root/all-package `pnpm typecheck` passes and all five `pnpm build` targets pass. The main bundle748.95kBretains Vite's size warning; native worker191.68kB. `git diff --check` is clean. A focused rerun of the three P20 repair suites passes115tests. No timeout/oracle was relaxed.

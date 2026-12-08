@@ -2,7 +2,7 @@
 
 A local pixel art editor designed for both manual editing and AI control through MCP. Both interfaces edit the same live document with precise integer pixels and undoable commands.
 
-**Status: P1–P19 are published. P20 is implemented and verified; reviewed publication is next. It adds19deterministic drawing, animation, import, template and scene helpers. See the handoff for current status and authorized P20–P24 work.**
+**Status: P1–P20 are published. P21 adds the AI drawing playbook, four MCP workflow prompts, and read-only playbook/current-palette resources. See the handoff for current verification and publication status.**
 
 The implementation follows the included [prompt pack](docs/PROMPT_PACK.md). The owner has authorized P20–P24 in order, with verification, review and publication after each prompt.
 

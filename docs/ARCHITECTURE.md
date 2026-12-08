@@ -8,6 +8,10 @@ updated: 2026-12-08
 
 **Design status:** P1–P20 are published. P20 deterministic helpers and guide-layer handling are implemented and verified; [[HANDOFF]] owns current acceptance/publication status. P21–P24 remain authorized in order. [[DECISIONS]] records constraints; [[TASKS]] records progress.
 
+## P21 AI guidance
+
+`packages/mcp/src/prompts.ts` registers four read-only workflow prompts, a static `dottery://playbook` Markdown resource and an explicit project/sprite palette resource template. Palette reads reuse the tool view, including detached same-project batch state. No prompt/resource writes documents or changes shared history. The packaged `packages/mcp/SKILL.md` is byte-identical to canonical [[AI_PLAYBOOK]] and resolves relative to the module, independent of process working directory. Exact names, arguments, URI encoding and caps live in [[MCP_TOOLS]].
+
 ## P20 deterministic command helpers
 
 `@dottery/core/helpers` builds existing command descriptors and compact summaries from explicit projects/cel targets. Paint helpers use owned raster intermediates and net SetPixels; imports/placement reuse existing PNG/palette/compositor code. Animation builders append or reposition cels with existing structure commands and one Batch. Builders never mutate their input project. No clock/random IDs/filesystem belong in core; templates use caller-provided IDs. MCP's helper-tools module validates/translates inputs and uses the established conditional edit/staging path, preserving shared History and concurrent-revision rejection.

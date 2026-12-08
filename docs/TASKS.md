@@ -35,8 +35,8 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P17 | Daemon and live sync | | Implement localhost project ownership, HTTP/WebSocket commands, revisions, and resync. |
 | [x] | P18 | MCP server core tools | | Implement validated stdio tools, batching, SDK integration, and real client setup. |
 | [x] | P19 | AI vision loop tools | | Capped previews, exact text round trips, diffs, measurements, filmstrips and revision summaries. |
-| [x] | P20 | AI high-level helpers | | Deterministic drawing/animation/import/template/scene helpers as single undo steps; implementation verified, publication pending. |
-| [ ] | P21 | AI playbook and MCP prompts | | Finalize the drawing guide and expose MCP prompts/resources and instructions. |
+| [x] | P20 | AI high-level helpers | | Published07ee9e2: deterministic helpers, exact one-step Undo and non-exporting guides. |
+| [x] | P21 | AI playbook and MCP prompts | | Drawing guide, four prompts, playbook/palette resources and packaged skill. |
 | [ ] | P22 | Test hardening and e2e | | Add properties/fuzzing, complete manual/AI flows, coverage, and GitHub Actions CI. |
 | [ ] | P23 | Aseprite import, packaging, license, README | | Add practical Aseprite import, local packaging, final license/docs, and samples. |
 | [ ] | P24 | Final audit | | Compare every claimed feature/contract to evidence and prioritize remaining gaps. |

@@ -285,3 +285,9 @@ Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].
 Accepted on2026-12-08after P20 review, extending D-056. Flatten rejects sprites containing guide layers, and MergeDown rejects guide/artwork pairs before mutation. Same-kind image merges remain supported. The restriction avoids baking guide pixels into artwork or marking artwork as a non-exporting guide; exact export, unchanged-state and History tests cover each rejected case.
 
 Related: [[ARCHITECTURE]], [[KNOWN_ISSUES]], [[TESTING]], [[HANDOFF]].
+
+## D-058: P21 packaged guide and explicit sprite palette resource
+
+Accepted on2026-12-08. Canonical AI_PLAYBOOK.md is packaged byte-identically as MCP/SKILL.md and served at dottery://playbook. The current-palette resource includes both explicit project and sprite IDs because a project may contain multiple palettes. It reuses the tool view, including staged batch changes, rather than inferring a browser selection. Four SDK prompt templates return task guidance only; prompts/resources never mutate artwork. Tool discovery remains61and no dependency/client configuration changes are needed.
+
+Related: [[AI_PLAYBOOK]], [[MCP_TOOLS]], [[TESTING]], [[HANDOFF]].

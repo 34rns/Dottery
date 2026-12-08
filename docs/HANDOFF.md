@@ -1,31 +1,28 @@
 ---
 name: dottery-handoff
-description: P20 implementation verified; reviewed publication is next
+description: P21 verified and reviewed; P22 follows publication
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
 # Handoff
 
-P19 code `8acf363` and receipt `3e89c2ffcba824f75dfc3f0d886aa47b2379e36d` are published. P20 implementation and verification are complete on `p20/high-level-helpers`; reviewed staging, commit, publication and exact-SHA/clean-boundary checks remain. The user authorizes P20–P24 in order, with verification/review/publication after each. No new advancement question is needed. No paid services or global client/configuration changes.
+The user explicitly authorizes finishing all remaining prompts in order, with verification, review and public GitHub publication after each. P20 code `07ee9e27d5d3ca0144bf04eadbc867aca247e82a` is published; local/remote/GitHub main equality and a clean boundary were verified. P21–P24 remain authorized; do not ask for advancement again. No paid services, global client settings, or npm publication is authorized by the GitHub publication workflow.
 
 ## Current state
 
-Branch `p20/high-level-helpers` began at the P19 receipt. P20 adds seven paint edits, five animation helpers, reports/previews, image import/palette tracing, templates, sprite placement and tag-sheet export through61MCP tools. Helpers build existing core commands; document writes remain under shared History. Guide layers survive native files and are excluded from artwork exports. D-057 rejects destructive guide/artwork bakes that cannot preserve this distinction.
+P21 is implemented on `p21/playbook-prompts`. Canonical [[AI_PLAYBOOK]] and packaged `packages/mcp/SKILL.md` are identical. Four MCP prompts (`draw_character`, `draw_tile`, `animate_walk_cycle`, `fix_my_sprite`), static playbook resource and explicit project/sprite current-palette resource are registered. Palette reads use the same staged/current view as tools. Tool count remains61. [[MCP_TOOLS]] owns exact arguments/URIs; D-058 records packaging/scope.
 
-Final repaired checks pass2185tests/95files,lint300,native root/all-package typechecks,five builds and111Chromium e2e cases. Main748.95kBwarning remains. Focused repair suites pass115tests; `git diff --check` is clean. Documentation/built checker passes33metadata/link notes,44path/credential scans,61tools,44leaf commands and7helper exports. A rerun of installed Codex0.172.0discovers61tools and exercises all19P20 helpers with one-step Undo/read-only checks; process exits0 and temporary daemon closes. OpenCode2.4.3runtime discovery of61tools is reused from unchanged MCP registration. An independent postrepair reviewer could not start because provider access was rejected; main manually re-read the three repairs, and no independent postrepair acceptance is claimed. Actual GUI, direct OpenCode execution, maximum-document latency, aggregate heap, physical hardware/other engines and power-loss durability remain unverified.
+Final unit suite: 2,192 tests in 96 files, including seven P21 SDK cases and built stdio discovery/guide reads. Lint (302 files), native root/all-package typechecks and all five builds pass. P20's 111 Chromium cases cover the unchanged web inputs. The independent reviewer accepted both repairs: decode resource IDs once and cap JSON-RPC error details while preserving the request ID and error code.
 
-## Ownership and next step
+## Next step
 
-- Paint worker `ses_dab5809daffewVGh7BTjCOR10O`, animation worker `ses_dab57b7f6ffeCY6dnVmroCYvxi` and assets/guide worker `ses_dab576134ffeHl214uSkWybpqR` are finished. No implementation writer remains.
-- Three whole-source review findings were addressed and manually re-read; D-057/KI-054–056 plus the focused and full suites record the repairs. The attempted independent postrepair rereview failed before review began due provider access.
-- Parent owns final documentation acceptance, reviewed staging/commit/publication and exact SHA/clean checks. After publication, begin the already-authorized P21 playbook/prompts/resources task; P22–P24 follow in order.
+1. Verify the P21 commit on local and remote `main` and check the worktree is clean before advancing.
+2. Complete P22 property tests, input fuzzing, complete browser workflows, coverage and CI; then P23 Aseprite import, local packaging, licensing and samples; then P24 audit/backlog without adding features.
 
-Current shared interfaces are recorded in the P20 plan. All edits remain existing core commands/History with conditional daemon commits. PNG imports cap4MiBcompressed input. Helper images retain256KiBbinary/1MiBtotal MCP bounds. Presets are deterministic offset/shape scaffolds, not generated character poses. Guide layers remain visible in editing and native files but excluded from artwork exports.
+The P20review repaired destructive guide bakes, editing previews hiding guides, and degenerate two-frame presets. An attempted independent postrepair P20rereview failed at provider access before reviewing; main re-read repairs and exact regressions pass, with no independent postrepair acceptance claim. P21review uses a general read-only agent.
 
-## Verification and limits
+## Verification and limitations
 
-Final P20 verification: `pnpm test --maxWorkers=4` 2185/2185; `pnpm lint` 300 files; `pnpm typecheck` pass; `pnpm build` all five targets pass; web e2e111/111; focused repair suites115/115; installed Codex all19 helpers and61-tool discovery pass. Re-run the repository's read-only P20 docs/built checks after final note edits, review staged content, publish, and verify exact local/remote/GitHub SHA equality plus a clean boundary. P19's1953tests/89files,lint288,typechecks/fivebuilds,42tools,Codex10vision calls,OpenCode42 discovery and2live-sync cases remain published baseline evidence.
+Run `pnpm test --maxWorkers=4`, `pnpm lint`, `pnpm typecheck`, `pnpm build`. Do not compete with the built stdio test using simultaneous builds. P20's installed Codex0.172.0calls all19helpers/oneUndo, OpenCode2.4.3discovery61tools, and full111Chromiumcases remain recorded in [[TESTING]]. P21extends built SDKstdio checks; actual desktop prompt/resource UI, real model generation, automatic skill installation/direct OpenCode execution, aggregate heap, physical hardware/other engines and power-loss durability remain unverified. Credentials/native fixtures stay temporary.
 
-Actual desktop GUIs, OpenCode direct execution/automatic project-config startup, deadline expiry, maximum-document latency, aggregate heap, physical hardware/other engines and power-loss durability remain unverified. Test credentials/native files stay temporary.
-
-Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[MCP_TOOLS]], [[TESTING]], [[KNOWN_ISSUES]], [[2026-12-08-p20-high-level-helpers]].
+Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[MCP_TOOLS]], [[TESTING]], [[KNOWN_ISSUES]], [[2026-12-08-p21-ai-playbook-prompts]].

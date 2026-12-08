@@ -6,6 +6,16 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: P21 review and final checks complete
+
+- Added one-pass resource ID decoding and bounded JSON-RPC errors in `packages/mcp/src/prompts.ts` and `server.ts`, plus regressions in `prompts.test.ts`. The independent reviewer accepted both repairs.
+- Full checks: 2,192 tests in 96 files; lint 302 files; native root and package typechecks; five builds. Documentation/link and built MCP tool checks pass. The browser application is unchanged from P20. Desktop prompt/resource UI and skill installation remain unverified.
+
+## 2026-12-08: P20 published; P21 guidance implemented and verified
+
+- Reviewed44-fileP20commit07ee9e27d5d3ca0144bf04eadbc867aca247e82apushed to main. Exact local/remote/GitHub ref equality and clean boundary verified; P20's2185unit/111browser/lint300/typechecks/fivebuilds and installed Codex19helper results recorded above.
+- P21 expands AI_PLAYBOOK and packaged identical SKILL.md, adds four MCP workflow prompts and read-only playbook/current-sprite-palette resources through the existing staged view. Tests first failed on missing file/methods, then pass4SDKcases plus built stdio prompt/resource assertions. Final2189unit/96files,lint302,nativealltypechecks/fivebuildsPASS. Web inputs unchanged;111P20Chromiumcases reused. Source review/publication pending; P22–P24 remain authorized.
+
 ## 2026-12-08: P20 implementation verified; publication pending
 
 - Final repaired `pnpm test --maxWorkers=4` passes2185tests/95files, `pnpm lint` checks300files, native root/all-package `pnpm typecheck`, all five builds and full111-case web e2e PASS. `git diff --check` and focused115-case repair suites pass. The main748.95kBchunk retains Vite's warning.

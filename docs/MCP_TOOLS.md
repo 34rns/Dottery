@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-P18 provides32tools, P19 adds10vision tools, and P20 adds19deterministic helpers for61total. P20 is implemented and verified; [[HANDOFF]] owns publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. Inputs use strict Zod4schemas. P21registered prompts/resources remain planned.
+P18 provides32tools, P19 adds10vision tools, and P20 adds19deterministic helpers for61total. P21 adds four workflow prompts and playbook/palette resources. [[HANDOFF]] owns verification/publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
 
 ## README: build and connect
 
@@ -221,6 +221,18 @@ Every MCP command submission, including committed batches, submits the snapshot'
 
 `pnpm test packages/mcp/src --maxWorkers=4` covers strict schemas, literal RGBA/indexed drawing goldens, tool families, batching/undo/stale revisions, and the official SDK client with a real temporary daemon. The subprocess test builds the actual entry point, opens a native file, draws/batches/undoes, decodes literal PNG pixels, checks token absence and closes cleanly. Tests use temporary auth/native files, not live user credentials.
 
-P19vision and P20helper verification are recorded separately from P18. P21playbooks/prompts/resources remain planned.
+P19vision, P20helpers and P21prompts/resources have separate evidence in [[TESTING]].
+
+## P21 prompts and resources
+
+`prompts/list` discovers `draw_character`, `draw_tile`, `animate_walk_cycle`, and `fix_my_sprite`. Each requires string arguments `project_id`, `sprite_id` (1..128characters, nonblank), and `request` (1..4096characters). `prompts/get` returns one user text message with the exact request, explicit scope, palette URI, specialized workflow, inspect-first/batching/verification guidance. It never draws or saves. The SDK validates required arguments and bounds; unknown argument names use the SDK's ordinary stripping behavior, unlike strict tool input schemas.
+
+`resources/list` includes `dottery://playbook` (`text/markdown`), serving the complete [[AI_PLAYBOOK]] from the packaged `packages/mcp/SKILL.md`. That file is also a ready-to-load instruction skill; copy its folder into your client's skill location explicitly if desired. Dottery does not install client configuration or skills automatically. An exact-parity test prevents the packaged guide drifting from the canonical document.
+
+`resources/templates/list` includes `dottery://projects/{project_id}/sprites/{sprite_id}/palette`. Percent-encode each explicit ID. Reading it returns `application/json` with `{project_id,sprite_id,revision,pending,palette}`; palette contains core RGBA bytes plus optional color names. It uses the same view as tools, so pending same-project batch palette edits are visible. It adds no History entry or revision. Missing projects/sprites reject; responses cap1MiB. The template is discoverable without enumerating every project; obtain IDs with list_projects/get_sprite_info.
+
+SDK usage: `client.getPrompt({name:"draw_character",arguments:{project_id:"p",sprite_id:"s",request:"Draw a 16px knight"}})`, `client.readResource({uri:"dottery://playbook"})`, and `client.readResource({uri:"dottery://projects/p/sprites/s/palette"})`. Client UI support for resource templates and prompts varies; tool names/semantics remain unchanged.
+
+Palette resource IDs decode exactly once before lookup. JSON-RPC error replies preserve their code and request ID, prefix the server's AI origin, and limit the detail to 512 characters; arbitrary error data is omitted.
 
 Related: [[AI_PLAYBOOK]], [[ARCHITECTURE]], [[DECISIONS]], [[TESTING]], [[HANDOFF]], [[2026-12-08-p18-mcp-core-tools]], [[2026-12-08-p19-vision-tools]].

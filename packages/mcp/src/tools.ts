@@ -42,6 +42,7 @@ import { z } from "zod";
 import { type DaemonClient, MAX_COMMAND_BYTES } from "./daemon-client.js";
 import { compactToolError } from "./errors.js";
 import { registerHelperTools } from "./helper-tools.js";
+import { registerPrompts } from "./prompts.js";
 
 export const MAX_RESULT_BYTES = 1024 * 1024;
 export const MAX_EXPORT_BYTES = 256 * 1024;
@@ -1205,6 +1206,7 @@ export function registerTools(
     true,
   );
   registerHelperTools({ register, view, edit, result, pixelColor });
+  registerPrompts(server, view);
   const exportFields = {
     scale: z.number().int().min(1).max(2048).optional(),
     frames: z.array(index).min(1).max(512).optional(),
