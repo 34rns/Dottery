@@ -171,7 +171,15 @@
                   "Flatten",
                   "TrimSprite",
                   "ResizeCanvas",
-                  "ScaleSprite"
+                  "ScaleSprite",
+                  "AddReference",
+                  "RemoveReference",
+                  "SetReferenceTransform",
+                  "SetReferenceOpacity",
+                  "SetReferenceVisibility",
+                  "LockReference",
+                  "ReorderReferences",
+                  "ReplaceReferenceAsset"
                 ]
               },
               "params": {

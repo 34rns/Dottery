@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getLayerVersion, touchLayer } from "../compositor/versions.js";
+import { referenceAssetIdSchema } from "../model/reference.js";
 import {
   type Cel,
   celKey,
@@ -25,6 +26,7 @@ export interface PixelChange {
 }
 export interface ValueChange {
   kind: "value";
+  /** A SHA-256 key under `assets` uses null for an absent entry. */
   path: (string | number)[];
   before: JsonValue;
   after: JsonValue;
@@ -97,22 +99,56 @@ export function invertPatch(input: unknown): Patch {
   return patch;
 }
 
+function referenceListChanges(before: JsonValue, after: JsonValue): ValueChange[] | undefined {
+  if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length)
+    return undefined;
+  const changes: ValueChange[] = [];
+  for (let index = 0; index < before.length; index++) {
+    const { references: previous = null, ...oldArt } = before[index] as Record<string, JsonValue>;
+    const { references: next = null, ...newArt } = after[index] as Record<string, JsonValue>;
+    if (!equalJson(oldArt, newArt)) return undefined;
+    if (!equalJson(previous, next))
+      changes.push({
+        kind: "value",
+        path: ["sprites", index, "references"],
+        before: previous,
+        after: next,
+      });
+  }
+  return changes;
+}
+
 /** Structural commands/transactions retain only their net, canonical snapshot endpoints. */
 export function rootPatch(before: Project, after: Project): Patch {
   if (before.id !== after.id) throw new Error("Cannot patch different projects");
   const oldValue = copyJson(JSON.parse(serializeProject(before))) as Record<string, JsonValue>;
   const newValue = copyJson(JSON.parse(serializeProject(after))) as Record<string, JsonValue>;
   const changes: ValueChange[] = [];
-  // Reuse Patch1 field changes so ordinary edits do not copy reference payloads into Undo.
-  if (
-    oldValue.assets !== undefined &&
-    newValue.assets !== undefined &&
-    equalJson(oldValue.assets, newValue.assets)
-  ) {
+  const oldAssets = oldValue.assets as Record<string, JsonValue> | undefined;
+  const newAssets = newValue.assets as Record<string, JsonValue> | undefined;
+  if (oldAssets || newAssets) {
     for (const [key, value] of Object.entries(oldValue)) {
       const next = newValue[key];
-      if (key !== "assets" && next !== undefined && !equalJson(value, next))
-        changes.push({ kind: "value", path: [key], before: value, after: next });
+      if (key === "assets" || next === undefined || equalJson(value, next)) continue;
+      const compact = key === "sprites" ? referenceListChanges(value, next) : undefined;
+      if (compact) changes.push(...compact);
+      else changes.push({ kind: "value", path: [key], before: value, after: next });
+    }
+    if (oldAssets && newAssets) {
+      const assetIds = new Set([...Object.keys(oldAssets), ...Object.keys(newAssets)]);
+      for (const id of [...assetIds].sort()) {
+        const previous = oldAssets[id] ?? null;
+        const next = newAssets[id] ?? null;
+        if (!equalJson(previous, next))
+          changes.push({ kind: "value", path: ["assets", id], before: previous, after: next });
+      }
+    } else {
+      changes.push({
+        kind: "value",
+        path: ["assets"],
+        before: oldAssets ?? null,
+        after: newAssets ?? null,
+      });
     }
   } else if (!equalJson(oldValue, newValue)) {
     changes.push({ kind: "value", path: [], before: oldValue, after: newValue });
@@ -148,15 +184,29 @@ function replaceValue(snapshot: JsonValue, change: ValueChange): JsonValue {
     if (
       current === null ||
       typeof current !== "object" ||
-      (Array.isArray(current) ? typeof key !== "number" : typeof key !== "string") ||
-      !Object.hasOwn(current, key)
+      (Array.isArray(current) ? typeof key !== "number" : typeof key !== "string")
     )
       throw new Error("Value path must reference an existing own JSON member");
     const container = current as Record<string | number, JsonValue>;
-    const value = container[key] as JsonValue;
+    const optionalReferenceField =
+      (index === 0 && change.path.length === 1 && key === "assets") ||
+      (index === 1 &&
+        change.path.length === 2 &&
+        change.path[0] === "assets" &&
+        referenceAssetIdSchema.safeParse(key).success) ||
+      (index === 2 &&
+        change.path.length === 3 &&
+        change.path[0] === "sprites" &&
+        typeof change.path[1] === "number" &&
+        key === "references");
+    const present = Object.hasOwn(container, key);
+    if (!present && !optionalReferenceField)
+      throw new Error("Value path must reference an existing own JSON member");
+    const value = present ? (container[key] as JsonValue) : null;
     if (index === change.path.length - 1) {
       if (!equalJson(value, change.before)) throw new Error("Value patch old-value conflict");
-      container[key] = copyJson(change.after);
+      if (optionalReferenceField && change.after === null) delete container[key];
+      else container[key] = copyJson(change.after);
     } else current = value;
   }
   return snapshot;

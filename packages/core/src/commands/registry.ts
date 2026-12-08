@@ -296,4 +296,15 @@ export const registry: Readonly<Record<CommandType, (params: unknown) => Command
   TrimSprite: (params: unknown) => createCommand({ type: "TrimSprite", params }),
   ResizeCanvas: (params: unknown) => createCommand({ type: "ResizeCanvas", params }),
   ScaleSprite: (params: unknown) => createCommand({ type: "ScaleSprite", params }),
+  AddReference: (params: unknown) => createCommand({ type: "AddReference", params }),
+  RemoveReference: (params: unknown) => createCommand({ type: "RemoveReference", params }),
+  SetReferenceTransform: (params: unknown) =>
+    createCommand({ type: "SetReferenceTransform", params }),
+  SetReferenceOpacity: (params: unknown) => createCommand({ type: "SetReferenceOpacity", params }),
+  SetReferenceVisibility: (params: unknown) =>
+    createCommand({ type: "SetReferenceVisibility", params }),
+  LockReference: (params: unknown) => createCommand({ type: "LockReference", params }),
+  ReorderReferences: (params: unknown) => createCommand({ type: "ReorderReferences", params }),
+  ReplaceReferenceAsset: (params: unknown) =>
+    createCommand({ type: "ReplaceReferenceAsset", params }),
 });

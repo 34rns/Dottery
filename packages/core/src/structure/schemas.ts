@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { decodeBase64 } from "../model/base64.js";
+import { refImageSchema } from "../model/reference.js";
 import {
   blendModeSchema,
   colorModeSchema,
@@ -10,11 +11,13 @@ import {
   spriteBaseSchema,
   tagSchema,
 } from "../model/schemas.js";
-import { projectSnapshotSchema } from "../model/serialization.js";
+import { projectSnapshotSchema, serializedReferenceAssetSchema } from "../model/serialization.js";
 
 const index = z.number().int().min(0);
 const coordinate = z.number().int().min(-1_000_000).max(1_000_000);
 const sprite = { spriteId: idSchema };
+const reference = { ...sprite, referenceId: idSchema };
+const referenceFields = refImageSchema.shape;
 const layer = { ...sprite, layerId: idSchema };
 const target = z.strictObject({ ...layer, frameIndex: index });
 const cel = { target };
@@ -108,6 +111,32 @@ export const structureParamSchemas = {
     ]),
   }),
   ScaleSprite: z.strictObject({ ...sprite, factor: z.number().int().min(1).max(2048) }),
+  AddReference: z.strictObject({
+    ...sprite,
+    reference: refImageSchema,
+    asset: serializedReferenceAssetSchema.optional(),
+  }),
+  RemoveReference: z.strictObject(reference),
+  SetReferenceTransform: z.strictObject({
+    ...reference,
+    x: referenceFields.x.optional(),
+    y: referenceFields.y.optional(),
+    scale: referenceFields.scale.optional(),
+    rotation: referenceFields.rotation.optional(),
+    flipH: referenceFields.flipH.optional(),
+    flipV: referenceFields.flipV.optional(),
+    placement: referenceFields.placement.optional(),
+    tintMode: referenceFields.tintMode,
+  }),
+  SetReferenceOpacity: z.strictObject({ ...reference, opacity: referenceFields.opacity }),
+  SetReferenceVisibility: z.strictObject({ ...reference, visible: referenceFields.visible }),
+  LockReference: z.strictObject({ ...reference, locked: referenceFields.locked }),
+  ReorderReferences: z.strictObject({ ...reference, index }),
+  ReplaceReferenceAsset: z.strictObject({
+    ...reference,
+    sourceInfo: referenceFields.sourceInfo,
+    asset: serializedReferenceAssetSchema.optional(),
+  }),
 };
 
 export type StructureCommandData = {

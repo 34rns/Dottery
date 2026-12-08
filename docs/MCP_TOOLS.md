@@ -204,7 +204,7 @@ Image imports read a single explicit local PNG or canonical base64; both cap4MiB
 
 ## Batching and concurrency
 
-Prefer apply_operations for one-call edits. Operations are public core **leaf descriptors**, not nested MCP tool calls: core camelCase params, explicit targets, raw `{r,g,b,a}` bytes or indexed numbers (no hex). Every descriptor passes createCommand. Any invalid operation yields zero committed edits/history/revisions; a successful changed batch advances once and one Undo reverses it. All44leaf command types are available; nested Batch is excluded. Raw descriptors adding layers/frames must explicitly create needed cels with SetCel.
+Prefer apply_operations for one-call edits. Operations are public core **leaf descriptors**, not nested MCP tool calls: core camelCase params, explicit targets, raw `{r,g,b,a}` colors or indexed numbers (no hex). Every descriptor passes createCommand. Any invalid operation yields zero committed edits/history/revisions; a successful changed batch advances once and one Undo reverses it. The tool schema enumerates the available leaf commands; nested Batch is excluded. Raw descriptors adding layers/frames must explicitly create needed cels with SetCel.
 
 Begin/end stages separate editing calls through core History on an owned snapshot. Read tools see staged palette/structure changes; drawing may target newly added layers. Failed queued edits preserve earlier staging for correction. Calls serialize within one MCP process. Open batches reject other-project edits, nested batches, open/save/export and shared undo/redo; reads remain available.
 
@@ -238,5 +238,24 @@ P19vision, P20helpers and P21prompts/resources have separate evidence in [[TESTI
 SDK usage: `client.getPrompt({name:"draw_character",arguments:{project_id:"p",sprite_id:"s",request:"Draw a 16px knight"}})`, `client.readResource({uri:"dottery://playbook"})`, and `client.readResource({uri:"dottery://projects/p/sprites/s/palette"})`. Client UI support for resource templates and prompts varies; tool names/semantics remain unchanged.
 
 Palette resource IDs decode exactly once before lookup. JSON-RPC error replies preserve their code and request ID, prefix the server's AI origin, and limit the detail to 512 characters; arbitrary error data is omitted.
+
+## References (E2 command contract; dedicated tools follow in E5)
+
+References are separate sprite records with a project-wide SHA-256 asset store. No reference is a drawing target or appears in PNG, sheet, GIF, or APNG export. `composeWithReferences` can explicitly request editor render instructions; the artwork pixels remain separate.
+
+The following names are core command descriptors for `dottery_apply_operations`, not individual MCP tools. They use camelCase parameters. Every command takes `spriteId`; all except `AddReference` take `referenceId`.
+
+| Command | Additional parameters |
+| --- | --- |
+| `AddReference` | `reference`: a complete reference record, plus `asset?` if its digest is not already present. |
+| `RemoveReference` | None. |
+| `SetReferenceTransform` | Any supplied `x`, `y`, `scale`, `rotation`, `flipH`, `flipV`, `placement` or `tintMode`. |
+| `SetReferenceOpacity` | Integer `opacity` from 0 to 100. |
+| `SetReferenceVisibility` | Boolean `visible`. |
+| `LockReference` | Boolean `locked`. |
+| `ReorderReferences` | Zero-based final `index` within the sprite. |
+| `ReplaceReferenceAsset` | Complete `sourceInfo`, and `asset?` if the new digest needs insertion. |
+
+`asset` is `{mime,encoding:"base64",data}` with canonical encoded source bytes (16 MiB decoded default, with a smaller shared command-body limit). `sourceInfo` contains original `width`, `height`, `mime` and lowercase SHA-256 `hash`, matching `assetId`. Reused digests must agree with known dimensions. Coordinates remain integer, rotation is 0/90/180/270, and only reference `scale` may be fractional. Placements are `below`, `above` and `side`. Only `LockReference` can change a locked reference. Large asset uploads and file paths belong to E5's separate validated intake.
 
 Related: [[AI_PLAYBOOK]], [[ARCHITECTURE]], [[AUDIT]], [[DECISIONS]], [[TESTING]], [[HANDOFF]], [[2026-12-08-p18-mcp-core-tools]], [[2026-12-08-p19-vision-tools]].

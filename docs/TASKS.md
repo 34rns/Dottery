@@ -51,7 +51,7 @@ The user supplied and authorized E0–E26 in order, with verification at each bo
 | --- | --- | --- | --- |
 | [x] | E0 | Rename compatibility and extension registration | |
 | [x] | E1 | Reference data model | |
-| [ ] | E2 | Reference commands and compositor rules | |
+| [x] | E2 | Reference commands and compositor rules | |
 | [ ] | E3 | Reference UI | |
 | [ ] | E4 | Reference assist tools | |
 | [ ] | E5 | MCP reference tools and inbox | |

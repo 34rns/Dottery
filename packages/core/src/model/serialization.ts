@@ -3,6 +3,7 @@ import { decodeBase64, encodeBase64, validateBase64 } from "./base64.js";
 import {
   assertReferenceHash,
   MAX_REFERENCE_ASSET_BYTES,
+  type ReferenceAsset,
   referenceAssetRecordSchema,
   referenceMimeSchema,
 } from "./reference.js";
@@ -92,7 +93,7 @@ function assetByteLength(data: string): number {
   return (data.length / 4) * 3 - padding;
 }
 
-const serializedReferenceAssetSchema = z
+export const serializedReferenceAssetSchema = z
   .strictObject({
     mime: referenceMimeSchema,
     encoding: z.literal("base64"),
@@ -102,6 +103,19 @@ const serializedReferenceAssetSchema = z
     const length = assetByteLength(data);
     return Number.isInteger(length) && length > 0 && length <= MAX_REFERENCE_ASSET_BYTES;
   }, "Reference asset base64 length is invalid or exceeds 64 MiB");
+export type SerializedReferenceAsset = z.infer<typeof serializedReferenceAssetSchema>;
+
+export function deserializeReferenceAsset(
+  assetId: string,
+  { mime, data }: SerializedReferenceAsset,
+  maxBytes = MAX_REFERENCE_ASSET_BYTES,
+): ReferenceAsset {
+  const length = assetByteLength(data);
+  if (length > maxBytes) throw new RangeError("Reference asset exceeds the per-asset byte limit");
+  const bytes = decodeBase64(data, length, maxBytes);
+  assertReferenceHash(assetId, bytes);
+  return { mime, bytes };
+}
 
 const snapshotSpriteSchema = spriteBaseSchema.extend({
   cels: z.array(snapshotCelSchema),
@@ -170,11 +184,7 @@ export function deserializeProject(text: string): Project {
   const decodedAssets =
     assets &&
     Object.fromEntries(
-      Object.entries(assets).map(([id, { mime, data }]) => {
-        const bytes = decodeBase64(data, assetByteLength(data), MAX_REFERENCE_ASSET_BYTES);
-        assertReferenceHash(id, bytes);
-        return [id, { mime, bytes }];
-      }),
+      Object.entries(assets).map(([id, asset]) => [id, deserializeReferenceAsset(id, asset)]),
     );
   const sprites = snapshot.sprites.map((sprite) => {
     const owners = new Map<string, Cel>();

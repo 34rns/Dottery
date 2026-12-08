@@ -6,6 +6,11 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: E2 reference commands and compositing
+
+- Registered eight undoable commands, compact reference/asset Patch1 updates, and pure fit, nearest/box/median, palette and grid helpers. The opt-in compositor exposes placements without modifying artwork or exports. Reviewed code and added five reproduced regressions for Undo budget, cover edges, known dimensions, asset cap and sparse palette sampling.
+- Final coverage: 2,304 tests in 106 files, 98.37% core lines; 59 focused tests, lint/typecheck, all five builds, exact 61 MCP schemas and built raw-AddReference/PNG/Undo interoperability pass. E3 is the next prompt.
+
 ## 2026-12-08: E1 reference model and native v2 migration
 
 - Implemented D-064 in core model/snapshot and native ZIP, with a bounded daemon PNG decoder. Genuine released `samples/courier.dottery` loads from v1; built CLI artwork bytes match E0. Visible references survive ordinary edits and Undo without affecting PNG, sheet, GIF or APNG exports.

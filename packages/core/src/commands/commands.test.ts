@@ -299,7 +299,20 @@ describe("commands and deterministic sparse patches", () => {
         },
       },
     ];
-    expect(Object.keys(registry).sort()).toEqual(inputs.map((input) => input.type).sort());
+    expect(Object.keys(registry).sort()).toEqual(
+      [
+        ...inputs.map((input) => input.type),
+        // The reference command fixtures live in reference.test.ts.
+        "AddReference",
+        "RemoveReference",
+        "SetReferenceTransform",
+        "SetReferenceOpacity",
+        "SetReferenceVisibility",
+        "LockReference",
+        "ReorderReferences",
+        "ReplaceReferenceAsset",
+      ].sort(),
+    );
     for (const input of inputs) {
       const command = registry[input.type as keyof typeof registry](input.params);
       const serialized = serializeCommand(command);

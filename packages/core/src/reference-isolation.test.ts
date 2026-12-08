@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { applyPatch, History, invertPatch } from "./commands/index.js";
 import { rootPatch } from "./commands/patch.js";
+import { composeWithReferences } from "./compositor/index.js";
 import {
   encodePng,
   exportApng,
@@ -19,6 +20,7 @@ import {
   createSprite,
   serializeProject,
 } from "./index.js";
+import { encodeBase64 } from "./model/base64.js";
 
 test("a reference survives command staging but leaves the actual pixels of every artwork export unchanged", () => {
   const palette = createPalette({ id: "palette" });
@@ -119,4 +121,52 @@ test("snapshot writer rejects reference bytes that no longer match their address
   if (!stored) throw new Error("Missing fixture asset");
   stored.bytes[0] = 5;
   expect(() => serializeProject(project)).toThrow(/hash mismatch/i);
+});
+
+test("command-backed references are visible only through explicit compose instructions", () => {
+  const palette = createPalette({ id: "palette" });
+  const sprite = createSprite({ id: "sprite", width: 1, height: 1, paletteId: palette.id });
+  const project = createProject({ palettes: [palette], sprites: [sprite] });
+  const png = encodePng({ width: 1, height: 1, data: new Uint8ClampedArray([220, 30, 110, 255]) });
+  const { assetId } = createReferenceAsset(png, "image/png");
+  const history = new History(project);
+  const unadorned = serializeProject(project);
+  history.execute({
+    type: "AddReference",
+    params: {
+      spriteId: sprite.id,
+      reference: {
+        id: "overlay",
+        name: "Overlay",
+        assetId,
+        x: -2,
+        y: 4,
+        scale: 0.5,
+        rotation: 90,
+        flipH: false,
+        flipV: true,
+        opacity: 50,
+        placement: "above",
+        visible: true,
+        locked: false,
+        sourceInfo: { width: 1, height: 1, mime: "image/png", hash: assetId },
+      },
+      asset: { mime: "image/png", encoding: "base64", data: encodeBase64(png) },
+    },
+  });
+  const active = project.sprites[0];
+  if (!active) throw new Error("Missing fixture sprite");
+  expect(composeWithReferences(active, 0).references).toEqual({ below: [], above: [], side: [] });
+  const result = composeWithReferences(active, 0, { includeReferences: true });
+  expect(result.references.above).toMatchObject([
+    { id: "overlay", x: -2, y: 4, scale: 0.5, rotation: 90 },
+  ]);
+  expect(result.art.data).toEqual(new Uint8ClampedArray(4));
+  expect(exportPng(project, sprite.id)).toEqual(
+    encodePng({ width: 1, height: 1, data: new Uint8ClampedArray(4) }),
+  );
+  history.undo();
+  expect(serializeProject(project)).toBe(unadorned);
+  history.redo();
+  expect(project.sprites[0]?.references?.map((reference) => reference.id)).toEqual(["overlay"]);
 });

@@ -16,6 +16,10 @@ Model and native ZIP versions advance from 1 to 2. Transport snapshots carry can
 
 The daemon's 128 MiB snapshot guard counts artwork, references and JSON/base64 overhead together. A document that fits the separate native or reference budgets can exceed the shared transport limit. A command that would make a shared snapshot too large rejects before creating a revision; the transport limit is unchanged.
 
+## E2 reference edits and rendering instructions
+
+The eight reference operations are registered structural commands. They validate IDs and source digests, reuse existing payloads, and remove affected bytes only when the last reference is gone. Undo/Redo use Patch1; per-digest changes keep unrelated source bytes out of history. The compositor's opt-in `composeWithReferences` returns regular art plus independent below/above/side instructions. Nearest, box and median sampling operate on owned RGBA data after the recorded quarter-turn and flips. Fitting and grid suggestions change no artwork or reference; consumers decide which command to apply. See [[MCP_TOOLS]] for the raw descriptor fields.
+
 ## P23 conversion and distribution
 
 Core reads Aseprite containers into a new validated RGBA project without Node or browser APIs. Indexed cels use the palette active in their frame; reuse exact linked buffers when converted data can be shared. `dottery import` performs local file I/O and uses the existing safe CLI output path. [[ASEPRITE]] describes supported data, bounds and explicit limits.

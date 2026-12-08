@@ -4,6 +4,7 @@ import { applyCanvasCommand } from "./canvas.js";
 import { applyCelCommand } from "./cel.js";
 import { applyFrameCommand } from "./frame.js";
 import { applyLayerCommand } from "./layer.js";
+import { applyReferenceCommand } from "./reference.js";
 import { parseStructureCommand, type StructureCommandData } from "./schemas.js";
 
 export { type StructureCommandData, structureParamSchemas } from "./schemas.js";
@@ -61,6 +62,16 @@ export function applyStructureCommand(project: Project, input: StructureCommandD
     case "ResizeCanvas":
     case "ScaleSprite":
       applyCanvasCommand(project, sprite, command);
+      break;
+    case "AddReference":
+    case "RemoveReference":
+    case "SetReferenceTransform":
+    case "SetReferenceOpacity":
+    case "SetReferenceVisibility":
+    case "LockReference":
+    case "ReorderReferences":
+    case "ReplaceReferenceAsset":
+      applyReferenceCommand(project, sprite, command);
       break;
   }
   projectSchema.parse(project);

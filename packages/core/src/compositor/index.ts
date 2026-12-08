@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RefImage } from "../model/reference.js";
 import {
   type BlendMode,
   type Cel,
@@ -549,6 +550,29 @@ export function composite(
   options?: CompositeOptions,
 ): RgbaBuffer {
   return new Compositor().composite(sprite, frameIndex, options);
+}
+
+/** Reference instructions are editor-only; callers skip entries whose visible flag is false. */
+export function composeWithReferences(
+  sprite: Sprite,
+  frameIndex: number,
+  options?: CompositeOptions & { includeReferences?: boolean },
+): { art: RgbaBuffer; references: Record<RefImage["placement"], RefImage[]> } {
+  if (options !== undefined) plainOptions(options);
+  const { includeReferences, ...artOptions } = options ?? {};
+  if (includeReferences !== undefined && typeof includeReferences !== "boolean")
+    throw new TypeError("includeReferences must be a boolean");
+  const art = composite(sprite, frameIndex, artOptions);
+  const references: Record<RefImage["placement"], RefImage[]> = { below: [], above: [], side: [] };
+  if (includeReferences) {
+    for (const reference of sprite.references ?? []) {
+      references[reference.placement].push({
+        ...reference,
+        sourceInfo: { ...reference.sourceInfo },
+      });
+    }
+  }
+  return { art, references };
 }
 
 export function compositeLayers(

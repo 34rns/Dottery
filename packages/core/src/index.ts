@@ -1,5 +1,6 @@
 export const version = "0.0.0";
 
+export { composeWithReferences } from "./compositor/index.js";
 export { cloneBuffer, cloneProject, cloneSprite } from "./model/clone.js";
 export {
   createCel,
@@ -74,3 +75,11 @@ export {
   projectSnapshotSchema,
   serializeProject,
 } from "./model/serialization.js";
+export {
+  extractReferencePalette,
+  fitReferenceToCanvas,
+  type PixelateReferenceOptions,
+  pixelateReference,
+  type ReferenceFitMode,
+  referenceGridSuggestion,
+} from "./references/index.js";
