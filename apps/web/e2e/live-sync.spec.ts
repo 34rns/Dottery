@@ -6,10 +6,11 @@ import {
   createLayer,
   createProject,
   createRgbaBuffer,
+  createSprite,
   deserializeProject,
   serializeProject,
 } from "@dottery/core";
-import { decodePng, encodePng } from "@dottery/core/formats";
+import { decodePng, encodeNative, encodePng } from "@dottery/core/formats";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -80,6 +81,102 @@ async function point(page: Page, x: number, y: number) {
     { x, y },
   );
 }
+
+test("a native file already loaded in the daemon opens as an explicitly approved shared copy", async ({
+  page,
+}) => {
+  const initial = createProject({ ...createDrawingTestProject(), id: "e9-shared-open" });
+  await request("/api/projects", { snapshot: serializeProject(initial) });
+  await page.goto(`/?beginner=1&daemon=${encodeURIComponent(daemon.url)}&project=${initial.id}`);
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  const file = page.waitForEvent("filechooser");
+  await page.getByText("File", { exact: true }).click();
+  await page.getByRole("button", { name: "Open project", exact: true }).click();
+  let copyPrompt = "";
+  page.once("dialog", async (dialog) => {
+    copyPrompt = dialog.message();
+    await dialog.accept();
+  });
+  await (await file).setFiles({
+    name: "duplicate.dottery",
+    mimeType: "application/zip",
+    buffer: Buffer.from(encodeNative(initial)),
+  });
+  await expect.poll(() => copyPrompt, { timeout: 3500 }).toMatch(/open.*as a copy/i);
+  await expect.poll(() => new URL(page.url()).searchParams.get("project")).not.toBe(initial.id);
+  const copyId = new URL(page.url()).searchParams.get("project");
+  if (!copyId) throw new Error("Missing copied shared project ID");
+  const original = await (await request(`/api/projects/${initial.id}`)).json();
+  const copied = await (await request(`/api/projects/${copyId}`)).json();
+  expect(original.revision).toBe(0);
+  expect(deserializeProject(copied.snapshot).sprites).toEqual(initial.sprites);
+  await page.reload();
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  expect(new URL(page.url()).searchParams.get("project")).toBe(copyId);
+});
+
+test("the shared tour advances after an acknowledged edit receives its resync snapshot", async ({
+  page,
+}) => {
+  const base = createDrawingTestProject();
+  const [source] = base.sprites;
+  if (!source) throw new Error("Missing tour sprite fixture");
+  const initial = createProject({
+    ...base,
+    id: "e9-tour-resync",
+    sprites: [
+      createSprite({
+        ...source,
+        width: 384,
+        height: 384,
+        cels: [
+          createCel({ layerId: "sample-layer", frameIndex: 0, buffer: createRgbaBuffer(384, 384) }),
+        ],
+      }),
+    ],
+  });
+  await request("/api/projects", { snapshot: serializeProject(initial) });
+  await page.addInitScript(() => {
+    const NativeSocket = window.WebSocket;
+    window.WebSocket = class extends NativeSocket {
+      override set onmessage(handler: WebSocket["onmessage"]) {
+        super.onmessage =
+          handler &&
+          ((event) => {
+            const message = JSON.parse(event.data);
+            if (message.type === "snapshot" && message.revision === 3)
+              window.setTimeout(() => handler.call(this, event), 450);
+            else handler.call(this, event);
+          });
+      }
+    };
+  });
+  await page.goto(
+    `/?beginner=1&daemon=${encodeURIComponent(daemon.url)}&project=${initial.id}&zoom=1`,
+  );
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  await page.getByText("Help", { exact: true }).click();
+  await page.getByRole("button", { name: "Take the tour", exact: true }).click();
+  const sample = await point(page, 190, 190);
+  await page.mouse.click(sample.x, sample.y);
+  await expect(page.getByText(/Step 2 of 7/i)).toBeVisible();
+  await page.getByLabel("Color hex", { exact: true }).fill("#ffffff");
+  await page.getByLabel("Color hex", { exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText(/Step 4 of 7/i)).toBeVisible();
+  await page.getByRole("button", { name: "Add image layer", exact: true }).click();
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  expect((await (await request(`/api/projects/${initial.id}`)).json()).revision).toBe(3);
+  await expect(page.getByText(/Step 5 of 7/i)).toBeVisible({ timeout: 3500 });
+});
 
 test("the open Inbox tray discovers a new file and adopts it through shared Undo", async ({
   page,

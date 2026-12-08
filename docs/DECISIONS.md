@@ -2,7 +2,7 @@
 name: dottery-decisions
 description: Numbered architectural decisions and explicit supersession rules
 tags: [dottery, decisions, architecture]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Decisions
 
@@ -366,3 +366,9 @@ Accepted on 2026-12-08 for E7. Preserve one committed patch and Undo label for e
 Accepted on 2026-12-08 for E8. The launcher starts the same loopback daemon in either mode. Headless needs no web assets or default browser; Watch serves production assets on a separately authorized loopback origin. Desktop availability or CI chooses the omitted mode. CLI references and Inbox use the same authenticated client and daemon limits as MCP.
 
 `run` expands bounded JSON values and loops into one validated core Batch and uses the existing codecs and exclusive CLI outputs. TypeScript default exports use Node's local module runtime with a five-second loading deadline. Detached mode preserves the input project file, while live mode stages results at the confirmed revision and submits a single conditional command. Live artwork and filesystem outputs cannot share a transaction; after an acknowledged commit, a failed output is reported as a post-commit failure instead of silently retrying the edit.
+
+## D-072: Beginner presentation and project opening
+
+Accepted on 2026-12-09 for E9. First-run editing defaults to Beginner. An explicit shared project link or restored document opens directly in the editor. A host-only loopback cookie stores only the Beginner UI choice, Welcome dismissal, text size and reduced-motion preference so they survive new launcher ports; local storage is the per-origin fallback. Help is the entry point for switching and replay. More reveals existing advanced controls. Templates build a new project with the selected starter palette and normal command-backed cels and guides. The tour recognizes real actions and advances shared edits after confirmation or resync.
+
+Native Open uses a bounded decoder worker and leaves the active document in place until its replacement is valid and ready. Replacing edited or restored standalone work requires confirmation. A shared duplicate ID can open as a copy only after approval, with a new ID and a reloadable project URL. Clear lossless loading remains subject to the daemon's existing project and transport limits.

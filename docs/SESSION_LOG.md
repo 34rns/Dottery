@@ -2,9 +2,15 @@
 name: dottery-session-log
 description: Newest-first session history with explicit verification boundaries
 tags: [dottery, sessions, continuity]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Session log
+
+## 2026-12-09: E9 Beginner mode
+
+- Added a default Beginner workspace, optional Pro mode, Welcome and template dialogs, native Open, the seven-step tour, animated hints, and drawing and MCP setup help. Main paths: `apps/web/src/beginner/`, `apps/web/src/App.tsx`, `apps/web/src/document/BackendGate.tsx`, and `apps/web/e2e/beginner.spec.ts`.
+- Independently reviewed the integration and reproduced four defects in Chromium: recovered work could be replaced with no confirmation, a duplicate shared native file did not offer a copy, a tour step was lost before its resync snapshot, and Pro preference was lost on a new loopback port. All four regressions passed after repair. The first root gate found two legacy Pro assertions using the new default; they now explicitly exercise Pro and a separate test asserts Beginner's default.
+- Final: `pnpm lint` (382 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,496 tests in 121 files; 98.34% core lines), `pnpm pack:local` (five builds), `node scripts/check-mcp-contract.mjs` (74 exact schemas/examples), and all 142 Chromium cases passed. Inspected actual Welcome and 375px wizard captures. A fresh Windows install passed E8's byte parity and checked Pro preference on a second launcher port. Other browser engines were not run; the existing Vite chunk warning remains. E10 is next.
 
 ## 2026-12-08: E8 headless and Watch launcher
 

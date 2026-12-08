@@ -64,6 +64,15 @@ test("committed app edits autosave a native file, restart restores fresh history
     ];
   });
   expect(pixel).toEqual([54, 90, 90, 255]);
+  let confirmation = "";
+  page.once("dialog", async (dialog) => {
+    confirmation = dialog.message();
+    await dialog.dismiss();
+  });
+  await page.getByText("File", { exact: true }).click();
+  await page.getByRole("button", { name: "Open project", exact: true }).click();
+  expect(confirmation).toContain("Replace this local project");
+  expect((await recovery(page))?.id).toBe(saved?.id);
   await page.reload();
   await page.setViewportSize({ width: 375, height: 801 });
   await expect(prompt).toBeVisible();

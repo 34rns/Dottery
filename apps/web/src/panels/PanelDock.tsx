@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 
 type DockPanel = { id: string; title: string; content: ReactNode };
-export function PanelDock({ panels }: { panels: DockPanel[] }) {
+export function PanelDock({ panels, simple = false }: { panels: DockPanel[]; simple?: boolean }) {
   const [order, setOrder] = useState(() => panels.map(({ id }) => id));
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -17,6 +17,7 @@ export function PanelDock({ panels }: { panels: DockPanel[] }) {
   return (
     <div className="panel-dock">
       {order.map((id, index) => {
+        if (simple && id !== "layers" && id !== "color") return null;
         const panel = panels.find((entry) => entry.id === id);
         if (!panel?.content) return null;
         const closed = collapsed.includes(id);

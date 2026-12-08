@@ -44,8 +44,15 @@ createRoot(container).render(
           {...(daemonUrl === undefined ? {} : { daemonUrl })}
           {...(projectId === undefined ? {} : { projectId })}
         >
-          {(store) => (
-            <App store={store} {...(testZoom === undefined ? {} : { initialZoom: testZoom })} />
+          {(store, replaceProject) => (
+            <App
+              store={store}
+              replaceProject={replaceProject}
+              protectInitialProject={recovered?.id === store.getState().project.id}
+              showWelcomeOnStart={!recovered && projectId === undefined}
+              {...(testOptions && !testOptions.has("beginner") ? { initialMode: "pro" } : {})}
+              {...(testZoom === undefined ? {} : { initialZoom: testZoom })}
+            />
           )}
         </BackendGate>
       )}

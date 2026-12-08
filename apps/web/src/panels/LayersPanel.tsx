@@ -290,6 +290,7 @@ function LayerSettings({
 }
 
 export function LayersPanel({
+  simple = false,
   sprite,
   palette,
   activeId,
@@ -339,6 +340,7 @@ export function LayersPanel({
           type="button"
           className="button"
           aria-label="Add image layer"
+          data-tour-action="layer"
           onClick={() => add("image")}
         >
           Add layer
@@ -347,6 +349,7 @@ export function LayersPanel({
           type="button"
           className="button"
           aria-label="Add group"
+          hidden={simple}
           onClick={() => add("group")}
         >
           Add group
@@ -360,7 +363,7 @@ export function LayersPanel({
             data-active={layer.id === activeId}
             data-watch-added={layer.id === watchLayerId ? "true" : undefined}
             style={{ paddingInlineStart: Math.min(depth, 6) * 12 }}
-            draggable
+            draggable={!simple}
             onDragStart={(event) => {
               dragging.current = { id: layer.id, spriteId: sprite.id, revision };
               event.dataTransfer.effectAllowed = "move";
@@ -432,6 +435,7 @@ export function LayersPanel({
               aria-pressed={layer.id === activeId}
               onClick={() => onSelect(layer.id)}
               onDoubleClick={() => {
+                if (simple) return;
                 onSelect(layer.id);
                 setRenameId(layer.id);
               }}
@@ -449,7 +453,7 @@ export function LayersPanel({
           </li>
         ))}
       </ul>
-      <div className="panel-actions layer-actions">
+      <div className="panel-actions layer-actions layer-advanced" hidden={simple}>
         <button
           type="button"
           className="button"
@@ -496,20 +500,21 @@ export function LayersPanel({
           Merge down
         </button>
       </div>
-      {active ? (
-        <LayerSettings
-          key={`${sprite.id}:${active.id}`}
-          sprite={sprite}
-          layer={active}
-          revision={revision}
-          renaming={renameId === active.id}
-          onRename={(open) => setRenameId(open ? active.id : null)}
-          perform={perform}
-        />
-      ) : (
-        <p className="field-hint">Select a layer to edit its properties.</p>
-      )}
-      <p className="field-hint">
+      {!simple &&
+        (active ? (
+          <LayerSettings
+            key={`${sprite.id}:${active.id}`}
+            sprite={sprite}
+            layer={active}
+            revision={revision}
+            renaming={renameId === active.id}
+            onRename={(open) => setRenameId(open ? active.id : null)}
+            perform={perform}
+          />
+        ) : (
+          <p className="field-hint">Select a layer to edit its properties.</p>
+        ))}
+      <p className="field-hint" hidden={simple}>
         Top layers appear first. Drag onto a row to reorder; use Up / Down or Parent for keyboard
         access. Previews show the active frame.
       </p>

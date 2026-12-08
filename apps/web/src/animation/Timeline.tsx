@@ -158,7 +158,9 @@ export function Timeline(props: TimelineProps) {
   const [tweenFrom, setTweenFrom] = useState("1");
   const [tweenTo, setTweenTo] = useState(String(sprite.frames.length));
   const durationDialog = useRef<HTMLDialogElement>(null);
-  const rows = layerRows(sprite, new Set());
+  const rows = layerRows(sprite, new Set()).filter(
+    ({ layer }) => !props.simple || layer.id === layerId,
+  );
   const cels = new Map(
     sprite.cels.map((cel) => [JSON.stringify([cel.layerId, cel.frameIndex]), cel]),
   );
@@ -249,6 +251,7 @@ export function Timeline(props: TimelineProps) {
       aria-label="Animation timeline"
       style={style}
       data-revision={revision}
+      data-timeline-simple={props.simple || undefined}
     >
       <div className="timeline-toolbar">
         <button
@@ -262,6 +265,7 @@ export function Timeline(props: TimelineProps) {
         <button
           type="button"
           aria-label={props.playing ? "Pause animation" : "Play animation"}
+          data-tour-action="play"
           aria-pressed={props.playing}
           onClick={props.onTogglePlay}
         >
@@ -283,7 +287,7 @@ export function Timeline(props: TimelineProps) {
           />
           Loop
         </label>
-        <label>
+        <label data-timeline-advanced>
           Speed
           <select
             aria-label="Playback speed"
@@ -297,7 +301,7 @@ export function Timeline(props: TimelineProps) {
             ))}
           </select>
         </label>
-        <label>
+        <label data-timeline-advanced>
           Playback tag
           <select
             aria-label="Playback tag"
@@ -316,7 +320,7 @@ export function Timeline(props: TimelineProps) {
           Frame {frameIndex + 1} / {sprite.frames.length} · {sprite.frames[frameIndex]?.durationMs}{" "}
           ms
         </output>
-        <label>
+        <label data-timeline-advanced>
           Zoom
           <input
             aria-label="Timeline zoom"
@@ -332,6 +336,7 @@ export function Timeline(props: TimelineProps) {
       <div className="timeline-toolbar timeline-frame-tools">
         <button
           type="button"
+          data-tour-action="frame"
           onClick={() => perform(() => newEmptyFrameAction(sprite, frameIndex + 1))}
         >
           New empty frame
@@ -342,6 +347,14 @@ export function Timeline(props: TimelineProps) {
         >
           New frame from copy
         </button>
+        {props.simple && imageLayer && !activeCel ? (
+          <button
+            type="button"
+            onClick={() => perform(() => newCelAction(sprite, layerId, frameIndex))}
+          >
+            Enable drawing in this frame
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={sprite.frames.length === 1}
@@ -351,6 +364,7 @@ export function Timeline(props: TimelineProps) {
         </button>
         <button
           type="button"
+          data-timeline-advanced
           disabled={frameIndex === 0}
           onClick={() => perform(() => moveFrameAction(sprite, frameIndex, frameIndex - 1))}
         >
@@ -358,16 +372,18 @@ export function Timeline(props: TimelineProps) {
         </button>
         <button
           type="button"
+          data-timeline-advanced
           disabled={frameIndex === sprite.frames.length - 1}
           onClick={() => perform(() => moveFrameAction(sprite, frameIndex, frameIndex + 1))}
         >
           Move frame later
         </button>
-        <button type="button" onClick={openDuration}>
+        <button type="button" data-timeline-advanced onClick={openDuration}>
           Set duration{selectedFrames.length > 1 ? ` (${selectedFrames.length} frames)` : ""}
         </button>
         <button
           type="button"
+          data-timeline-advanced
           disabled={sprite.frames.length < 2}
           onClick={() =>
             perform(() => {
@@ -380,6 +396,7 @@ export function Timeline(props: TimelineProps) {
         </button>
         <button
           type="button"
+          data-timeline-advanced
           disabled={sprite.frames.length < 3}
           onClick={() => perform(() => pingPongAction(sprite))}
         >

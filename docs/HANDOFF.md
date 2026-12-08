@@ -1,8 +1,8 @@
 ---
 name: dottery-handoff
-description: E8 verified; paused before E9 at the user's request
+description: E9 verified; E10 animation and sprite sheet maker next
 tags: [dottery, handoff, continuity]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Handoff
 
@@ -20,7 +20,11 @@ E6 `52e2625` is verified: 2,419 tests in 115 files, 98.34% core line coverage, l
 
 E7 live Watch mode is reviewed and verified: 2,461 tests in 117 files, 98.34% core lines, 132 Chromium cases, lint/typecheck/five builds and 74 exact MCP schemas. The Chromium/stdio flow proves intermediate drawing, Take over, history/Undo, Follow AI and final RGBA equality with the native PNG export. The rendered panel was inspected. Legacy sockets keep their original envelopes; no Patch1 or saved-document change.
 
-E8 headless mode is reviewed and verified. All 2,485 tests in 119 files passed (98.34% core lines), plus frozen install, lint, typecheck, all five builds via local packaging, and 74 exact MCP schemas/examples. The installed Windows tarball test matched PNG, sprite sheet, metadata and GIF bytes with and without the production Chromium editor, checked the same MCP export, and exercised TypeScript, Inbox and reference intake. The CI example ran locally. E8 is the last authorized prompt for this run; E9 Beginner mode has not started and awaits the user's authorization. When authorized, read the exact E9 section in [[EXTENSION_PROMPT_PACK]], preserve normal Pro paths and verify the fresh-profile tour and PNG download before E10.
+E8 `66ba622` is verified: 2,485 tests, 98.34% core lines, frozen install, lint/typecheck/five builds, 74 MCP schemas, installed Headless/Watch byte parity and a local CI example run.
+
+E9 Beginner mode is reviewed and verified: 2,496 tests in 121 files (98.34% core lines), 142 Chromium cases, lint/typecheck/five builds, 74 exact MCP schemas and the installed Windows tarball. Chromium verified the full fresh-profile tour through PNG download, native and reference intake, the 375px wizard, safe recovery/shared copies, and confirmed tour progress after resync. The installed smoke also changed launcher port and checked that Pro mode persisted; E8 output parity remains byte-exact.
+
+E10 is next, the animation and sprite sheet maker prompt in [[EXTENSION_PROMPT_PACK]]. It has not started in this run. Continue from the verified E9 commit on `dottery-extension`. Extend the new-animation wizard, use existing integer core commands and sheet codecs, and verify deterministic preset frames, engine export metadata, reference-sheet ordering, and the normal Pro/Beginner browser entry points before advancing further.
 
 ## Published product baseline
 

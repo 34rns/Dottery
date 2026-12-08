@@ -6,8 +6,8 @@ import { App } from "./App.js";
 import { createDrawingTestProject } from "./demo.js";
 import { createStandaloneStore } from "./document/store.js";
 
-test("the editor exposes its workspace, navigation, view settings and status", () => {
-  const html = renderToStaticMarkup(createElement(App));
+test("the Pro editor exposes its workspace, navigation, view settings and status", () => {
+  const html = renderToStaticMarkup(createElement(App, { initialMode: "pro" }));
   expect(html).toContain(">Dottery</h1>");
   for (const name of ["Application menu", "Tools", "Canvas workspace", "View settings", "Timeline"])
     expect(html).toContain(`aria-label="${name}"`);
@@ -17,8 +17,8 @@ test("the editor exposes its workspace, navigation, view settings and status", (
   expect(html).toContain("Guide grid");
 });
 
-test("drawing, selection and transform controls are available", () => {
-  const html = renderToStaticMarkup(createElement(App));
+test("the Pro editor exposes drawing, selection and transform controls", () => {
+  const html = renderToStaticMarkup(createElement(App, { initialMode: "pro" }));
   expect(html).toMatch(/<button(?=[^>]*aria-label="Pencil")(?![^>]*disabled="")[^>]*>/);
   expect(html).toMatch(/<button(?=[^>]*aria-label="Pan")(?=[^>]*aria-pressed="true")[^>]*>/);
   expect(html).toMatch(/<button(?=[^>]*aria-label="Rectangle select")(?![^>]*disabled="")[^>]*>/);
@@ -42,6 +42,13 @@ test("drawing, selection and transform controls are available", () => {
   ])
     expect(html).toContain(`aria-label="${name}"`);
   expect(html).not.toContain(">View only<");
+});
+
+test("the editor defaults to Beginner and hides advanced tools in the simple workspace", () => {
+  const html = renderToStaticMarkup(createElement(App));
+  expect(html.includes('data-editor-mode="beginner"')).toBe(true);
+  expect(html.includes('aria-label="Pencil"')).toBe(true);
+  expect(html.includes('aria-label="Gradient"')).toBe(false);
 });
 
 test("an empty project has a useful view-only empty state", () => {

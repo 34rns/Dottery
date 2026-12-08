@@ -1,5 +1,5 @@
 import { createProject, generateId, type Project, serializeProject } from "@dottery/core";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createDemoProject } from "../demo.js";
 import {
   boundedId,
@@ -10,6 +10,7 @@ import {
   MAX_TRANSPORT_BYTES,
   parseProjectList,
   parseServerMessage,
+  SharedProjectExistsError,
   snapshotProject,
 } from "./protocol.js";
 import {
@@ -23,7 +24,10 @@ export interface BackendGateProps {
   project?: Project;
   daemonUrl?: string;
   projectId?: string;
-  children: (store: DocumentStore) => ReactNode;
+  children: (
+    store: DocumentStore,
+    replaceProject: (project: Project) => Promise<void>,
+  ) => ReactNode;
 }
 
 type ProjectSummary = ReturnType<typeof parseProjectList>[number];
@@ -31,7 +35,7 @@ type GateState =
   | { kind: "loading" }
   | { kind: "choice"; base: string; projects: ProjectSummary[] }
   | { kind: "error"; message: string }
-  | { kind: "ready"; store: DocumentStore };
+  | { kind: "ready"; store: DocumentStore; instance: number };
 type Operation = { controller: AbortController; stores: Set<DocumentStore>; busy: boolean };
 class DaemonUnavailable extends Error {}
 
@@ -57,6 +61,7 @@ async function requestJson(base: string, signal: AbortSignal, snapshot?: string)
     } catch (cause) {
       throw new DaemonUnavailable(errorMessage(cause));
     }
+    if (snapshot !== undefined && response.status === 409) throw new SharedProjectExistsError();
     if (!response.ok) throw new Error(`The local daemon returned HTTP ${response.status}.`);
     if (!response.body) throw new Error("The local daemon returned an empty response.");
     const limit = snapshot === undefined ? MAX_COMMAND_BYTES : MAX_TRANSPORT_BYTES;
@@ -95,6 +100,7 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const operation = useRef<Operation | null>(null);
+  const instance = useRef(0);
   const first = useRef<HTMLButtonElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   const title = useId();
@@ -105,7 +111,7 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
       return;
     }
     current.stores.add(store);
-    setState({ kind: "ready", store });
+    setState({ kind: "ready", store, instance: instance.current++ });
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: accept only uses stable setters; Retry deliberately reinitializes the backend.
@@ -207,7 +213,47 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
     accept(createStandaloneStore(project ?? createDemoProject()), current);
   }
 
-  if (state.kind === "ready") return children(state.store);
+  async function replaceProject(next: Project): Promise<void> {
+    const current = operation.current;
+    if (!current || current.controller.signal.aborted || current.busy || state.kind !== "ready")
+      throw new Error("Wait for the editor to finish opening its project.");
+    const previous = state.store;
+    const document = previous.getState();
+    if (document.status !== "ready" || document.pending)
+      throw new Error("Wait for the current project to finish syncing.");
+    current.busy = true;
+    try {
+      let nextStore: DocumentStore;
+      if (document.mode === "standalone") nextStore = createStandaloneStore(next);
+      else {
+        const base = daemonBaseUrl(daemonUrl ?? DEFAULT_DAEMON_URL);
+        const signal = current.controller.signal;
+        const response = parseServerMessage(
+          await requestJson(base, signal, serializeProject(next)),
+        );
+        if (response.type !== "snapshot") throw new Error("Expected a new shared project.");
+        snapshotProject(response, next.id);
+        nextStore = await connectDaemonStoreWithSignal(base, next.id, signal);
+      }
+      if (current.controller.signal.aborted) {
+        nextStore.close();
+        return;
+      }
+      accept(nextStore, current);
+      current.stores.delete(previous);
+      previous.close();
+      if (document.mode === "daemon") {
+        const url = new URL(window.location.href);
+        url.searchParams.set("project", next.id);
+        window.history.replaceState(window.history.state, "", url);
+      }
+    } finally {
+      current.busy = false;
+    }
+  }
+
+  if (state.kind === "ready")
+    return <Fragment key={state.instance}>{children(state.store, replaceProject)}</Fragment>;
   if (state.kind === "loading")
     return (
       <p className="backend-loading" role="status">

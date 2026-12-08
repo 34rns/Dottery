@@ -3,6 +3,7 @@ import type { PanelCommand } from "../panels/types.js";
 
 export type TimelineProps = {
   sprite: Sprite;
+  simple?: boolean;
   frameIndex: number;
   layerId: string;
   revision: number;

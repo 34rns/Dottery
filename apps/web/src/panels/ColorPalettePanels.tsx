@@ -178,6 +178,7 @@ function HexField({
         <input
           id={id}
           aria-label={label}
+          data-tour-action={label === "Color hex" ? "color" : undefined}
           value={draft}
           maxLength={9}
           spellCheck={false}
@@ -255,7 +256,7 @@ function ColorEditor({
           onCommit(next);
         }}
       />
-      <fieldset className="panel-grid" aria-label="HSV picker">
+      <fieldset className="panel-grid color-advanced" aria-label="HSV picker">
         <legend>HSV picker</legend>
         <ChannelControl
           label="Hue"
@@ -282,7 +283,7 @@ function ColorEditor({
           onCommit={commit}
         />
       </fieldset>
-      <fieldset className="panel-grid" aria-label="RGBA channels">
+      <fieldset className="panel-grid color-advanced" aria-label="RGBA channels">
         <legend>RGBA</legend>
         {(
           [
@@ -308,6 +309,7 @@ function ColorEditor({
 }
 
 export function ColorPanel({
+  simple = false,
   primary,
   secondary,
   recent,
@@ -354,6 +356,26 @@ export function ColorPanel({
         onCommit={(next) => onColor(next, secondarySlot)}
         error={error}
       />
+      {simple ? (
+        <fieldset className="palette-grid beginner-swatches" aria-label="Palette colors">
+          <legend>{palette.name}</legend>
+          {palette.colors.map((entry, index) => {
+            const hex = rgbaToHex(plainRgba(entry));
+            return (
+              <button
+                key={index}
+                type="button"
+                className="palette-swatch"
+                aria-label={`Use color ${entry.name ?? hex}`}
+                aria-pressed={hex === rgbaToHex(plainRgba(color))}
+                title={`${entry.name ? `${entry.name} · ` : ""}${hex}`}
+                style={{ backgroundColor: hex }}
+                onClick={() => onColor(entry, secondarySlot)}
+              />
+            );
+          })}
+        </fieldset>
+      ) : null}
       <h4>Recent colors</h4>
       <fieldset className="palette-grid" aria-label="Recent colors">
         {recentColors(recent).map((entry) => (
@@ -373,8 +395,8 @@ export function ColorPanel({
         ))}
       </fieldset>
       {recent.length === 0 ? <p className="field-hint">Chosen colors appear here.</p> : null}
-      <h4>Color ramp</h4>
-      <div className="panel-grid">
+      <h4 className="color-advanced">Color ramp</h4>
+      <div className="panel-grid color-advanced">
         <label className="select-field form-field">
           Ramp length
           <input
@@ -401,7 +423,7 @@ export function ColorPanel({
           </select>
         </label>
       </div>
-      <fieldset className="palette-grid" aria-label="Ramp preview">
+      <fieldset className="palette-grid color-advanced" aria-label="Ramp preview">
         {ramp.map((entry, index) => (
           <button
             key={index}
@@ -416,6 +438,7 @@ export function ColorPanel({
       </fieldset>
       <button
         type="button"
+        className="color-advanced"
         disabled={!validRamp || palette.colors.length + count > 256}
         onClick={() => {
           try {
@@ -427,7 +450,7 @@ export function ColorPanel({
       >
         Add ramp to palette
       </button>
-      <p className="field-hint">
+      <p className="field-hint color-advanced">
         {!validRamp
           ? "Use a ramp length from 1 to 256."
           : `${count} shades · ${256 - palette.colors.length} palette slots available.`}

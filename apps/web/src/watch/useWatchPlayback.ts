@@ -10,7 +10,7 @@ export {
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
-export function useWatchPlayback(input: WatchPlaybackInput) {
+export function useWatchPlayback(input: WatchPlaybackInput, preferReducedMotion = false) {
   const [queue] = useState(() => new PlaybackQueue());
   const [view, setView] = useState(() => queue.getSnapshot());
   const clock = useRef<{ request: number } | null>(null);
@@ -64,7 +64,7 @@ export function useWatchPlayback(input: WatchPlaybackInput) {
     present(
       queue.update(
         { spriteId, frameIndex, revision, image, ready, origin, hint, speed, pixelsPerSecond },
-        reducedMotion,
+        reducedMotion || preferReducedMotion,
       ),
     );
   }, [
@@ -80,6 +80,7 @@ export function useWatchPlayback(input: WatchPlaybackInput) {
     speed,
     pixelsPerSecond,
     reducedMotion,
+    preferReducedMotion,
   ]);
 
   const togglePause = useCallback(() => present(queue.togglePause()), [present, queue]);

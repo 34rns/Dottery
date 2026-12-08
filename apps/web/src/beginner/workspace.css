@@ -1,0 +1,58 @@
+.editor-shell[data-editor-mode="beginner"]
+  :is(.application-menu, .view-inspector, .timeline-panel, .timeline-heading, .status-bar) {
+  font-size: calc(13px * var(--beginner-text-scale, 1));
+}
+
+.editor-shell[data-editor-mode="beginner"]
+  :is(
+    .menu-content button,
+    .dock-panel-heading button,
+    .panel-section input,
+    .panel-section select,
+    .timeline-toolbar button
+  ) {
+  font-size: inherit;
+}
+
+.editor-shell[data-beginner-simple] .beginner-more {
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.beginner-more[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.editor-shell[data-beginner-simple]
+  :is(
+    .timeline-height-control,
+    .timeline-panel .timeline-settings,
+    .timeline-panel .timeline-cel-tools,
+    .timeline-panel .timeline-tags,
+    .timeline-panel .timeline-frame-drag
+  ) {
+  display: none;
+}
+
+.timeline-panel[data-timeline-simple] [data-timeline-advanced] {
+  display: none;
+}
+
+.editor-shell[data-beginner-simple] .dock-panel-heading :is(button:not(:first-child), .panel-size),
+.editor-shell[data-beginner-simple] .color-advanced {
+  display: none;
+}
+
+.editor-shell[data-reduced-motion] .layer-row[data-watch-added="true"] {
+  animation: none;
+}
+
+.beginner-swatches {
+  max-height: 140px;
+  overflow: auto;
+}
+
+.editor-shell[data-beginner-simple] .layer-advanced {
+  display: none;
+}

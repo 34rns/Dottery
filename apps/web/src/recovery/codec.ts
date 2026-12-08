@@ -76,6 +76,12 @@ export function decodeRecoveryRecord(value: unknown, signal?: AbortSignal): Prom
   return nativeJob<Project>({ kind: "decode", file: record.file }, signal);
 }
 
+export function decodeProjectFile(file: Blob, signal?: AbortSignal): Promise<Project> {
+  if (file.size === 0 || file.size > 128 * 1024 * 1024)
+    return Promise.reject(new Error("Choose a nonempty Dottery project up to 128 MiB."));
+  return nativeJob<Project>({ kind: "decode", file }, signal);
+}
+
 export function recoveryError(cause: unknown): string {
   return (cause instanceof Error ? cause.message : "Unknown storage error.").slice(0, 1000);
 }

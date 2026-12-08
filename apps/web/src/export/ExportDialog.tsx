@@ -10,6 +10,7 @@ export type ExportDialogProps = {
   spriteId: string;
   frameIndex: number;
   revision: number;
+  onPngDownload?: () => void;
   onClose: () => void;
 };
 type NumericField = "scale" | "padding" | "columns" | "spacing";
@@ -157,6 +158,7 @@ export function ExportDialog(props: ExportDialogProps) {
         anchor.href = (links[0] as Download).url;
         anchor.download = (links[0] as Download).filename;
         anchor.click();
+        if (draft.format === "png") props.onPngDownload?.();
       }
     } catch (cause) {
       for (const link of links) URL.revokeObjectURL(link.url);

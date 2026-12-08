@@ -67,6 +67,7 @@ export type CanvasViewProps = {
   watchCursor?: WatchCursor | null;
   initialZoom?: number;
   pixelGrid: boolean;
+  reducedMotion?: boolean;
   colors?: CanvasColors;
   guide: GuideGrid;
   tool?: Tool | null;
@@ -126,6 +127,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     watchCursor,
     initialZoom,
     pixelGrid,
+    reducedMotion,
     colors,
     guide,
     tool,
@@ -511,14 +513,16 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
               ? { ...selected, reference: { ...selected.reference, ...draft } }
               : selected;
           const references = current.current.references;
-          const reducedMotion = host.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          const reduce =
+            current.current.reducedMotion ||
+            host.matchMedia("(prefers-reduced-motion: reduce)").matches;
           renderer.paint(view, {
             pixelGrid: current.current.pixelGrid,
             ...(current.current.colors ? { colors: current.current.colors } : {}),
             guide: current.current.guide,
             hover,
             ...overlay,
-            antsPhase: reducedMotion ? 0 : Math.floor(timestamp / 120) % 8,
+            antsPhase: reduce ? 0 : Math.floor(timestamp / 120) % 8,
             references:
               draft && referencePreview
                 ? references?.map((entry) => (entry === selected ? referencePreview : entry))
@@ -533,7 +537,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
           showWatchCursor();
           if (
             overlay?.selection &&
-            !reducedMotion &&
+            !reduce &&
             document.visibilityState !== "hidden" &&
             antsTimer === null
           )
@@ -1079,6 +1083,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       watchCursor,
       initialZoom,
       pixelGrid,
+      reducedMotion,
       colors,
       guide,
       tool,
@@ -1100,6 +1105,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     watchCursor,
     initialZoom,
     pixelGrid,
+    reducedMotion,
     colors,
     guide,
     tool,
@@ -1126,6 +1132,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
             : "ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 1 Space"
         }
         data-testid="sprite-canvas"
+        data-tour-action="draw"
         data-zoom={1}
         data-pixel-scale={1}
         data-origin-x={0}

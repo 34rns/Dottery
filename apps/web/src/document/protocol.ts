@@ -12,6 +12,12 @@ export const MAX_TRANSPORT_BYTES = 128 * 1024 * 1024;
 export const MAX_COMMAND_BYTES = 1024 * 1024;
 export const DEFAULT_DAEMON_URL = "http://127.0.0.1:7433";
 
+export class SharedProjectExistsError extends Error {
+  constructor() {
+    super("A project with this ID is already open in the daemon.");
+  }
+}
+
 export function daemonBaseUrl(input: string): string {
   const url = new URL(input);
   if (!/^(http:|ws:)$/.test(url.protocol))

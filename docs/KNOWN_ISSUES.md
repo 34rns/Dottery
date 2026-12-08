@@ -2,7 +2,7 @@
 name: dottery-known-issues
 description: Verified limitations, blockers, and explicitly tracked follow-up work
 tags: [dottery, issues, verification]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Known issues
 
@@ -10,7 +10,7 @@ updated: 2026-12-08
 
 | ID | State | Limitation and impact | Next action / resolution evidence |
 | --- | --- | --- | --- |
-| KI-061 | Open | The packaged UI uses an ephemeral browser origin, so standalone storage may not be visible after a launcher restart. Shared daemon state also does not autosave to disk. | Use explicit native saves; B02 tracks stable origin and shared recovery/settings. |
+| KI-061 | Open | The packaged UI uses an ephemeral browser origin, so standalone recovery and origin-scoped browser settings can be unavailable after a launcher restart. Shared daemon state does not autosave to disk. | Use explicit native saves; B02 tracks stable origin and shared recovery/settings. E9's Beginner preferences use a host-only loopback cookie when available, which is independent of port. |
 | KI-060 | Documented import boundary | Aseprite tilemaps, special cel geometry/z-order, some blends/tag modes and format-specific metadata cannot be represented by the current importer. | See [[ASEPRITE]] for rejection, conversion, and fallback behavior. Keep the original file. |
 | KI-059 | Resolved in P22 test infrastructure | The live-sync suite assumed a machine-local temporary subdirectory existed; coverage could time out while validating two 22 MB base64 fixtures. | Create the daemon fixture directly under the OS temp directory. Give the existing size test a scoped 20-second budget; its byte-limit and invalid-encoding assertions remain unchanged. |
 | KI-057 | Resolved in P21 | Percent-encoded palette resource IDs could select a literal percent name instead. | A collision regression verifies exact one-pass decoding for distinct sprite IDs. |

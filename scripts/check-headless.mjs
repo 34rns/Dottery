@@ -133,6 +133,7 @@ try {
     ]);
     const line = await launch(mode, source, config, folder);
     let page;
+    let changedEditorMode = false;
     let url;
     if (mode === "--watch") {
       assert.match(line, /^Dottery: http:/);
@@ -144,6 +145,11 @@ try {
         .getByRole("status", { name: "Document connection" })
         .getByText("Shared document")
         .waitFor();
+      if ((await page.locator(".editor-shell").getAttribute("data-editor-mode")) === "beginner") {
+        await page.getByText("Help", { exact: true }).click();
+        await page.getByRole("button", { name: "Switch to Pro mode", exact: true }).click();
+        changedEditorMode = true;
+      }
       await page.getByLabel("Pixel grid", { exact: true }).uncheck();
     } else {
       assert.match(line, /^Dottery daemon: http:/);
@@ -201,6 +207,15 @@ try {
         ).data;
         return color[0] === 255 && color[1] === 0 && color[2] === 0 && color[3] === 255;
       });
+      if (changedEditorMode) {
+        const original = new URL(page.url());
+        const relaunched = await launch("--watch", source, config, folder);
+        assert.match(relaunched, /^Dottery: http:/);
+        const reopened = new URL(relaunched.slice("Dottery: ".length));
+        assert.notEqual(original.origin, reopened.origin);
+        await page.goto(reopened.href);
+        await page.locator('.editor-shell[data-editor-mode="pro"]').waitFor();
+      }
       await page.close();
     }
     hashes.push(

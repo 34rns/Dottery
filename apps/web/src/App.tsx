@@ -1,5 +1,7 @@
 import {
+  createProject,
   extractReferencePalette,
+  generateId,
   type Project,
   type RGBA,
   type referenceGridSuggestion,
@@ -26,10 +28,23 @@ import { renderOnion } from "./animation/onion.js";
 import { Timeline } from "./animation/Timeline.js";
 import type { OnionSettings } from "./animation/types.js";
 import { usePlayback } from "./animation/usePlayback.js";
+import { BeginnerHelp } from "./beginner/BeginnerHelp.js";
+import {
+  type BeginnerPreferences,
+  type EditorMode,
+  loadBeginnerPreferences,
+  saveBeginnerPreferences,
+} from "./beginner/preferences.js";
+import { SpriteWizard } from "./beginner/SpriteWizard.js";
+import { createStarterProject, type WizardOptions } from "./beginner/starter.js";
+import { ToolHint } from "./beginner/ToolHint.js";
+import { BeginnerTour, type TourAction, useBeginnerTour } from "./beginner/Tour.js";
+import { Welcome, type WelcomeAction } from "./beginner/Welcome.js";
 import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/CanvasView.js";
 import { EditorCompositor } from "./canvas/composite.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
+import { SharedProjectExistsError } from "./document/protocol.js";
 import { createStandaloneStore, type DocumentStore } from "./document/store.js";
 import { ExportDialog } from "./export/ExportDialog.js";
 import { downloadNativeProject, newSpriteAction } from "./files/actions.js";
@@ -48,6 +63,7 @@ import {
   WatchPanel,
   type WatchPreferences,
 } from "./panels/WatchPanel.js";
+import { decodeProjectFile } from "./recovery/codec.js";
 import { useRecoveryAutosave } from "./recovery/useRecoveryAutosave.js";
 import { InboxDialog } from "./reference/InboxDialog.js";
 import {
@@ -78,22 +94,80 @@ import { createDrawingTool } from "./tools/drawing.js";
 import type { Tool, ToolSettings } from "./tools/types.js";
 import { useWatchPlayback, type WatchActivity } from "./watch/useWatchPlayback.js";
 import "./settings-theme.css";
+import "./beginner/workspace.css";
 
-type AppProps = { project?: Project; initialZoom?: number; store?: DocumentStore };
-type FileDialog = "export" | "settings" | "new" | "inbox";
+type AppProps = {
+  project?: Project;
+  initialZoom?: number;
+  store?: DocumentStore;
+  initialMode?: EditorMode;
+  showWelcomeOnStart?: boolean;
+  protectInitialProject?: boolean;
+  replaceProject?: (project: Project) => Promise<void>;
+};
+type FileDialog = "export" | "settings" | "new" | "inbox" | "drawing-help";
 const GUIDE: GuideGrid = { enabled: false, spacingX: 8, spacingY: 8, offsetX: 0, offsetY: 0 };
 
 function colorHex(color: NonNullable<CanvasStatus["color"]>): string {
   return `#${[color.r, color.g, color.b, color.a].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
 
-export function App({ project: initialProject, initialZoom, store: suppliedStore }: AppProps) {
+function tourEditAction(command: CommandData): TourAction | undefined {
+  if (command.type === "Batch") {
+    for (const item of command.params.commands) {
+      const action = tourEditAction(item);
+      if (action) return action;
+    }
+    return;
+  }
+  if (command.type === "AddLayer") return "layer";
+  if (command.type === "AddFrame" || command.type === "DuplicateFrame") return "frame";
+  if (
+    command.type === "SetPixels" ||
+    command.type === "DrawLine" ||
+    command.type === "DrawRect" ||
+    command.type === "DrawEllipse" ||
+    command.type === "FloodFill"
+  )
+    return "draw";
+}
+
+export function App({
+  project: initialProject,
+  initialZoom,
+  store: suppliedStore,
+  initialMode,
+  showWelcomeOnStart = false,
+  protectInitialProject = false,
+  replaceProject,
+}: AppProps) {
   const [initialStore] = useState(
     () => suppliedStore ?? createStandaloneStore(initialProject ?? createDemoProject()),
   );
   const store = suppliedStore ?? initialStore;
   const document = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const { project, revision, history, lastPatch } = document;
+  const [beginner, setBeginner] = useState(() => loadBeginnerPreferences(initialMode));
+  const [welcomeOpen, setWelcomeOpen] = useState(
+    () => showWelcomeOnStart && beginner.mode === "beginner" && !beginner.welcomeSeen,
+  );
+  const [wizard, setWizard] = useState<"image" | "animation" | null>(null);
+  const [more, setMore] = useState(false);
+  const [openingNative, setOpeningNative] = useState(false);
+  const nativeInput = useRef<HTMLInputElement>(null);
+  const nativeJob = useRef<AbortController | null>(null);
+  useEffect(() => () => nativeJob.current?.abort(), []);
+  const simple = beginner.mode === "beginner" && !more;
+  const tour = useBeginnerTour();
+  const tourSignal = tour.signal;
+  const pendingTour = useRef<{ action: TourAction; revision: number } | null>(null);
+  useLayoutEffect(() => {
+    const entry = pendingTour.current;
+    if (!entry || document.pending || document.status !== "ready") return;
+    pendingTour.current = null;
+    if (!document.error && document.origin === "user" && revision > entry.revision)
+      tourSignal(entry.action);
+  }, [document.pending, document.status, document.error, document.origin, revision, tourSignal]);
   const [watchPreferences, setWatchPreferences] = useState(loadWatchPreferences);
   const watchCanvasLocked = useRef(false);
   const skipWatch = useRef<() => void>(() => {});
@@ -200,7 +274,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   const [settings, setSettings] = useState<ToolSettings>(() => {
     const palette = project.palettes.find((item) => item.id === project.sprites[0]?.paletteId);
     return {
-      name: "pan",
+      name: beginner.mode === "beginner" ? "pencil" : "pan",
       size: 1,
       shape: "square",
       pixelPerfect: false,
@@ -320,15 +394,26 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     if (!targetRef.current) throw new Error("Choose an image cel before editing");
     return { ...targetRef.current };
   }, []);
+  const trackTourEdit = useCallback(
+    (action: TourAction | undefined, before: number) => {
+      if (!action) return;
+      const after = store.getState();
+      if (after.revision > before) tourSignal(action);
+      else if (after.pending) pendingTour.current = { action, revision: before };
+    },
+    [store, tourSignal],
+  );
   const commit = useCallback(
     (command: CommandData, label: string) => {
       pausePlayback.current();
       skipWatch.current();
+      const before = store.getState().revision;
       store.execute(command, label);
+      trackTourEdit(tourEditAction(command), before);
       actionVersion.current++;
       setEditError(null);
     },
-    [store],
+    [store, trackTourEdit],
   );
   const changed = useCallback(() => {
     actionVersion.current++;
@@ -404,11 +489,15 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     onError: setEditError,
   });
   pausePlayback.current = playback.pause;
-  const pick = useCallback((color: RGBA, secondary: boolean) => {
-    const owned = plainRgba(color);
-    setSettings((previous) => ({ ...previous, [secondary ? "secondary" : "primary"]: owned }));
-    setRecent((previous) => recentColors([owned, ...previous]));
-  }, []);
+  const pick = useCallback(
+    (color: RGBA, secondary: boolean) => {
+      const owned = plainRgba(color);
+      setSettings((previous) => ({ ...previous, [secondary ? "secondary" : "primary"]: owned }));
+      setRecent((previous) => recentColors([owned, ...previous]));
+      tourSignal("color");
+    },
+    [tourSignal],
+  );
   const selectCell = (layerId: string, index: number) => {
     playback.pause();
     toolRef.current?.cancel();
@@ -709,8 +798,10 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
       tool?.cancel();
       editor.cancel();
       try {
+        const before = store.getState().revision;
         if (redo) store.redo();
         else store.undo();
+        if (!redo) trackTourEdit("undo", before);
         actionVersion.current++;
         editor.select(null);
         setEditError(null);
@@ -718,7 +809,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         setEditError(error instanceof Error ? error.message : "Could not change history");
       }
     },
-    [tool, store, editor],
+    [tool, store, editor, trackTourEdit],
   );
   const compositeCache = useRef<{
     revision: number;
@@ -749,17 +840,20 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
       };
     }
   }, [project, revision, sprite, frameIndex, compositor, lastPatch]);
-  const watch = useWatchPlayback({
-    spriteId: sprite?.id,
-    frameIndex,
-    revision,
-    image: rendered.image,
-    ready: document.watchSupported === true && document.status === "ready",
-    origin: document.origin,
-    hint: document.watchHint,
-    speed: watchPreferences.speed,
-    pixelsPerSecond: watchPreferences.pixelsPerSecond,
-  });
+  const watch = useWatchPlayback(
+    {
+      spriteId: sprite?.id,
+      frameIndex,
+      revision,
+      image: rendered.image,
+      ready: document.watchSupported === true && document.status === "ready",
+      origin: document.origin,
+      hint: document.watchHint,
+      speed: watchPreferences.speed,
+      pixelsPerSecond: watchPreferences.pixelsPerSecond,
+    },
+    beginner.reducedMotion,
+  );
   skipWatch.current = watch.skip;
   watchCanvasLocked.current = watch.active && watchPreferences.lockCanvas;
   const followX = watch.cursor?.x;
@@ -1024,6 +1118,133 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     }
   }, [project, editor]);
   useEffect(() => {
+    if (playback.playing) tourSignal("play");
+  }, [playback.playing, tourSignal]);
+
+  function updateBeginner(next: BeginnerPreferences) {
+    setBeginner(next);
+    try {
+      saveBeginnerPreferences(next);
+    } catch {
+      setPreferenceError("Could not save Beginner settings.");
+    }
+  }
+
+  function closeWelcome() {
+    setWelcomeOpen(false);
+    if (!beginner.welcomeSeen) updateBeginner({ ...beginner, welcomeSeen: true });
+  }
+
+  function simplifyTools() {
+    toolRef.current?.cancel();
+    setStampMode(false);
+    if (selectionTool !== "select-rect" && selectionTool !== "move") setSelectionTool(null);
+    if (settings.name === "gradient" || settings.name === "pan")
+      setSettings((value) => ({ ...value, name: "pencil" }));
+  }
+
+  function switchMode(mode: EditorMode) {
+    updateBeginner({ ...beginner, mode, welcomeSeen: true });
+    setWelcomeOpen(false);
+    if (mode === "beginner") {
+      simplifyTools();
+      setMore(false);
+      setPanelsHidden(false);
+    }
+  }
+
+  function startTour() {
+    closeWelcome();
+    setPanelsHidden(false);
+    pausePlayback.current();
+    toolRef.current?.cancel();
+    tour.start();
+  }
+
+  function canReplaceProject(): boolean {
+    if (!replaceProject || !editable || nativeJob.current) return false;
+    return (
+      document.mode !== "standalone" ||
+      (revision === 0 && !protectInitialProject) ||
+      window.confirm(
+        "Replace this local project? Download a .dottery copy first if you want to keep the current work.",
+      )
+    );
+  }
+
+  function pickNativeProject() {
+    if (!canReplaceProject()) return;
+    closeWelcome();
+    nativeInput.current?.click();
+  }
+
+  async function openNative(file: File) {
+    if (!replaceProject || nativeJob.current) return;
+    const controller = new AbortController();
+    nativeJob.current = controller;
+    const before = store.getState();
+    setOpeningNative(true);
+    setEditError(null);
+    try {
+      const opened = await decodeProjectFile(file, controller.signal);
+      const current = store.getState();
+      if (controller.signal.aborted) return;
+      if (
+        before.project !== current.project ||
+        before.revision !== current.revision ||
+        current.pending ||
+        current.status !== "ready"
+      )
+        throw new Error("The project changed while opening the file. Open it again to switch.");
+      try {
+        await replaceProject(opened);
+      } catch (error) {
+        if (!(error instanceof SharedProjectExistsError)) throw error;
+        if (
+          !controller.signal.aborted &&
+          window.confirm(`${error.message} Open this file as a copy?`)
+        )
+          await replaceProject(createProject({ ...opened, id: generateId() }));
+      }
+    } catch (cause) {
+      if (!controller.signal.aborted)
+        setEditError(
+          `Could not open the project. ${cause instanceof Error ? cause.message : "Choose a valid Dottery file."}`,
+        );
+    } finally {
+      nativeJob.current = null;
+      if (!controller.signal.aborted) setOpeningNative(false);
+    }
+  }
+
+  async function createFromWizard(options: WizardOptions) {
+    if (!replaceProject || !editable)
+      throw new Error("Wait for the current project to finish syncing.");
+    if (!canReplaceProject()) return;
+    await replaceProject(createStarterProject(options));
+    setWizard(null);
+  }
+
+  function welcomeAction(action: WelcomeAction) {
+    if (action === "open") {
+      pickNativeProject();
+      return;
+    }
+    if (action === "tour") {
+      startTour();
+      return;
+    }
+    closeWelcome();
+    pausePlayback.current();
+    if (action === "image" || action === "animation") setWizard(action);
+    else if (action === "sheet") setImportOpen(true);
+    else {
+      setMore(true);
+      setPanelsHidden(false);
+      referenceInput.current?.click();
+    }
+  }
+  useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
@@ -1270,13 +1491,29 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         preferences.theme === "system" ? (systemLight ? "light" : "dark") : preferences.theme
       }
       data-dock={dockSide}
+      data-editor-mode={beginner.mode}
+      data-beginner-simple={simple || undefined}
+      data-reduced-motion={beginner.reducedMotion || undefined}
       style={
         {
           "--inspector-width": `${inspectorWidth}px`,
-          "--timeline-height": `${timelineHeight}px`,
+          "--timeline-height": `${simple ? 156 : timelineHeight}px`,
+          "--beginner-text-scale": beginner.textScale / 100,
         } as CSSProperties
       }
     >
+      <input
+        ref={nativeInput}
+        type="file"
+        accept=".dottery,.pforge"
+        hidden
+        aria-label="Native project file"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (file) void openNative(file);
+        }}
+      />
       <input
         ref={referenceInput}
         type="file"
@@ -1304,7 +1541,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         </div>
         <nav aria-label="Application menu" className="application-menu">
           <details className="menu-popover">
-            <summary>File</summary>
+            <summary data-tour-action="export">File</summary>
             <div className="menu-content">
               <button
                 type="button"
@@ -1316,6 +1553,18 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
               >
                 New sprite
               </button>
+              {replaceProject ? (
+                <button
+                  type="button"
+                  disabled={!editable || openingNative}
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                    pickNativeProject();
+                  }}
+                >
+                  Open project
+                </button>
+              ) : null}
               <button
                 type="button"
                 disabled={!sprite}
@@ -1429,6 +1678,44 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
           <details className="menu-popover">
             <summary>Help</summary>
             <div className="menu-content shortcut-help">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                  switchMode(beginner.mode === "beginner" ? "pro" : "beginner");
+                }}
+              >
+                Switch to {beginner.mode === "beginner" ? "Pro" : "Beginner"} mode
+              </button>
+              {replaceProject ? (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                    setWelcomeOpen(true);
+                  }}
+                >
+                  Welcome screen
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                  startTour();
+                }}
+              >
+                Take the tour
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                  openFileDialog("drawing-help");
+                }}
+              >
+                Drawing help
+              </button>
               <strong>Canvas navigation</strong>
               <p>Drag with the hand, hold Space and drag, or use the middle mouse button.</p>
               <p>Scroll to zoom. Use two fingers to pan or pinch to zoom.</p>
@@ -1458,6 +1745,11 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
             </div>
           </details>
         </nav>
+        {openingNative ? (
+          <span className="view-only" role="status">
+            Opening project…
+          </span>
+        ) : null}
         <span className="view-only" role="status" aria-label="Document connection">
           {document.status !== "ready"
             ? "Disconnected · reconnecting"
@@ -1539,6 +1831,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
             type="button"
             className="button compact"
             aria-label="Undo"
+            data-tour-action="undo"
             title={history.undoLabel ? `Undo ${history.undoLabel}` : "Undo"}
             disabled={!editable || history.undoCount === 0}
             onClick={() => navigateHistory(false)}
@@ -1622,41 +1915,61 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
             ["picker", "Color picker"],
             ["gradient", "Gradient"],
           ] as const
-        ).map(([icon, label]) => (
+        )
+          .filter(([icon]) => !simple || (icon !== "gradient" && icon !== "pan"))
+          .map(([icon, label]) => (
+            <button
+              key={label}
+              className={`tool-button${!stampMode && !selectionTool && settings.name === icon ? " selected" : ""}`}
+              type="button"
+              aria-label={label}
+              aria-describedby={beginner.mode === "beginner" ? `tool-hint-${icon}` : undefined}
+              aria-pressed={!stampMode && !selectionTool && settings.name === icon}
+              disabled={icon === "pan" ? !sprite : !cel}
+              title={beginner.mode === "pro" ? label : undefined}
+              onClick={() => {
+                tool?.cancel();
+                actionVersion.current++;
+                setStampMode(false);
+                setSelectionTool(null);
+                setSettings((previous) => ({ ...previous, name: icon }));
+              }}
+            >
+              <Icon name={icon} />
+              {beginner.mode === "beginner" ? (
+                <ToolHint
+                  tool={icon}
+                  id={`tool-hint-${icon}`}
+                  reducedMotion={beginner.reducedMotion}
+                />
+              ) : null}
+            </button>
+          ))}
+        {!simple ? (
           <button
-            key={label}
-            className={`tool-button${!stampMode && !selectionTool && settings.name === icon ? " selected" : ""}`}
             type="button"
-            aria-label={label}
-            aria-pressed={!stampMode && !selectionTool && settings.name === icon}
-            disabled={icon === "pan" ? !sprite : !cel}
-            title={label}
+            className={`tool-button${stampMode && activeMap ? " selected" : ""}`}
+            aria-label="Tile stamp"
+            aria-describedby={beginner.mode === "beginner" ? "tool-hint-tile-stamp" : undefined}
+            aria-pressed={stampMode && !!activeMap}
+            disabled={!activeMap}
+            title={beginner.mode === "pro" ? "Tile stamp" : undefined}
             onClick={() => {
               tool?.cancel();
-              actionVersion.current++;
-              setStampMode(false);
+              setStampMode(true);
               setSelectionTool(null);
-              setSettings((previous) => ({ ...previous, name: icon }));
             }}
           >
-            <Icon name={icon} />
+            <Icon name="grid" />
+            {beginner.mode === "beginner" ? (
+              <ToolHint
+                tool="tile-stamp"
+                id="tool-hint-tile-stamp"
+                reducedMotion={beginner.reducedMotion}
+              />
+            ) : null}
           </button>
-        ))}
-        <button
-          type="button"
-          className={`tool-button${stampMode && activeMap ? " selected" : ""}`}
-          aria-label="Tile stamp"
-          aria-pressed={stampMode && !!activeMap}
-          disabled={!activeMap}
-          title="Tile stamp"
-          onClick={() => {
-            tool?.cancel();
-            setStampMode(true);
-            setSelectionTool(null);
-          }}
-        >
-          <Icon name="grid" />
-        </button>
+        ) : null}
         <span className="tool-divider" />
         {(
           [
@@ -1667,31 +1980,65 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
             ["move", "Move", "move"],
             ["zoom", "Zoom tool", "zoom"],
           ] as const
-        ).map(([name, label, icon]) => (
-          <button
-            key={name}
-            type="button"
-            className={`tool-button${selectionTool === name ? " selected" : ""}`}
-            aria-label={label}
-            aria-pressed={selectionTool === name}
-            title={label}
-            disabled={!cel}
-            onClick={() => chooseSelectionTool(name)}
-          >
-            <Icon name={icon} />
-          </button>
-        ))}
+        )
+          .filter(([name]) => !simple || name === "select-rect" || name === "move")
+          .map(([name, label, icon]) => (
+            <button
+              key={name}
+              type="button"
+              className={`tool-button${selectionTool === name ? " selected" : ""}`}
+              aria-label={label}
+              aria-describedby={beginner.mode === "beginner" ? `tool-hint-${name}` : undefined}
+              aria-pressed={selectionTool === name}
+              title={beginner.mode === "pro" ? label : undefined}
+              disabled={!cel}
+              onClick={() => chooseSelectionTool(name)}
+            >
+              <Icon name={icon} />
+              {beginner.mode === "beginner" ? (
+                <ToolHint
+                  tool={name}
+                  id={`tool-hint-${name}`}
+                  reducedMotion={beginner.reducedMotion}
+                />
+              ) : null}
+            </button>
+          ))}
         <span className="rail-spacer" />
-        <button
-          className="tool-button"
-          type="button"
-          aria-label="Toggle pixel grid"
-          aria-pressed={pixelGrid}
-          title="Toggle pixel grid"
-          onClick={() => setPixelGrid((value) => !value)}
-        >
-          <Icon name="grid" />
-        </button>
+        {beginner.mode === "beginner" ? (
+          <button
+            type="button"
+            className="beginner-more tool-button"
+            aria-expanded={more}
+            onClick={() => {
+              if (more) simplifyTools();
+              else setPanelsHidden(false);
+              setMore(!more);
+            }}
+          >
+            More
+          </button>
+        ) : null}
+        {!simple ? (
+          <button
+            className="tool-button"
+            type="button"
+            aria-label="Toggle pixel grid"
+            aria-describedby={beginner.mode === "beginner" ? "tool-hint-pixel-grid" : undefined}
+            aria-pressed={pixelGrid}
+            title={beginner.mode === "pro" ? "Toggle pixel grid" : undefined}
+            onClick={() => setPixelGrid((value) => !value)}
+          >
+            <Icon name="grid" />
+            {beginner.mode === "beginner" ? (
+              <ToolHint
+                tool="pixel-grid"
+                id="tool-hint-pixel-grid"
+                reducedMotion={beginner.reducedMotion}
+              />
+            ) : null}
+          </button>
+        ) : null}
       </aside>
 
       <main
@@ -1711,6 +2058,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
       >
         <CanvasView
           colors={canvasColors}
+          reducedMotion={beginner.reducedMotion}
           ref={canvasApi}
           image={rendered.image}
           dirty={rendered.dirty}
@@ -1849,6 +2197,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
           </label>
         </div>
         <PanelDock
+          simple={simple}
           panels={[
             {
               id: "watch",
@@ -2098,6 +2447,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
               content:
                 sprite && palette ? (
                   <LayersPanel
+                    simple={simple}
                     sprite={sprite}
                     palette={palette}
                     activeId={activeLayer?.id ?? ""}
@@ -2122,6 +2472,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
               title: "Color",
               content: palette ? (
                 <ColorPanel
+                  simple={simple}
                   primary={settings.primary}
                   secondary={settings.secondary}
                   recent={recent}
@@ -2252,6 +2603,29 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         />
       </aside>
 
+      {welcomeOpen ? (
+        <Welcome onAction={welcomeAction} onClose={closeWelcome} onPro={() => switchMode("pro")} />
+      ) : null}
+      {wizard ? (
+        <SpriteWizard kind={wizard} onCreate={createFromWizard} onClose={() => setWizard(null)} />
+      ) : null}
+      {fileDialog === "drawing-help" ? (
+        <BeginnerHelp
+          onClose={() => setFileDialog(null)}
+          reducedMotion={beginner.reducedMotion}
+          onReducedMotion={(reducedMotion) => updateBeginner({ ...beginner, reducedMotion })}
+          textScale={beginner.textScale}
+          onTextScale={(textScale) => updateBeginner({ ...beginner, textScale })}
+        />
+      ) : null}
+      <BeginnerTour
+        step={tour.step}
+        complete={tour.complete}
+        skip={tour.skip}
+        back={tour.back}
+        dismiss={tour.dismiss}
+      />
+
       {fileDialog === "settings" ? (
         <SettingsDialog
           preferences={preferences}
@@ -2287,6 +2661,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
           spriteId={sprite.id}
           frameIndex={frameIndex}
           revision={revision}
+          onPngDownload={() => tourSignal("export")}
           onClose={() => setFileDialog(null)}
         />
       ) : null}
@@ -2329,7 +2704,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
           <span>
             Frame <b data-testid="active-frame">{frameIndex + 1}</b> / {sprite?.frames.length ?? 0}
           </span>
-          <label>
+          <label className="timeline-height-control">
             Height{" "}
             <input
               aria-label="Timeline height"
@@ -2346,6 +2721,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         {sprite ? (
           <Timeline
             sprite={sprite}
+            simple={simple}
             frameIndex={frameIndex}
             layerId={activeLayer?.id ?? ""}
             revision={revision}

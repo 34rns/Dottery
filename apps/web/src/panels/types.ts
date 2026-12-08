@@ -3,6 +3,7 @@ import type { CommandData } from "@dottery/core/commands";
 
 export type PanelCommand = (command: CommandData, label: string) => void;
 export type ColorPanelProps = {
+  simple?: boolean;
   primary: RGBA;
   secondary: RGBA;
   recent: readonly RGBA[];
@@ -17,6 +18,7 @@ export type PalettePanelProps = ColorPanelProps & {
   revision: number;
 };
 export type LayersPanelProps = {
+  simple?: boolean;
   sprite: Sprite;
   palette: Palette;
   activeId: string;

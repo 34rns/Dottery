@@ -2,11 +2,13 @@
 name: dottery-testing
 description: Honest verification status and the planned pixel and integration test strategy
 tags: [dottery, testing, quality]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Testing
 
 ## Extension checks
+
+E9: `pnpm --filter @dottery/web exec playwright test e2e/beginner.spec.ts` exercises the fresh Beginner profile, the full interactive tour and real PNG download, mode reload and port change, actual native and reference choosers, and wizard creation at 375px. `e2e/recovery.spec.ts` and `e2e/live-sync.spec.ts` cover recovered-work confirmation, shared copies and an acknowledgment arriving before its resync snapshot. The original browser fixtures explicitly start in Pro; Beginner cases exercise its default preferences without preloading a choice. The installed-package checker also tests Pro on a fresh launcher port.
 
 E8: Build `pnpm pack:local`, install the tarball into a temporary directory, then run `node scripts/check-headless.mjs <installed dottery/dist/bin/dottery.mjs>`. The checker imports built core, daemon and MCP in plain Node, runs the same live JSON script against the installed headless server and a production editor in Chromium, and compares hashes for the PNG, sheet, metadata and GIF. It also exercises the installed MCP export, a detached typed script, CLI reference intake and Inbox listing, and confirms that headless serves no editor page.
 
