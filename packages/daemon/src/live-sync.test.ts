@@ -19,9 +19,10 @@ import {
 import { applyPatch } from "@dottery/core/commands";
 import { decodeNative, decodePng, encodeNative } from "@dottery/core/formats";
 import { afterEach, expect, test } from "vitest";
-import WebSocketClient from "ws";
+import WebSocketClient, { type ClientOptions } from "ws";
 import { loadOrCreateConfig, validateOrigins } from "./config.js";
 import { type DaemonHandle, startDaemon } from "./index.js";
+import type { PatchMessage } from "./protocol.js";
 
 const handles: DaemonHandle[] = [];
 const directories: string[] = [];
@@ -105,12 +106,15 @@ function paint(r: number, x = 0) {
   };
 }
 
-async function connect(handle: DaemonHandle) {
+async function connect(
+  handle: DaemonHandle,
+  options: ClientOptions = { headers: { authorization: `Bearer ${handle.token}` } },
+  protocols: string[] = [],
+) {
   const socket = new WebSocketClient(
     `${handle.url.replace("http", "ws")}/api/projects/project/events`,
-    {
-      headers: { authorization: `Bearer ${handle.token}` },
-    },
+    protocols,
+    options,
   );
   const messages: Record<string, unknown>[] = [];
   const waiters: Array<() => void> = [];
@@ -136,6 +140,351 @@ async function connect(handle: DaemonHandle) {
   await waitFor((events) => events.some((event) => event.type === "snapshot"));
   return { socket, messages, waitFor };
 }
+
+const watchProtocols = ["dottery-v1", "dottery-watch-v1"];
+
+const connectWatch = (handle: DaemonHandle, options?: ClientOptions) =>
+  connect(handle, options, watchProtocols);
+
+test("Watch negotiation preserves legacy patch and paused snapshot envelopes", async () => {
+  const origin = "http://127.0.0.1:5173";
+  const handle = await daemon({ allowedOrigins: [origin] });
+  await create(handle);
+  const legacy = await connect(handle, { origin });
+  const watch = await connectWatch(handle, { origin });
+  const edit = () =>
+    request(handle.url, "/api/projects/project/commands", {
+      method: "POST",
+      headers: headers(handle),
+      body: JSON.stringify({ origin: "ai:painter", command: paint(19) }),
+    });
+  const reply = await edit();
+  expect(reply.status).toBe(200);
+  const { patch, history } = (await reply.json()) as Pick<PatchMessage, "patch" | "history">;
+  await Promise.all(
+    [legacy, watch].map((client) => client.waitFor((events) => events.length === 2)),
+  );
+  const legacyPatch = {
+    type: "patch",
+    projectId: "project",
+    revision: 1,
+    origin: "ai:painter",
+    patch,
+    history,
+  };
+  expect(legacy.messages[1]).toEqual(legacyPatch);
+  expect(watch.messages[1]).toEqual({
+    ...legacyPatch,
+    watch: {
+      mode: "auto",
+      kind: "pixels",
+      label: "SetPixels",
+      ...paint(19).params.target,
+      points: [{ x: 0, y: 0 }],
+    },
+  });
+  expect(legacy.socket.protocol).toBe("");
+  expect(watch.socket.protocol).toBe("dottery-watch-v1");
+
+  watch.socket.send(JSON.stringify({ type: "watch-control", requestId: "pause", paused: true }));
+  await watch.waitFor((events) => events.some((event) => event.requestId === "pause"));
+  expect(watch.messages.slice(2)).toEqual([
+    { type: "watch-state", projectId: "project", paused: true },
+    { type: "ack", requestId: "pause", revision: 1 },
+  ]);
+
+  for (const client of [legacy, watch]) {
+    client.socket.send(JSON.stringify({ type: "resync" }));
+    await client.waitFor(
+      (events) => events.filter((event) => event.type === "snapshot").length === 2,
+    );
+  }
+  const legacySnapshot = {
+    type: "snapshot",
+    projectId: "project",
+    revision: 1,
+    snapshot: expect.any(String),
+    history,
+  };
+  expect(legacy.messages.map((event) => event.type)).toEqual(["snapshot", "patch", "snapshot"]);
+  expect(legacy.messages.at(-1)).toEqual(legacySnapshot);
+  expect(watch.messages.at(-1)).toEqual({ ...legacy.messages.at(-1), aiPaused: true });
+  const fallback = await connect(handle, { origin }, ["dottery-v1", "other-v1"]);
+  expect(fallback.socket.protocol).toBe("dottery-v1");
+  expect(fallback.messages[0]).toEqual(legacy.messages.at(-1));
+  const http = await request(handle.url, "/api/projects/project", { headers: headers(handle) });
+  expect(await http.json()).toEqual(legacy.messages.at(-1));
+
+  legacy.socket.send(
+    JSON.stringify({ type: "watch-control", requestId: "legacy-resume", paused: false }),
+  );
+  await legacy.waitFor((events) => events.some((event) => event.requestId === "legacy-resume"));
+  expect(legacy.messages.at(-1)).toMatchObject({ type: "error", requestId: "legacy-resume" });
+  expect((await edit()).status).toBe(409);
+});
+
+test("AI watch hints use the addressed cel's sprite coordinates and retain input point order", async () => {
+  const handle = await daemon();
+  const project = deserializeProject(projectSnapshot());
+  const sprite = project.sprites[0];
+  const owner = sprite?.cels[0];
+  if (!sprite || !owner) throw new Error("Missing fixture cel");
+  owner.x = 1;
+  sprite.frames.push(createFrame({ index: 1 }));
+  sprite.cels.push(createLinkedCel(owner, { layerId: "layer", frameIndex: 1, x: -1, y: 1 }));
+  const post = (path: string, body: unknown) =>
+    request(handle.url, `/api/projects${path}`, {
+      method: "POST",
+      headers: headers(handle),
+      body: JSON.stringify(body),
+    });
+  expect((await post("", { snapshot: serializeProject(project) })).status).toBe(200);
+  const client = await connectWatch(handle);
+  const target = { spriteId: "sprite", layerId: "layer", frameIndex: 1 };
+  const color = { r: 23, g: 0, b: 0, a: 255 };
+  const edits = [
+    {
+      request: {
+        label: "Marks",
+        command: {
+          type: "SetPixels",
+          params: {
+            target,
+            pixels: [
+              { x: 1, y: 0, color },
+              { x: 0, y: 0, color },
+            ],
+          },
+        },
+      },
+      hint: {
+        ...target,
+        mode: "auto",
+        kind: "pixels",
+        label: "Marks",
+        points: [
+          { x: 0, y: 1 },
+          { x: -1, y: 1 },
+        ],
+      },
+    },
+    {
+      request: {
+        watch: false,
+        command: {
+          type: "DrawLine",
+          params: { target, from: { x: 1, y: 1 }, to: { x: 0, y: 1 }, color },
+        },
+      },
+      hint: {
+        ...target,
+        mode: false,
+        kind: "line",
+        label: "DrawLine",
+        points: [
+          { x: 0, y: 2 },
+          { x: -1, y: 2 },
+        ],
+      },
+    },
+    {
+      request: {
+        watch: true,
+        command: {
+          type: "FloodFill",
+          params: { target, seed: { x: 1, y: 1 }, color: { ...color, r: 25 } },
+        },
+      },
+      hint: { ...target, mode: true, kind: "fill", label: "FloodFill", points: [{ x: 0, y: 2 }] },
+    },
+    {
+      request: {
+        watch: "auto",
+        command: {
+          type: "AddLayer",
+          params: { spriteId: "sprite", layer: createLayer({ id: "outline", name: "Outline" }) },
+        },
+      },
+      hint: {
+        mode: "auto",
+        kind: "layer",
+        label: "AddLayer",
+        spriteId: "sprite",
+        layerId: "outline",
+      },
+    },
+  ];
+  for (const [index, edit] of edits.entries()) {
+    const revision = index + 1;
+    const reply = await post("/project/commands", { origin: "ai:painter", ...edit.request });
+    expect(reply.status).toBe(200);
+    const result = await reply.json();
+    expect(result).toMatchObject({ revision, patch: { version: 1 } });
+    expect(result).not.toHaveProperty("watch");
+    await client.waitFor((events) => events.some((event) => event.revision === revision));
+    expect(client.messages.at(-1)).toMatchObject({ type: "patch", origin: "ai:painter" });
+    expect(client.messages.at(-1)?.watch).toEqual(edit.hint);
+  }
+  expect(
+    (await post("/project/commands", { origin: "user", command: paint(17), watch: true })).status,
+  ).toBe(200);
+  await client.waitFor((events) => events.some((event) => event.revision === 5));
+  expect(client.messages.at(-1)).not.toHaveProperty("watch");
+  expect(
+    (await post("/project/commands", { origin: "ai:painter", command: paint(24), watch: "false" }))
+      .status,
+  ).toBe(400);
+  client.socket.send(JSON.stringify({ type: "resync" }));
+  await client.waitFor(
+    (events) => events.filter((event) => event.type === "snapshot").length === 2,
+  );
+  expect(client.messages.at(-1)).toMatchObject({ type: "snapshot", revision: 5 });
+});
+
+test("oversized point lists and mixed batches retain their watch mode and one-step history", async () => {
+  const handle = await daemon();
+  await create(handle);
+  const client = await connectWatch(handle);
+  const source = paint(23);
+  const pixels = Array.from({ length: 1025 }, () => ({
+    x: 1,
+    y: 1,
+    color: { r: 8, g: 0, b: 0, a: 255 },
+  }));
+  const edits = [
+    {
+      command: { type: "SetPixels", params: { target: source.params.target, pixels } },
+      label: "Many samples",
+      watch: true,
+    },
+    {
+      command: {
+        type: "Batch",
+        params: {
+          commands: [
+            source,
+            {
+              type: "RenameLayer",
+              params: { spriteId: "sprite", layerId: "layer", name: "Outline" },
+            },
+          ],
+        },
+      },
+      label: "Paint and name",
+      watch: false,
+    },
+  ];
+  for (const [index, edit] of edits.entries()) {
+    const revision = index + 1;
+    const reply = await request(handle.url, "/api/projects/project/commands", {
+      method: "POST",
+      headers: headers(handle),
+      body: JSON.stringify({ origin: "ai:painter", ...edit }),
+    });
+    expect(reply.status).toBe(200);
+    await client.waitFor((events) => events.some((event) => event.revision === revision));
+    expect(client.messages.at(-1)).toMatchObject({
+      type: "patch",
+      history: { undoCount: revision, undoLabel: edit.label },
+    });
+    expect(client.messages.at(-1)?.watch).toEqual({
+      mode: edit.watch,
+      kind: "edit",
+      label: edit.label,
+    });
+  }
+});
+
+test("Take over is ordered with edits, broadcasts and persists until an approved browser resumes", async () => {
+  const browserOrigin = "http://127.0.0.1:5173";
+  const handle = await daemon({ allowedOrigins: [browserOrigin] });
+  await create(handle);
+  const other = deserializeProject(projectSnapshot());
+  other.id = "another-project";
+  const post = (path: string, body: unknown) =>
+    request(handle.url, `/api/projects${path}`, {
+      method: "POST",
+      headers: headers(handle),
+      body: JSON.stringify(body),
+    });
+  expect((await post("", { snapshot: serializeProject(other) })).status).toBe(200);
+  const control = await connectWatch(handle, { origin: browserOrigin });
+  const observer = await connectWatch(handle);
+  control.socket.send(
+    JSON.stringify({
+      type: "command",
+      requestId: "before",
+      origin: "ai:painter",
+      command: paint(17),
+    }),
+  );
+  control.socket.send(JSON.stringify({ type: "watch-control", requestId: "pause", paused: true }));
+  control.socket.send(JSON.stringify({ type: "undo", requestId: "after", origin: "ai:painter" }));
+  await control.waitFor(
+    (events) =>
+      events.some((event) => event.requestId === "after") &&
+      events.some((event) => event.requestId === "pause"),
+  );
+  expect(control.messages).toContainEqual({ type: "ack", requestId: "pause", revision: 1 });
+  expect(control.messages.find((event) => event.requestId === "after")).toMatchObject({
+    type: "error",
+    error: expect.stringMatching(/paused.*resume/i),
+  });
+  await observer.waitFor((events) => events.some((event) => event.type === "watch-state"));
+  expect(observer.messages.slice(1)).toMatchObject([
+    { type: "patch", revision: 1 },
+    { type: "watch-state", projectId: "project", paused: true },
+  ]);
+  observer.socket.send(
+    JSON.stringify({ type: "watch-control", requestId: "native-resume", paused: false }),
+  );
+  await observer.waitFor((events) => events.some((event) => event.requestId === "native-resume"));
+  expect(observer.messages.at(-1)).toMatchObject({ type: "error", requestId: "native-resume" });
+  control.socket.send(
+    JSON.stringify({
+      type: "watch-control",
+      requestId: "invalid-resume",
+      paused: false,
+      origin: "user",
+    }),
+  );
+  await control.waitFor((events) => events.some((event) => event.requestId === "invalid-resume"));
+  expect(control.messages.at(-1)).toMatchObject({ type: "error", requestId: "invalid-resume" });
+
+  const edit = { origin: "ai:painter", command: paint(34) };
+  for (const action of ["commands", "undo", "redo"]) {
+    const reply = await post(
+      `/project/${action}`,
+      action === "commands" ? edit : { origin: edit.origin },
+    );
+    expect(reply.status).toBe(409);
+    expect(await reply.json()).toEqual({ error: expect.stringMatching(/paused.*resume/i) });
+  }
+  expect((await post("/another-project/commands", edit)).status).toBe(200);
+  expect((await post("/project/undo", { origin: "user" })).status).toBe(200);
+  expect((await post("/project/redo", { origin: "user" })).status).toBe(200);
+  expect(
+    (await post("/project/commands", { ...edit, origin: "user", command: paint(23, 1) })).status,
+  ).toBe(200);
+  const current = () => request(handle.url, "/api/projects/project", { headers: headers(handle) });
+  expect(await (await current()).json()).toMatchObject({
+    revision: 4,
+    history: { undoCount: 2, redoCount: 0 },
+  });
+  control.socket.terminate();
+  const reconnected = await connectWatch(handle, { origin: browserOrigin });
+  expect(reconnected.messages[0]).toMatchObject({ type: "snapshot", revision: 4, aiPaused: true });
+  reconnected.socket.send(
+    JSON.stringify({ type: "watch-control", requestId: "resume", paused: false }),
+  );
+  await reconnected.waitFor((events) => events.some((event) => event.requestId === "resume"));
+  expect(reconnected.messages.slice(1)).toEqual([
+    { type: "watch-state", projectId: "project", paused: false },
+    { type: "ack", requestId: "resume", revision: 4 },
+  ]);
+  expect(await (await current()).json()).not.toHaveProperty("aiPaused");
+  expect((await post("/project/commands", edit)).status).toBe(200);
+});
 
 test("HTTP request arrival reserves its place before a slow body completes", async () => {
   const handle = await daemon();
@@ -691,7 +1040,8 @@ test("a large committed patch uses a bounded resync event and HTTP resync result
     body: JSON.stringify({ snapshot: serializeProject(project) }),
   });
   expect(created.status).toBe(200);
-  const client = await connect(handle);
+  const client = await connectWatch(handle);
+  const legacy = await connect(handle);
   const response = await request(handle.url, "/api/projects/project/commands", {
     method: "POST",
     headers: headers(handle),
@@ -710,7 +1060,16 @@ test("a large committed patch uses a bounded resync event and HTTP resync result
   expect(await response.json()).toMatchObject({ revision: 1, resync: true, patch: null });
   await client.waitFor((events) => events.some((event) => event.type === "resync"));
   expect(client.messages.at(-1)).toMatchObject({ type: "resync", revision: 1, origin: "ai:fill" });
-  expect(JSON.stringify(client.messages.at(-1)).length).toBeLessThan(1024);
+  expect(client.messages.at(-1)?.watch).toEqual({ mode: "auto", kind: "edit", label: "FloodFill" });
+  expect(Buffer.byteLength(JSON.stringify(client.messages.at(-1)))).toBeLessThan(1024);
+  await legacy.waitFor((events) => events.some((event) => event.type === "resync"));
+  expect(legacy.messages.at(-1)).toEqual({
+    type: "resync",
+    projectId: "project",
+    revision: 1,
+    origin: "ai:fill",
+    history: { undoCount: 1, redoCount: 0, undoLabel: "FloodFill" },
+  });
   client.socket.send(JSON.stringify({ type: "resync" }));
   await client.waitFor(
     (events) => events.filter((event) => event.type === "snapshot").length === 2,

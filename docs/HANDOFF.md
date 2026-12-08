@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E6 verified; E7 watch mode next
+description: E7 verified; E8 headless mode next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
@@ -16,7 +16,11 @@ E3 is verified at `3aefc8d` (2,319 coverage tests, 125 Chromium, all root gates)
 
 E5 `813d9a3` is verified: 2,394 coverage tests in 114 files (98.35% core lines), 131 Chromium tests, lint/typecheck/five builds, frozen install, 72 exact MCP schemas and a fresh installed Windows tarball with real GIF adoption and shared Undo. The desktop Inbox capture was inspected.
 
-E6's planner, four prompts, original-pixel sheet preview/import, and playbook are reviewed and verified. All 2,419 tests in 115 files passed with 98.34% core line coverage; lint, typecheck, five builds and the 74-tool exact MCP check passed. SDK flows verify PNG/sheet pixels, palette limits, GIF timing and Undo. No new browser behavior in E6. The next authorized task is E7, Watch mode; run root gates, review and the live-browser pixel/Undo acceptance before E8. No additional approval is needed to advance in order.
+E6 `52e2625` is verified: 2,419 tests in 115 files, 98.34% core line coverage, lint, typecheck, five builds and 74 exact MCP schemas/examples. SDK flows verify PNG/sheet pixels, palette limits, GIF timing and Undo. The browser UI was unchanged. No additional approval is needed to advance in order.
+
+E7 live Watch mode is reviewed and verified: 2,461 tests in 117 files, 98.34% core lines, 132 Chromium cases, lint/typecheck/five builds and 74 exact MCP schemas. The Chromium/stdio flow proves intermediate drawing, Take over, history/Undo, Follow AI and final RGBA equality with the native PNG export. The rendered panel was inspected. Legacy sockets keep their original envelopes; no Patch1 or saved-document change.
+
+Next is E8 alone, the headless prompt in [[EXTENSION_PROMPT_PACK]]. Start from the verified E7 commit. Add the packaged `serve --headless` / `serve --watch` entry, bounded `run` scripts with leaf commands, CLI render/sheet/GIF/refs/inbox access and the headless/Watch comparison. Reuse the existing loopback daemon and command boundaries. Test true headless versus an open UI on the same script and compare output bytes; check pure Node imports, the installed package entry and root gates before E9. End this long context at the verified E7 boundary; E8 implementation has not started.
 
 ## Published product baseline
 

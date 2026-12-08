@@ -9,7 +9,7 @@ import {
   deserializeProject,
   serializeProject,
 } from "@dottery/core";
-import { encodePng } from "@dottery/core/formats";
+import { decodePng, encodePng } from "@dottery/core/formats";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -114,6 +114,144 @@ test("the open Inbox tray discovers a new file and adopts it through shared Undo
   const imported = deserializeProject(snapshot).sprites[1];
   expect(imported).toMatchObject({ name: "Incoming study", width: 2, height: 1 });
   expect(imported?.cels[0]?.buffer.data).toEqual(pixels);
+});
+
+test("Watch shows intermediate MCP line and fill pixels, then matches the committed export", async ({
+  page,
+}, testInfo) => {
+  const initial = createProject({ ...createDrawingTestProject(), id: "e7-watch" });
+  await request("/api/projects", { snapshot: serializeProject(initial) });
+  await page.goto(`/?daemon=${encodeURIComponent(daemon.url)}&project=${initial.id}&zoom=16`);
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  const canvas = page.getByTestId("sprite-canvas");
+  await expect(canvas).toHaveAttribute("data-zoom", "16");
+  await page.getByLabel("Pixel grid", { exact: true }).uncheck();
+  const watch = page.getByRole("region", { name: "Watch dock", exact: true });
+  await watch.getByLabel("Playback speed").selectOption("cinematic");
+  await watch.getByLabel("Pixels per second", { exact: true }).fill("12");
+  await watch.getByLabel("Lock canvas while AI works").check();
+
+  const client = new Client({ name: "watch-browser-flow", version: "1" });
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [
+      "../../packages/mcp/dist/main.js",
+      "--daemon-url",
+      daemon.url,
+      "--config",
+      join(directory, "daemon.json"),
+      "--name",
+      "watch-test",
+    ],
+  });
+  const scope = {
+    project_id: initial.id,
+    sprite_id: "sample-sprite",
+    layer: "sample-layer",
+    frame: 0,
+  };
+  const call = (name: string, args: Record<string, unknown>) =>
+    client.callTool({ name: `dottery_${name}`, arguments: args });
+  const red = [255, 0, 0, 255];
+  const green = [0, 255, 0, 255];
+  try {
+    await client.connect(transport);
+    const line = await call("draw_line", {
+      ...scope,
+      x1: 14,
+      y1: 5,
+      x2: 2,
+      y2: 5,
+      color: "#f00",
+      watch: true,
+    });
+    expect(line.isError, JSON.stringify(line.content)).not.toBe(true);
+    await expect.poll(() => pixel(page, 14, 5)).toEqual(red);
+    expect(await pixel(page, 2, 5)).not.toEqual(red);
+    await expect(page.getByTestId("ai-watch-cursor")).toContainText("watch-test");
+    await watch.getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(watch.getByRole("button", { name: "Step", exact: true })).toBeEnabled();
+    await watch.getByRole("button", { name: "Step", exact: true }).click();
+    const lockedPoint = await point(page, 4, 12);
+    await page.mouse.click(lockedPoint.x, lockedPoint.y);
+    await watch.screenshot({ path: testInfo.outputPath("watch-panel.png") });
+    await watch.getByRole("button", { name: "Skip to end", exact: true }).click();
+    await expect.poll(() => pixel(page, 2, 5)).toEqual(red);
+    await watch.getByLabel("Pixels per second", { exact: true }).fill("48");
+
+    const fillArgs = { ...scope, x: 0, y: 0, color: "#0f0", watch: true };
+    await watch.getByRole("button", { name: "Take over", exact: true }).click();
+    await expect(watch.getByRole("button", { name: "Resume AI edits", exact: true })).toBeEnabled();
+    const rejected = await call("flood_fill", fillArgs);
+    expect(rejected.isError).toBe(true);
+    await watch.getByRole("button", { name: "Resume AI edits", exact: true }).click();
+    await expect(watch.getByRole("button", { name: "Take over", exact: true })).toBeEnabled();
+    const filled = await call("flood_fill", fillArgs);
+    expect(filled.isError, JSON.stringify(filled.content)).not.toBe(true);
+    await expect.poll(() => pixel(page, 0, 0)).toEqual(green);
+    expect(await pixel(page, 15, 15)).not.toEqual(green);
+    await watch.getByRole("button", { name: "Skip to end", exact: true }).click();
+    await expect.poll(() => pixel(page, 15, 15)).toEqual(green);
+    await watch.getByRole("button", { name: /watch-test.*draw line/i }).click();
+    await expect.poll(() => pixel(page, 15, 15)).not.toEqual(green);
+    await watch.getByRole("button", { name: "Skip to end", exact: true }).click();
+    await expect.poll(() => pixel(page, 15, 15)).toEqual(green);
+
+    const { project_id, sprite_id } = scope;
+    const exported = await call("export_png", { project_id, sprite_id, options: { frames: [0] } });
+    const png = (exported.content as Array<{ type: string; data?: string }>).find(
+      ({ type }) => type === "image",
+    )?.data;
+    if (!png) throw new Error("Expected the committed PNG from MCP");
+    const expected = decodePng(Buffer.from(png, "base64"));
+    const displayed = await canvas.evaluate((node: HTMLCanvasElement) => {
+      const context = node.getContext("2d");
+      if (!context) throw new Error("No canvas context");
+      const scale = Number(node.dataset.pixelScale);
+      const x = Number(node.dataset.originX);
+      const y = Number(node.dataset.originY);
+      const image = context.getImageData(x, y, 16 * scale, 16 * scale);
+      return Array.from({ length: 256 }, (_, i) => {
+        const offset = ((Math.floor(i / 16) * scale + 1) * image.width + (i % 16) * scale + 1) * 4;
+        return [...image.data.slice(offset, offset + 4)];
+      }).flat();
+    });
+    expect(displayed).toEqual([...expected.data]);
+    const shared = await (await request(`/api/projects/${initial.id}`)).json();
+    expect(shared.history).toMatchObject({ undoCount: 2, undoLabel: "Flood fill" });
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect.poll(() => pixel(page, 15, 15)).not.toEqual(green);
+    expect(await pixel(page, 2, 5)).toEqual(red);
+
+    await page.getByRole("button", { name: "Fit canvas", exact: true }).click();
+    await expect(canvas).not.toHaveAttribute("data-zoom", "16");
+    await page.getByLabel("Zoom", { exact: true }).selectOption("64");
+    await expect(canvas).toHaveAttribute("data-zoom", "64");
+    await watch.getByLabel("Follow AI").check();
+    await watch.getByLabel("Pixels per second", { exact: true }).fill("8");
+    const originalOrigin = Number(await canvas.getAttribute("data-origin-x"));
+    const followed = await call("draw_line", {
+      ...scope,
+      x1: 14,
+      y1: 8,
+      x2: 2,
+      y2: 8,
+      color: "#f00",
+      watch: true,
+    });
+    expect(followed.isError, JSON.stringify(followed.content)).not.toBe(true);
+    await expect
+      .poll(async () => Number(await canvas.getAttribute("data-origin-x")))
+      .toBeLessThan(originalOrigin);
+    const firstFollow = Number(await canvas.getAttribute("data-origin-x"));
+    await expect
+      .poll(async () => Number(await canvas.getAttribute("data-origin-x")))
+      .toBeGreaterThan(firstFollow);
+  } finally {
+    await client.close();
+  }
 });
 
 test("real MCP stdio draws a sprite in the browser and shares one undo step", async ({ page }) => {

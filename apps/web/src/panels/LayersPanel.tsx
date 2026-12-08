@@ -295,6 +295,7 @@ export function LayersPanel({
   activeId,
   revision,
   frameIndex = 0,
+  watchLayerId,
   onSelect,
   onCommand,
   error,
@@ -357,6 +358,7 @@ export function LayersPanel({
             key={layer.id}
             className={`layer-row${layer.id === activeId ? " is-active" : ""}`}
             data-active={layer.id === activeId}
+            data-watch-added={layer.id === watchLayerId ? "true" : undefined}
             style={{ paddingInlineStart: Math.min(depth, 6) * 12 }}
             draggable
             onDragStart={(event) => {

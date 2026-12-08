@@ -5,6 +5,7 @@ import type {
   Origin,
   ServerMessage,
   SnapshotMessage,
+  WatchHint,
 } from "@dottery/daemon/protocol";
 
 export const MAX_TRANSPORT_BYTES = 128 * 1024 * 1024;
@@ -76,6 +77,55 @@ export function historyState(input: unknown): HistoryState {
   return result;
 }
 
+function boolean(input: unknown): boolean {
+  if (typeof input !== "boolean") throw new Error("Invalid Watch control state.");
+  return input;
+}
+
+function watchHint(input: unknown): WatchHint {
+  const value = object(
+    input,
+    ["mode", "kind", "label"],
+    ["spriteId", "layerId", "frameIndex", "points"],
+  );
+  const { mode, kind, label, spriteId, layerId, frameIndex, points } = value;
+  if (mode !== "auto" && typeof mode !== "boolean") throw new Error("Invalid Watch mode.");
+  if (
+    kind !== "line" &&
+    kind !== "fill" &&
+    kind !== "pixels" &&
+    kind !== "layer" &&
+    kind !== "edit"
+  )
+    throw new Error("Invalid Watch edit kind.");
+  if (typeof label !== "string" || !label.trim() || label.length > 256)
+    throw new Error("Invalid Watch edit label.");
+  let positions: WatchHint["points"];
+  if (points !== undefined) {
+    if (!Array.isArray(points) || points.length > 1024) throw new Error("Invalid Watch points.");
+    positions = points.map((point) => {
+      const { x, y } = object(point, ["x", "y"]);
+      if (
+        typeof x !== "number" ||
+        typeof y !== "number" ||
+        !Number.isSafeInteger(x) ||
+        !Number.isSafeInteger(y)
+      )
+        throw new Error("Invalid Watch coordinates.");
+      return { x, y };
+    });
+  }
+  return {
+    mode,
+    kind,
+    label,
+    ...(spriteId === undefined ? {} : { spriteId: boundedId(spriteId) }),
+    ...(layerId === undefined ? {} : { layerId: boundedId(layerId) }),
+    ...(frameIndex === undefined ? {} : { frameIndex: count(frameIndex) }),
+    ...(positions === undefined ? {} : { points: positions }),
+  };
+}
+
 export function parseServerMessage(input: unknown): ServerMessage {
   const type = (input as { type?: unknown } | null)?.type;
   if (type === "ack") {
@@ -92,15 +142,23 @@ export function parseServerMessage(input: unknown): ServerMessage {
       ...(value.requestId === undefined ? {} : { requestId: boundedId(value.requestId) }),
     };
   }
+  if (type === "watch-state") {
+    const value = object(input, ["type", "projectId", "paused"]);
+    return { type, projectId: boundedId(value.projectId), paused: boolean(value.paused) };
+  }
   if (type !== "snapshot" && type !== "patch" && type !== "resync")
     throw new Error("Unknown server message.");
-  const value = object(input, [
-    "type",
-    "projectId",
-    "revision",
-    "history",
-    ...(type === "snapshot" ? ["snapshot"] : type === "patch" ? ["origin", "patch"] : ["origin"]),
-  ]);
+  const value = object(
+    input,
+    [
+      "type",
+      "projectId",
+      "revision",
+      "history",
+      ...(type === "snapshot" ? ["snapshot"] : type === "patch" ? ["origin", "patch"] : ["origin"]),
+    ],
+    [type === "snapshot" ? "aiPaused" : "watch"],
+  );
   const common = {
     projectId: boundedId(value.projectId),
     revision: count(value.revision),
@@ -109,17 +167,25 @@ export function parseServerMessage(input: unknown): ServerMessage {
   if (type === "snapshot") {
     if (typeof value.snapshot !== "string" || value.snapshot.length > MAX_TRANSPORT_BYTES)
       throw new Error("Invalid snapshot transport size.");
-    return { type, ...common, snapshot: value.snapshot };
+    return {
+      type,
+      ...common,
+      snapshot: value.snapshot,
+      ...(value.aiPaused === undefined ? {} : { aiPaused: boolean(value.aiPaused) }),
+    };
   }
   if (typeof value.origin !== "string" || !/^(user|ai:[A-Za-z0-9._-]{1,96})$/.test(value.origin))
     throw new Error("Invalid command origin.");
   const origin = value.origin as Origin;
-  if (type === "resync") return { type, ...common, origin };
+  const watch = value.watch === undefined ? undefined : watchHint(value.watch);
+  if (watch && origin === "user") throw new Error("Only AI commits can carry Watch details.");
+  const edit = { ...common, origin, ...(watch === undefined ? {} : { watch }) };
+  if (type === "resync") return { type, ...edit };
   // Public core validation owns the complete patch format; invert twice keeps an owned copy.
   const patch = invertPatch(invertPatch(value.patch));
   if (patch.projectId !== common.projectId || !patch.changes.length)
     throw new Error("Invalid committed patch.");
-  return { type, ...common, origin, patch };
+  return { type, ...edit, patch };
 }
 
 export function snapshotProject(message: SnapshotMessage, expectedId: string): Project {

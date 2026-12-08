@@ -53,14 +53,17 @@ class FakeWebSocket {
   static instances: FakeWebSocket[] = [];
   readonly sent: string[] = [];
   readonly url: string;
+  readonly offered: readonly string[];
+  protocol = "dottery-watch-v1";
   readyState = 0;
   onopen: (() => void) | null = null;
   onmessage: FakeMessageHandler = null;
   onerror: (() => void) | null = null;
   onclose: (() => void) | null = null;
 
-  constructor(url: string) {
+  constructor(url: string, offered: readonly string[] = []) {
     this.url = url;
+    this.offered = offered;
     FakeWebSocket.instances.push(this);
   }
 
@@ -177,12 +180,13 @@ describe("standalone DocumentStore", () => {
   });
 });
 
-async function remote() {
+async function remote(protocol = "dottery-watch-v1") {
   vi.stubGlobal("WebSocket", FakeWebSocket);
   const source = project();
   const promise = connectDaemonStore("http://127.0.0.1:7433", source.id);
   const socket = FakeWebSocket.instances.at(-1);
   if (!socket) throw new Error("Missing socket");
+  socket.protocol = protocol;
   socket.open();
   socket.receive(snapshotMessage(source));
   return { store: await promise, source, socket };
@@ -200,6 +204,40 @@ function remotePatch(source: Project, color = 255, revision = 1) {
 }
 
 describe("daemon DocumentStore", () => {
+  test("Watch controls wait for the daemon and do not advance the artwork revision", async () => {
+    const { store, socket } = await remote();
+    try {
+      const original = store.getState();
+      expect(socket.offered).toEqual(["dottery-v1", "dottery-watch-v1"]);
+      expect(original.watchSupported).toBe(true);
+      store.setAiPaused?.(true);
+      const sent = JSON.parse(socket.sent.at(-1) ?? "null") as { requestId: string };
+      expect(sent).toMatchObject({ type: "watch-control", paused: true });
+      expect(store.getState().aiPaused).toBe(false);
+      expect(store.getState().pending).toBe(true);
+      socket.receive({ type: "watch-state", projectId: "project", paused: true });
+      socket.receive({ type: "ack", requestId: sent.requestId, revision: 0 });
+      expect(store.getState()).toMatchObject({ aiPaused: true, pending: false, revision: 0 });
+      expect(store.getState().project).toBe(original.project);
+      expect(store.getState().history).toEqual(original.history);
+    } finally {
+      store.close();
+    }
+  });
+
+  test("legacy daemons retain the shared editing path without Watch control", async () => {
+    const { store, source, socket } = await remote("dottery-v1");
+    try {
+      expect(store.getState()).toMatchObject({ status: "ready", watchSupported: false });
+      expect(() => store.setAiPaused?.(true)).toThrow(/Watch/i);
+      expect(socket.sent).toHaveLength(0);
+      socket.receive(remotePatch(source));
+      expect(store.getState()).toMatchObject({ status: "ready", revision: 1 });
+    } finally {
+      store.close();
+    }
+  });
+
   test("hydrates first, applies an ordered own echo, and waits for its ack", async () => {
     vi.stubGlobal("WebSocket", FakeWebSocket);
     const source = project();

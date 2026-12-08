@@ -13,6 +13,7 @@ import {
 } from "@dottery/core";
 import { encodeNative, encodePng } from "@dottery/core/formats";
 import { afterEach, expect, test } from "vitest";
+import WebSocket from "ws";
 import {
   type DaemonHandle,
   type SnapshotMessage,
@@ -129,6 +130,64 @@ test("raw reference routes require the Bearer token even at an approved browser 
   const authorized = await upload(handle, uploadRoute, png, { ...bearer(handle), origin });
   expect(authorized.status).toBe(200);
   expect(authorized.headers.get("access-control-allow-origin")).toBe(origin);
+});
+
+test("Take over blocks authenticated AI intake but keeps Inbox reads and manual adoption available", async () => {
+  const directory = await tempFolder();
+  const inboxPath = join(directory, "inbox");
+  const handle = await daemon(directory, {
+    watchInbox: true,
+    inboxPath,
+    referenceRoots: [directory],
+  });
+  const initial = await create(handle);
+  const path = join(inboxPath, "Brush.png");
+  await writeFile(path, png);
+  const inbox = async () => {
+    const response = await fetch(`${handle.url}/api/inbox`, { headers: { origin } });
+    expect(response.status).toBe(200);
+    return (await response.json()) as InboxResponse;
+  };
+  await expect.poll(async () => (await inbox()).items.length).toBe(1);
+  const itemId = (await inbox()).items[0]?.id;
+  const controller = new WebSocket(
+    `${handle.url.replace("http", "ws")}/api/projects/project/events`,
+    ["dottery-v1", "dottery-watch-v1"],
+    { origin },
+  );
+  await once(controller, "message");
+  const announced = once(controller, "message");
+  controller.send(JSON.stringify({ type: "watch-control", requestId: "pause", paused: true }));
+  const [message] = await announced;
+  expect(JSON.parse(message.toString())).toEqual({
+    type: "watch-state",
+    projectId: "project",
+    paused: true,
+  });
+
+  const ai = { ...bearer(handle), "x-dottery-origin": "ai:reference-test" };
+  for (const response of [
+    await upload(handle, uploadRoute, png, ai),
+    await post(handle, fileRoute, { spriteId: "sprite", path }, ai),
+    await post(handle, adoptRoute, { spriteId: "sprite", itemId, mode: "asReference" }, ai),
+    await post(handle, adoptRoute, { spriteId: "sprite", itemId, mode: "asSprite" }, ai),
+  ]) {
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: expect.stringMatching(/paused.*resume/i) });
+  }
+  expect(await current(handle)).toMatchObject({ revision: 0, snapshot: initial });
+  expect((await inbox()).items[0]?.id).toBe(itemId);
+  const manual = await post(
+    handle,
+    adoptRoute,
+    { spriteId: "sprite", itemId, mode: "asReference" },
+    { origin },
+  );
+  expect(manual.status).toBe(200);
+  expect(await current(handle)).toMatchObject({
+    revision: 1,
+    history: { undoCount: 1 },
+  });
 });
 
 test("file imports respect configured roots and report allowlist errors without paths", async () => {

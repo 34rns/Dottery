@@ -12,7 +12,7 @@ import {
   deserializeProject,
   serializeProject,
 } from "@dottery/core";
-import { decodePng } from "@dottery/core/formats";
+import { decodePng, encodePng } from "@dottery/core/formats";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -99,6 +99,19 @@ async function rows() {
     Array.from({ length: 6 }, (_, x) => (buffer.data[(y * 6 + x) * 4 + 3] ? "#" : ".")).join(""),
   );
 }
+function captureCommandPosts() {
+  const posts: unknown[] = [];
+  const request = globalThis.fetch;
+  vi.spyOn(globalThis, "fetch").mockImplementation((url, options) => {
+    if (
+      String(url) === `${daemon.url}/api/projects/p/commands` &&
+      typeof options?.body === "string"
+    )
+      posts.push(JSON.parse(options.body));
+    return request(url, options);
+  });
+  return posts;
+}
 test("discovers strict tools, reports sprite structure and compact AI origin", async () => {
   const { tools } = await client.listTools();
   expect(tools.length).toBe(74);
@@ -110,6 +123,131 @@ test("discovers strict tools, reports sprite structure and compact AI origin", a
     sprite: { width: 6, height: 6, colorMode: "rgba" },
   });
   expect((await call("list_projects")).projects).toMatchObject([{ id: "p", revision: 0 }]);
+});
+
+test("advertises watch only for command edits and batch commit", async () => {
+  const { tools } = await client.listTools();
+  for (const name of [
+    "draw_line",
+    "flood_fill",
+    "set_pixels",
+    "add_layer",
+    "apply_operations",
+    "outline",
+    "update_reference",
+    "reference_pixelate",
+    "slice_reference_sheet",
+    "end_batch",
+  ]) {
+    const input = tools.find((tool) => tool.name === `dottery_${name}`)?.inputSchema;
+    expect(input?.properties?.watch, name).toMatchObject({ description: expect.any(String) });
+    expect(input?.required, name).not.toContain("watch");
+    expect(input?.additionalProperties, name).toBe(false);
+  }
+  for (const tool of tools.filter(
+    (tool) =>
+      tool.annotations?.readOnlyHint ||
+      [
+        "open_project",
+        "save_project",
+        "undo",
+        "redo",
+        "add_reference",
+        "adopt_inbox_item",
+        "begin_batch",
+      ].some((name) => tool.name === `dottery_${name}`),
+  )) {
+    expect(tool.inputSchema.properties?.watch, tool.name).toBeUndefined();
+  }
+});
+
+test("rejects invalid watch values and watch on reference previews without a target", async () => {
+  const before = await snapshot();
+  const posts = captureCommandPosts();
+  const pixels = [{ x: 0, y: 0, color: "#f00" }];
+  for (const watch of ["false", "instant", 1, null]) {
+    await expect(call("set_pixels", { ...target, pixels, watch })).rejects.toThrow(/watch/i);
+  }
+  const reference = { ...scope, reference_id: "ref", watch: true };
+  await expect(call("reference_pixelate", { ...reference, width: 1, height: 1 })).rejects.toThrow(
+    /watch.*target/i,
+  );
+  await expect(call("slice_reference_sheet", { ...reference, auto: true })).rejects.toThrow(
+    /watch.*target/i,
+  );
+  expect(posts).toEqual([]);
+  expect(await snapshot()).toEqual(before);
+});
+
+test("forwards watch false only in the drawing alias envelope and retains one Undo", async () => {
+  const before = await snapshot();
+  const posts = captureCommandPosts();
+  const edited = await call("draw_line", {
+    ...target,
+    x1: 1,
+    y1: 0,
+    x2: 3,
+    y2: 0,
+    color: "#f00",
+    watch: false,
+  });
+  expect(edited).toMatchObject({ revision: 1, history: { undoCount: 1 } });
+  expect(posts).toEqual([
+    {
+      origin: "ai:test",
+      label: "Draw line",
+      expectedRevision: 0,
+      watch: false,
+      command: {
+        type: "DrawLine",
+        params: {
+          target: { spriteId: "s", layerId: "l", frameIndex: 0 },
+          from: { x: 1, y: 0 },
+          to: { x: 3, y: 0 },
+          color: { r: 255, g: 0, b: 0, a: 255 },
+        },
+      },
+    },
+  ]);
+  expect(await rows()).toEqual([".###..", "......", "......", "......", "......", "......"]);
+  await call("undo", { project_id: "p" });
+  expect((await snapshot()).snapshot).toBe(before.snapshot);
+});
+
+test("passes watch through a helper and keeps it out of the next unconfigured edit", async () => {
+  const posts = captureCommandPosts();
+  await call("dither_region", {
+    ...target,
+    region: { x: 0, y: 0, width: 2, height: 1 },
+    pattern: "checker",
+    colors: ["#f00", "#0f0"],
+    watch: true,
+  });
+  await call("set_pixels", { ...target, pixels: [{ x: 5, y: 5, color: "#f00" }] });
+  expect(posts).toHaveLength(2);
+  expect(posts[0]).toMatchObject({ label: "Dither region", watch: true, expectedRevision: 0 });
+  expect(posts[1]).toMatchObject({ label: "Set pixels", expectedRevision: 1 });
+  expect(posts[1]).not.toHaveProperty("watch");
+});
+
+test("strips watch before the reference transform tool builds command params", async () => {
+  const png = encodePng({ width: 1, height: 1, data: new Uint8ClampedArray([255, 0, 0, 255]) });
+  const added = await call("add_reference", {
+    ...scope,
+    source: { base64: Buffer.from(png).toString("base64"), mime: "image/png" },
+  });
+  const posts = captureCommandPosts();
+  const updated = await call("update_reference", {
+    ...scope,
+    reference_id: added.reference_id,
+    x: 3,
+    watch: "auto",
+  });
+  expect(updated).toMatchObject({ revision: 2, history: { undoCount: 2 } });
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).toHaveProperty("watch", "auto");
+  expect(posts[0]).not.toHaveProperty("command.params.commands.0.params.watch");
+  expect(first(first((await snapshot()).project.sprites).references ?? []).x).toBe(3);
 });
 
 test("fuzzed MCP inputs cannot alter pixels, revision or history", async () => {
@@ -273,6 +411,92 @@ test("begin/end batches stage read-your-writes and commit exactly once", async (
   expect((await snapshot()).history.undoCount).toBe(1);
   await call("undo", { project_id: "p" });
   expect(first((await snapshot()).project.sprites).layers).toHaveLength(1);
+});
+
+test.each([
+  [undefined, undefined, undefined, undefined],
+  ["auto", undefined, undefined, "auto"],
+  [true, "auto", undefined, true],
+  [false, true, undefined, false],
+  [true, false, undefined, false],
+  [false, "auto", true, true],
+  [false, true, "auto", "auto"],
+] as const)(
+  "commits batch watch %s + %s with override %s as %s",
+  async (firstMode, secondMode, override, want) => {
+    const before = await snapshot();
+    const posts = captureCommandPosts();
+    await call("begin_batch", { project_id: "p", label: "Watch pass" });
+    await call("add_layer", {
+      ...scope,
+      layer_id: "ink",
+      name: "Ink",
+      ...(firstMode === undefined ? {} : { watch: firstMode }),
+    });
+    await call("apply_operations", {
+      project_id: "p",
+      operations: [
+        {
+          type: "SetPixels",
+          params: {
+            target: { spriteId: "s", layerId: "l", frameIndex: 0 },
+            pixels: [{ x: 0, y: 0, color: { r: 255, g: 0, b: 0, a: 255 } }],
+          },
+        },
+      ],
+      ...(secondMode === undefined ? {} : { watch: secondMode }),
+    });
+    expect(posts).toEqual([]);
+    const committed = await call("end_batch", {
+      project_id: "p",
+      ...(override === undefined ? {} : { watch: override }),
+    });
+    expect(committed).toMatchObject({ revision: 1, history: { undoCount: 1 } });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({
+      label: "Watch pass",
+      expectedRevision: 0,
+      command: { type: "Batch" },
+    });
+    if (want === undefined) expect(posts[0]).not.toHaveProperty("watch");
+    else expect(posts[0]).toHaveProperty("watch", want);
+    expect((await rows())[0]).toBe("#.....");
+    await call("undo", { project_id: "p" });
+    expect((await snapshot()).snapshot).toBe(before.snapshot);
+  },
+);
+
+test("counts watch in the staged 1 MiB envelope before changing the pending batch", async () => {
+  const posts = captureCommandPosts();
+  await call("begin_batch", { project_id: "p", label: "Ink" });
+  // This encoded buffer fits in the nested batch with less than one watch field to spare.
+  const width = 132;
+  const height = 1489;
+  const args = {
+    project_id: "p",
+    operations: [
+      {
+        type: "SetCel",
+        params: {
+          target: { spriteId: "s", layerId: "l", frameIndex: 0 },
+          buffer: {
+            colorMode: "rgba",
+            width,
+            height,
+            encoding: "base64",
+            data: Buffer.alloc(width * height * 4).toString("base64"),
+          },
+        },
+      },
+    ],
+  };
+  await expect(call("apply_operations", { ...args, watch: "auto" })).rejects.toThrow(
+    /Batch exceeds 1 MiB/,
+  );
+  expect(await call("apply_operations", args)).toMatchObject({ queued: 1 });
+  await call("end_batch", { project_id: "p" });
+  expect(posts).toHaveLength(1);
+  expect(posts[0]).not.toHaveProperty("watch");
 });
 
 test("batch rejects intervening revisions and does not replay uncertain work", async () => {

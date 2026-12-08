@@ -96,6 +96,69 @@ const mutationSchema = z.object({
   patch: z.unknown(),
   resync: z.boolean().optional(),
 });
+const watchDescription =
+  "Playback: 'auto' or omission uses editor settings, true requests playback, false applies instantly.";
+const watchSchema = z
+  .union([z.literal("auto"), z.boolean()])
+  .optional()
+  .describe(watchDescription);
+const targetWatchSchema = watchSchema.describe(`${watchDescription} Requires an edit target.`);
+const batchWatchSchema = watchSchema.describe(
+  "Override staged playback: 'auto' uses editor settings, true requests playback, false applies instantly. Omit to keep the staged preference.",
+);
+type WatchMode = Exclude<z.infer<typeof watchSchema>, undefined>;
+
+// Only tools that submit through /commands can carry a playback preference.
+const watchTools = new Set([
+  "create_sprite",
+  "set_pixels",
+  "draw_line",
+  "draw_rect",
+  "draw_ellipse",
+  "flood_fill",
+  "clear_region",
+  "draw_polyline",
+  "add_layer",
+  "remove_layer",
+  "rename_layer",
+  "set_layer_props",
+  "add_frame",
+  "duplicate_frame",
+  "set_frame_duration",
+  "create_tag",
+  "set_palette",
+  "add_color",
+  "replace_color",
+  "end_batch",
+  "apply_operations",
+  "draw_from_text",
+  "outline",
+  "shade_from_light",
+  "apply_ramp",
+  "dither_region",
+  "mirror_region",
+  "recolor",
+  "clean_orphans",
+  "duplicate_and_shift",
+  "tween_positions",
+  "walk_cycle_scaffold",
+  "generate_idle_bob",
+  "bounce_squash_stretch",
+  "import_image",
+  "trace_to_palette",
+  "generate_template",
+  "place_sprite",
+  "update_reference",
+  "remove_reference",
+]);
+const watchWithTargetTools = new Set(["reference_pixelate", "slice_reference_sheet"]);
+
+function mergeWatch(previous?: WatchMode, next?: WatchMode): WatchMode | undefined {
+  if (previous === false || next === false) return false;
+  if (previous === true || next === true) return true;
+  return previous ?? next;
+}
+
 const projectPath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}`;
 export type View = { project: Project; revision: number; pending: boolean };
 export type Edit = {
@@ -243,9 +306,12 @@ export function registerTools(
         commands: CommandData[];
         view: View;
         history: History;
+        watch?: WatchMode;
       }
     | undefined;
   let tail: Promise<unknown> = Promise.resolve();
+  // The serialized handler owns this preference until its async work finishes.
+  let callWatch: WatchMode | undefined;
   const result = (
     data: Record<string, unknown>,
     extra: CallToolResult["content"] = [],
@@ -270,13 +336,26 @@ export function registerTools(
       pending: false,
     };
   };
+  const commandBody = (
+    command: CommandData,
+    label: string,
+    expectedRevision: number,
+    watch?: WatchMode,
+  ) => ({
+    origin,
+    command,
+    label,
+    expectedRevision,
+    ...(watch === undefined ? {} : { watch }),
+  });
   const post = async (
     projectId: string,
     command: CommandData,
     label: string,
     expectedRevision: number,
+    watch?: WatchMode,
   ) => {
-    const body = { origin, command, label, expectedRevision };
+    const body = commandBody(command, label, expectedRevision, watch);
     if (Buffer.byteLength(JSON.stringify(body)) > MAX_COMMAND_BYTES)
       throw new Error("Command exceeds 1 MiB; send fewer operations/pixels");
     return mutationSchema.parse(await client.json(`${projectPath(projectId)}/commands`, body));
@@ -294,19 +373,13 @@ export function registerTools(
     if (batch) {
       const commands = [...batch.commands, command];
       const combined = validated({ type: "Batch", params: { commands } });
-      if (
-        Buffer.byteLength(
-          JSON.stringify({
-            origin,
-            command: combined,
-            label: batch.label,
-            expectedRevision: batch.revision,
-          }),
-        ) > MAX_COMMAND_BYTES
-      )
+      const watch = mergeWatch(batch.watch, callWatch);
+      const body = commandBody(combined, batch.label, batch.revision, watch);
+      if (Buffer.byteLength(JSON.stringify(body)) > MAX_COMMAND_BYTES)
         throw new Error("Batch exceeds 1 MiB; end this batch before adding more operations");
       batch.history.execute(command);
       batch.commands = commands;
+      batch.watch = watch;
       return result(
         {
           project_id: projectId,
@@ -319,7 +392,7 @@ export function registerTools(
         content,
       );
     }
-    const output = await post(projectId, command, label, current.revision);
+    const output = await post(projectId, command, label, current.revision, callWatch);
     return result(
       {
         project_id: projectId,
@@ -340,12 +413,17 @@ export function registerTools(
     outputSchema?: z.ZodType,
   ) => {
     const schema = z.strictObject(shape);
-    server.registerTool<z.ZodType, typeof schema>(
+    const needsTarget = watchWithTargetTools.has(toolName);
+    const supportsWatch = needsTarget || watchTools.has(toolName);
+    const watchField =
+      toolName === "end_batch" ? batchWatchSchema : needsTarget ? targetWatchSchema : watchSchema;
+    const inputSchema = supportsWatch ? schema.extend({ watch: watchField }) : schema;
+    server.registerTool<z.ZodType, typeof inputSchema>(
       `dottery_${toolName}`,
       {
         title: toolName.replaceAll("_", " "),
         description: `${description} Pixel edits use integer cel-local coordinates: top-left origin, x right, y down. Vision reads use the coordinate space specified above. Returns compact JSON with ai origin and committed revision; pending means no daemon edit yet.`,
-        inputSchema: schema,
+        inputSchema,
         ...(outputSchema === undefined ? {} : { outputSchema }),
         annotations: {
           readOnlyHint: readOnly,
@@ -354,10 +432,15 @@ export function registerTools(
           openWorldHint: false,
         },
       },
-      async (args) => {
+      async (args: Record<string, unknown>) => {
         const run = async (): Promise<CallToolResult> => {
           try {
-            return await handler(schema.parse(args));
+            if (!supportsWatch) return await handler(schema.parse(args));
+            const { watch, ...toolArgs } = args;
+            callWatch = watchSchema.parse(watch);
+            if (callWatch !== undefined && needsTarget && toolArgs.target === undefined)
+              throw new Error("watch requires an edit target for this tool");
+            return await handler(schema.parse(toolArgs));
           } catch (error) {
             const message =
               error instanceof z.ZodError
@@ -369,6 +452,8 @@ export function registerTools(
                   ? error.message.slice(0, 1500)
                   : "Tool failed";
             return compactToolError(origin, message);
+          } finally {
+            callWatch = undefined;
           }
         };
         const pending = tail.then(run);
@@ -956,6 +1041,7 @@ export function registerTools(
         validated({ type: "Batch", params: { commands: pending.commands } }),
         pending.label,
         pending.revision,
+        callWatch ?? pending.watch,
       );
       return result({
         project_id: args.project_id,

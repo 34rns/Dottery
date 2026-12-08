@@ -1,5 +1,6 @@
 import {
   createCel,
+  createFrame,
   createLayer,
   createPalette,
   createProject,
@@ -8,6 +9,7 @@ import {
   type Project,
   serializeProject,
 } from "@dottery/core";
+import { serializeBuffer } from "@dottery/core/commands";
 import { expect, test, vi } from "vitest";
 
 vi.mock("./config.js", async (original) => ({
@@ -46,6 +48,71 @@ function fixture() {
   });
 }
 
+test("watch identifies drawing on a newly initialized blank cel as one edit", () => {
+  const project = fixture();
+  const sprite = project.sprites[0];
+  if (!sprite) throw new Error("Missing fixture sprite");
+  sprite.frames.push(createFrame({ index: 1 }));
+  const session = new ProjectSession(project);
+  const initial = session.snapshot().snapshot;
+  const target = { spriteId: "sprite", layerId: "layer", frameIndex: 1 };
+  const blank = serializeBuffer(createRgbaBuffer(16, 16));
+  const color = { r: 20, g: 0, b: 0, a: 255 };
+  const from = { x: 2, y: 1 };
+  const to = { x: 0, y: 1 };
+  const expectedPoints = [
+    { x: 5, y: 0 },
+    { x: 3, y: 0 },
+  ];
+  for (const { kind, drawing, points } of [
+    {
+      kind: "line",
+      drawing: { type: "DrawLine", params: { from, to, color } },
+      points: expectedPoints,
+    },
+    {
+      kind: "fill",
+      drawing: { type: "FloodFill", params: { seed: from, color } },
+      points: [{ x: 5, y: 0 }],
+    },
+    {
+      kind: "pixels",
+      drawing: {
+        type: "SetPixels",
+        params: {
+          pixels: [
+            { ...from, color },
+            { ...to, color },
+          ],
+        },
+      },
+      points: expectedPoints,
+    },
+  ]) {
+    const result = session.apply(
+      {
+        type: "Batch",
+        params: {
+          commands: [
+            { type: "SetCel", params: { target, buffer: blank, x: 3, y: -1 } },
+            { ...drawing, params: { target, ...drawing.params } },
+          ],
+        },
+      },
+      "ai:painter",
+      { watch: true, label: "First draw" },
+    );
+    expect(result.message).toMatchObject({
+      type: "patch",
+      patch: { version: 1, changes: [{ kind: "value" }] },
+      watch: { ...target, mode: true, label: "First draw", kind, points },
+      history: { undoCount: 1, undoLabel: "First draw" },
+    });
+    session.undo("user");
+    expect(session.snapshot().snapshot).toBe(initial);
+  }
+});
+
 test("an edit that would exceed resync capacity rejects before project history or revision changes", () => {
   const session = new ProjectSession(fixture());
   session.apply(
@@ -57,7 +124,7 @@ test("an edit that would exceed resync capacity rejects before project history o
       },
     },
     "user",
-    "Pixel",
+    { label: "Pixel" },
   );
   session.undo("user");
   const before = serializeProject(session.project),
@@ -96,7 +163,7 @@ test("intake that cannot be retained for Undo preserves both the project and its
       },
     },
     "user",
-    "Pixel",
+    { label: "Pixel" },
   );
   session.undo("user");
   const before = session.snapshot();
@@ -119,7 +186,10 @@ test("intake that cannot be retained for Undo preserves both the project and its
     ),
   ).sprites[0];
   expect(() =>
-    session.apply({ type: "AddSprite", params: { sprite } }, "user", "Adopt sprite", true),
+    session.apply({ type: "AddSprite", params: { sprite } }, "user", {
+      label: "Adopt sprite",
+      requireUndo: true,
+    }),
   ).toThrow(/undo.*limit/i);
   expect(session.snapshot()).toEqual(before);
   session.redo("user");

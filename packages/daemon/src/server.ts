@@ -52,6 +52,8 @@ import {
   parseOrigin,
   parseRequestId,
   type ServerMessage,
+  WATCH_SUBPROTOCOL,
+  watchModeSchema,
 } from "./protocol.js";
 import { readAllowedReference } from "./reference-files.js";
 import { decodeReferenceSource } from "./reference-image.js";
@@ -70,6 +72,7 @@ const commandBody = z.strictObject({
   command: z.unknown(),
   label: z.string().min(1).max(256).optional(),
   expectedRevision: revisionSchema.optional(),
+  watch: watchModeSchema.optional(),
 });
 const historyBody = z.strictObject({ origin: z.unknown() });
 const changesBody = z.strictObject({
@@ -125,7 +128,12 @@ export interface DaemonHandle {
   close(): Promise<void>;
 }
 
-type Client = { socket: WebSocket; session: ProjectSession; seen: Set<string> };
+type Client = {
+  socket: WebSocket;
+  session: ProjectSession;
+  seen: Set<string>;
+  canControlWatch: boolean;
+};
 
 function jsonBytes(value: unknown): Buffer {
   return Buffer.from(JSON.stringify(value), "utf8");
@@ -228,14 +236,6 @@ function sessionId(pathname: string, suffix: string): string | undefined {
   if (!pathname.startsWith(prefix) || !pathname.endsWith(suffix)) return undefined;
   const value = pathname.slice(prefix.length, pathname.length - suffix.length);
   return value && !value.includes("/") ? decodeURIComponent(value) : undefined;
-}
-
-function checkRevision(session: ProjectSession, expectedRevision?: number): void {
-  if (expectedRevision !== undefined && expectedRevision !== session.revision)
-    throw Object.assign(
-      new Error("Project revision changed; inspect current state and rebuild the edit"),
-      { statusCode: 409 },
-    );
 }
 
 function parseUploadQuery(url: URL) {
@@ -367,7 +367,14 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
   const pending = new WeakMap<ProjectSession, number>();
   let inFlightUploads = 0;
   let closing = false;
-  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_COMMAND_BYTES });
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: MAX_COMMAND_BYTES,
+    handleProtocols: (protocols) =>
+      protocols.has(WATCH_SUBPROTOCOL)
+        ? WATCH_SUBPROTOCOL
+        : (protocols.values().next().value ?? false),
+  });
 
   const enqueue = <T>(session: ProjectSession, task: () => Promise<T> | T): Promise<T> => {
     const count = pending.get(session) ?? 0;
@@ -395,8 +402,17 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
     return current;
   };
 
+  const supportsWatch = (socket: WebSocket): boolean => socket.protocol === WATCH_SUBPROTOCOL;
+
   const sendSocket = (socket: WebSocket, message: ServerMessage): void => {
     if (socket.readyState !== socket.OPEN) return;
+    if (!supportsWatch(socket)) {
+      if (message.type === "watch-state") return;
+      if ((message.type === "patch" || message.type === "resync") && message.watch !== undefined) {
+        const { watch: _watch, ...legacy } = message;
+        message = legacy;
+      }
+    }
     if (socket.bufferedAmount > 16 * 1024 * 1024) {
       socket.terminate();
       return;
@@ -418,32 +434,44 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
   };
 
   const handleSessionMessage = async (client: Client, input: ClientMessage): Promise<void> => {
-    const output = await enqueue(client.session, () => {
+    const revision = await enqueue(client.session, () => {
       if (client.socket.readyState !== client.socket.OPEN)
         throw new Error("Client disconnected before command execution");
       if (input.type === "resync") {
-        sendSocket(client.socket, client.session.snapshot());
+        sendSocket(client.socket, client.session.snapshot(supportsWatch(client.socket)));
         return undefined;
+      }
+      if (input.type === "watch-control") {
+        if (!supportsWatch(client.socket))
+          throw new Error("Watch control requires the Watch subprotocol");
+        if (!client.canControlWatch)
+          throw new Error("Watch control requires an approved editor origin");
+        broadcast(client.session, client.session.setAiPaused(input.paused));
+        return client.session.revision;
       }
       const operation =
         input.type === "command"
-          ? () => client.session.apply(input.command, input.origin, input.label)
+          ? () => client.session.apply(input.command, input.origin, { label: input.label })
           : () =>
               input.type === "undo"
                 ? client.session.undo(input.origin)
                 : client.session.redo(input.origin);
-      return result(client.session, operation);
+      return result(client.session, operation).revision;
     });
-    if (output && input.type !== "resync" && client.socket.readyState === client.socket.OPEN)
+    if (
+      revision !== undefined &&
+      input.type !== "resync" &&
+      client.socket.readyState === client.socket.OPEN
+    )
       sendSocket(client.socket, {
         type: "ack",
         requestId: input.requestId,
-        revision: output.revision,
+        revision,
       });
   };
 
-  const onSocket = (socket: WebSocket, session: ProjectSession): void => {
-    const client = { socket, session, seen: new Set<string>() };
+  const onSocket = (socket: WebSocket, session: ProjectSession, canControlWatch: boolean): void => {
+    const client = { socket, session, canControlWatch, seen: new Set<string>() };
     clients.add(client);
     socket.on("close", () => clients.delete(client));
     socket.on("error", () => clients.delete(client));
@@ -472,7 +500,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       })();
     });
     try {
-      sendSocket(socket, session.snapshot());
+      sendSocket(socket, session.snapshot(supportsWatch(socket)));
     } catch {
       socket.terminate();
     }
@@ -658,14 +686,14 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
               : isFile
                 ? { kind: "file" as const, ...referenceFileBody.parse(await parsedBody()) }
                 : { kind: "inbox" as const, ...adoptInboxBody.parse(await parsedBody()) };
-            checkRevision(session, input.expectedRevision);
+            const origin = bearer(request, token)
+              ? parseOrigin(headerValue(request, "x-dottery-origin") ?? "user")
+              : "user";
+            session.checkEdit(origin, input.expectedRevision);
             const sprite = session.project.sprites.find(
               (candidate) => candidate.id === input.spriteId,
             );
             if (!sprite) throw new Error("Sprite does not exist");
-            const origin = bearer(request, token)
-              ? parseOrigin(headerValue(request, "x-dottery-origin") ?? "user")
-              : "user";
             const claimedMime =
               input.kind === "upload" ? uploadMime(request, input.mime) : undefined;
             let source: { bytes: Uint8Array; name: string };
@@ -711,12 +739,10 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
                 sourceName(source.name),
               );
               const { revision } = result(session, () =>
-                session.apply(
-                  { type: "AddSprite", params: { sprite: imported } },
-                  origin,
-                  "Adopt inbox sprite",
-                  true,
-                ),
+                session.apply({ type: "AddSprite", params: { sprite: imported } }, origin, {
+                  label: "Adopt inbox sprite",
+                  requireUndo: true,
+                }),
               );
               send(response, 200, { projectId, spriteId: imported.id, revision, width, height });
               return;
@@ -729,7 +755,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
               input.kind === "inbox" ? {} : input,
             );
             const { revision } = result(session, () =>
-              session.apply(command, origin, "Add reference", true),
+              session.apply(command, origin, { label: "Add reference", requireUndo: true }),
             );
             send(response, 200, {
               projectId,
@@ -766,10 +792,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
               throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
             const parsed = commandBody.parse(await parsedBody());
             const origin = parseOrigin(parsed.origin);
-            checkRevision(session, parsed.expectedRevision);
-            const output = result(session, () =>
-              session.apply(parsed.command as CommandData, origin, parsed.label),
-            );
+            const output = result(session, () => session.apply(parsed.command, origin, parsed));
             send(response, 200, {
               revision: output.revision,
               history: output.history,
@@ -908,9 +931,13 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       return;
     }
     const target = session;
+    // Only upgrades already approved by the editor's Origin allowlist may control Take over.
+    const canControlWatch = headerValue(request, "origin") !== undefined;
     void enqueue(target, () => {
       if (!socket.destroyed)
-        wss.handleUpgrade(request, socket, head, (client) => onSocket(client, target));
+        wss.handleUpgrade(request, socket, head, (client) =>
+          onSocket(client, target, canControlWatch),
+        );
     }).catch(() => socket.destroy());
   });
 

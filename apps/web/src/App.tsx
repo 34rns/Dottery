@@ -42,6 +42,12 @@ import { paletteHasIndexedUsers, plainRgba, recentColors } from "./panels/color-
 import { LayersPanel } from "./panels/LayersPanel.js";
 import { PanelDock } from "./panels/PanelDock.js";
 import { PropertiesPanel } from "./panels/PropertiesPanel.js";
+import {
+  loadWatchPreferences,
+  saveWatchPreferences,
+  WatchPanel,
+  type WatchPreferences,
+} from "./panels/WatchPanel.js";
 import { useRecoveryAutosave } from "./recovery/useRecoveryAutosave.js";
 import { InboxDialog } from "./reference/InboxDialog.js";
 import {
@@ -70,6 +76,7 @@ import { createTileStampTool } from "./tilemap/stamp.js";
 import { TilesetPanel } from "./tilemap/TilesetPanel.js";
 import { createDrawingTool } from "./tools/drawing.js";
 import type { Tool, ToolSettings } from "./tools/types.js";
+import { useWatchPlayback, type WatchActivity } from "./watch/useWatchPlayback.js";
 import "./settings-theme.css";
 
 type AppProps = { project?: Project; initialZoom?: number; store?: DocumentStore };
@@ -87,6 +94,12 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   const store = suppliedStore ?? initialStore;
   const document = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const { project, revision, history, lastPatch } = document;
+  const [watchPreferences, setWatchPreferences] = useState(loadWatchPreferences);
+  const watchCanvasLocked = useRef(false);
+  const skipWatch = useRef<() => void>(() => {});
+  const requestedMoment = useRef<{ revision: number; spriteId: string; frameIndex: number } | null>(
+    null,
+  );
   const editable = document.status === "ready" && !document.pending;
   const [sharedEditEpoch, setSharedEditEpoch] = useState(0);
   const compositeRevision = useRef(-1);
@@ -310,6 +323,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   const commit = useCallback(
     (command: CommandData, label: string) => {
       pausePlayback.current();
+      skipWatch.current();
       store.execute(command, label);
       actionVersion.current++;
       setEditError(null);
@@ -338,7 +352,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   );
   const importReference = useCallback(
     async (file: File, name = file.name, acceptArtwork?: (image: RasterImage) => boolean) => {
-      if (!sprite || !editable || referenceImporting.current) return;
+      if (!sprite || !editable || watchCanvasLocked.current || referenceImporting.current) return;
       referenceImporting.current = true;
       setReferenceBusy(true);
       const token = actionVersion.current;
@@ -614,11 +628,15 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
             get drawing() {
               return baseTool.drawing || editor.preview !== null;
             },
-            onPointerDown: (sample) => editable && baseTool.onPointerDown(sample),
+            onPointerDown: (sample) => {
+              if (!editable || watchCanvasLocked.current) return false;
+              skipWatch.current();
+              return baseTool.onPointerDown(sample);
+            },
             onPointerMove: (sample) => baseTool.onPointerMove(sample),
             onPointerUp: (sample) => baseTool.onPointerUp(sample),
             onKey(key) {
-              if (!editable) return false;
+              if (!editable || watchCanvasLocked.current) return false;
               if (baseTool.onKey(key)) return true;
               if (key === "Enter" && editor.floating) {
                 editor.commit();
@@ -685,6 +703,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   const navigateHistory = useCallback(
     (redo: boolean) => {
       pausePlayback.current();
+      skipWatch.current();
       canvasApi.current?.cancelReferenceGesture();
       setReferenceEditingId(null);
       tool?.cancel();
@@ -730,6 +749,100 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
       };
     }
   }, [project, revision, sprite, frameIndex, compositor, lastPatch]);
+  const watch = useWatchPlayback({
+    spriteId: sprite?.id,
+    frameIndex,
+    revision,
+    image: rendered.image,
+    ready: document.watchSupported === true && document.status === "ready",
+    origin: document.origin,
+    hint: document.watchHint,
+    speed: watchPreferences.speed,
+    pixelsPerSecond: watchPreferences.pixelsPerSecond,
+  });
+  skipWatch.current = watch.skip;
+  watchCanvasLocked.current = watch.active && watchPreferences.lockCanvas;
+  const followX = watch.cursor?.x;
+  const followY = watch.cursor?.y;
+  useEffect(() => {
+    if (watchPreferences.follow && followX !== undefined && followY !== undefined)
+      canvasApi.current?.followPixel(followX, followY);
+  }, [watchPreferences.follow, followX, followY]);
+  const jumpWatch = watch.jump;
+  useLayoutEffect(() => {
+    const moment = requestedMoment.current;
+    if (moment && moment.spriteId === sprite?.id && moment.frameIndex === frameIndex) {
+      requestedMoment.current = null;
+      jumpWatch(moment.revision);
+    }
+  }, [sprite?.id, frameIndex, jumpWatch]);
+  const watchLayer = (entry: WatchActivity) =>
+    project.sprites
+      .find(({ id }) => id === entry.hint.spriteId)
+      ?.layers.find(({ id }) => id === entry.hint.layerId);
+  function replayableMoment(entry: WatchActivity) {
+    const moment = watch.moment(entry.revision);
+    if (!moment) return undefined;
+    const target = project.sprites.find(({ id }) => id === moment.spriteId);
+    if (
+      !target ||
+      target.width !== moment.image.width ||
+      target.height !== moment.image.height ||
+      !target.frames[moment.frameIndex]
+    )
+      return undefined;
+    const sameTarget = target.id === sprite?.id && moment.frameIndex === frameIndex;
+    const availableLayer =
+      watchLayer(entry) ??
+      (entry.hint.layerId === undefined && target.id === sprite?.id ? activeLayer : undefined);
+    return sameTarget || availableLayer ? moment : undefined;
+  }
+  function jumpToWatch(entry: WatchActivity) {
+    const { spriteId, frameIndex: frame, points } = entry.hint;
+    const moment = replayableMoment(entry);
+    const targetSprite = project.sprites.find(({ id }) => id === (moment?.spriteId ?? spriteId));
+    const layer =
+      watchLayer(entry) ??
+      (entry.hint.layerId === undefined && targetSprite?.id === sprite?.id
+        ? activeLayer
+        : undefined);
+    const targetFrame = moment?.frameIndex ?? frame ?? 0;
+    if (
+      targetSprite &&
+      layer &&
+      (targetSprite.id !== sprite?.id ||
+        ((moment !== undefined || frame !== undefined) && targetFrame !== frameIndex))
+    ) {
+      if (!targetSprite.frames[targetFrame]) return;
+      if (moment)
+        requestedMoment.current = {
+          revision: entry.revision,
+          spriteId: targetSprite.id,
+          frameIndex: targetFrame,
+        };
+      pausePlayback.current();
+      toolRef.current?.cancel();
+      editor.select(null);
+      actionVersion.current++;
+      setActiveTarget({ spriteId: targetSprite.id, layerId: layer.id, frameIndex: targetFrame });
+      setSelectedFrame(targetFrame);
+      setStampMode(layer.type === "tilemap");
+      setSelectionTool(null);
+    } else {
+      if (moment) jumpWatch(entry.revision);
+      const first = points?.[0];
+      if (first && (spriteId === undefined || spriteId === sprite?.id))
+        canvasApi.current?.followPixel(first.x, first.y, true);
+    }
+  }
+  function updateWatchPreferences(value: WatchPreferences) {
+    setWatchPreferences(value);
+    try {
+      saveWatchPreferences(value);
+    } catch {
+      setPreferenceError("Could not save Watch settings.");
+    }
+  }
   const referenceAssistArt = useMemo(() => {
     if (!sprite || !selectedReferenceId || !sprite.layers.some((layer) => layer.isGuide))
       return rendered.image;
@@ -787,6 +900,8 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   }, []);
   const editAction = useCallback(
     async (action: EditAction) => {
+      if (watchCanvasLocked.current && action !== "copy") return;
+      skipWatch.current();
       toolRef.current?.cancel();
       setEditError(null);
       try {
@@ -1118,6 +1233,7 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     <div
       className="editor-shell"
       onPaste={(event) => {
+        if (watchCanvasLocked.current) return;
         if (
           event.target instanceof Element &&
           event.target.closest("dialog,input,textarea,select,[contenteditable]")
@@ -1604,18 +1720,23 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
               ? referencePreview.image
               : onionImage.image
           }
+          watchImage={watch.image}
+          watchCursor={watch.cursor}
           pixelGrid={pixelGrid}
           guide={guide}
           onStatus={onStatus}
-          tool={playback.playing || editingOnCanvas ? null : tool}
+          tool={playback.playing || editingOnCanvas || watchCanvasLocked.current ? null : tool}
           overlay={overlay}
           references={canvasReferences}
-          selectedReferenceId={editingOnCanvas ? selectedReferenceId : null}
+          selectedReferenceId={
+            editingOnCanvas && !watchCanvasLocked.current ? selectedReferenceId : null
+          }
           referenceCompare={
             canvasReferences.some(({ reference }) => reference.visible) ? referenceCompare : null
           }
           onReferenceTransform={(id, transform) => {
-            if (!sprite || !editable || id !== referenceEditingId) return;
+            if (!sprite || !editable || watchCanvasLocked.current || id !== referenceEditingId)
+              return;
             perform(() =>
               panelCommand(
                 {
@@ -1729,6 +1850,34 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
         </div>
         <PanelDock
           panels={[
+            {
+              id: "watch",
+              title: "Watch",
+              content:
+                document.watchSupported && store.setAiPaused ? (
+                  <WatchPanel
+                    preferences={watchPreferences}
+                    onPreferences={updateWatchPreferences}
+                    active={watch.active}
+                    paused={watch.paused}
+                    blocked={!editable}
+                    aiPaused={document.aiPaused === true}
+                    activity={watch.activity}
+                    onPause={watch.togglePause}
+                    onStep={watch.step}
+                    onSkip={watch.skip}
+                    onJump={jumpToWatch}
+                    canReplay={(entry) => replayableMoment(entry) !== undefined}
+                    layerName={(entry) => watchLayer(entry)?.name}
+                    onTakeOver={() =>
+                      perform(() => {
+                        watch.skip();
+                        store.setAiPaused?.(!document.aiPaused);
+                      })
+                    }
+                  />
+                ) : null,
+            },
             {
               id: "tileset",
               title: "Tileset",
@@ -1953,6 +2102,14 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
                     palette={palette}
                     activeId={activeLayer?.id ?? ""}
                     revision={revision}
+                    watchLayerId={
+                      document.watchHint?.kind === "layer" &&
+                      document.watchHint.spriteId === sprite.id &&
+                      document.watchHint.mode !== false &&
+                      (document.watchHint.mode === true || watchPreferences.speed !== "instant")
+                        ? document.watchHint.layerId
+                        : undefined
+                    }
                     frameIndex={frameIndex}
                     onSelect={selectLayer}
                     onCommand={panelCommand}

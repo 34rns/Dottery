@@ -6,6 +6,13 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: E7 live Watch mode
+
+- Added optional Watch metadata and negotiated sockets, a daemon-queued takeover control, and browser-only playback, cursor/trail, activity review, speed/step/skip, canvas lock and Follow AI. Key changes are `packages/daemon/src/{protocol,server,session}.ts`, `packages/mcp/src/tools.ts`, `apps/web/src/watch/`, and the App/CanvasView integration. Patch1 and ordinary saved projects retain their format.
+- Reviewed daemon/MCP and the editor separately. Tests reproduced old clients seeing unrecognized metadata, historical preview return leaving stale canvas pixels, and recent stills disappearing when switching frames. Fixed each and verified cursor tracking as the same stroke moves offscreen. The first root suite also caught an extra optional argument on four existing preview lifecycle calls; the ordinary calls now retain their original shape. A focused Chromium/stdio flow matches the final committed export pixel for pixel and verifies shared takeover and Undo.
+- Final lint (359 files), typecheck, `pnpm test:coverage --maxWorkers=4` (2,461 tests in 117 files, 98.34% core lines), five builds and the 74-tool MCP contract passed. The generated schema diff adds 42 optional Watch fields and preserves all other properties and schemas. Existing Vite main-chunk warning remains.
+- `pnpm --filter @dottery/web exec playwright test`: all 132 Chromium cases passed. The real Watch panel capture was inspected. No other browser engine was tested. E8 headless mode is next.
+
 ## 2026-12-08: E6 make-from-reference workflows
 
 - Added four MCP prompts, an executable read-only plan, original-pixel grid/auto sheet discovery, and append-only pose import. Main files: `packages/mcp/src/{prompts,reference-workflows}.ts`, `packages/core/src/references/sheet.ts`, `packages/core/src/commands/history.ts`, and the canonical/packaged playbook. Independent review led to a 16,384-pixel draft limit and first/last-frame comparison calls. Reference-sheet imports that cannot retain Undo reject before commit; regressions cover a direct edit, Batch and transaction.

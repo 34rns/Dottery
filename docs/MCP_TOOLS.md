@@ -225,6 +225,10 @@ Wrong-project end leaves staging intact. Matching end always discards staging be
 
 Every MCP command submission, including committed batches, submits the snapshot's expectedRevision; the daemon compares it atomically inside the project queue immediately before applying commands. Concurrent changes, including ones after end_batch's final snapshot check, reject409without mutation/history/revision. Undo/Redo instead operate on current shared history in daemon queue order, including intervening user entries. Inspect current state and rebuild stale commands; no automatic replay. P17 clients omitting expectedRevision retain arrival-order semantics. Staging never locks the project. Export compares revisions before/after its read and rejects concurrent edits.
 
+### Watch playback
+
+Command-based edit tools that list `watch` in their schema accept `"auto"`, `true`, or `false`. Omission and `"auto"` use the editor's playback setting; `true` requests animation and `false` displays the edit instantly. The browser may still skip on reduced motion, a large edit or a revision gap. The option is presentation metadata and does not change commit order, artwork, history or exports. `reference_pixelate` and `slice_reference_sheet` accept it only with an edit target. An explicit `end_batch.watch` overrides staged settings. If omitted, a staged `false` wins over `true`, followed by `"auto"` or omission. One batch is still one Undo step. While a project is paused by the editor's **Take over**, AI writes reject with a resume message; reads remain available.
+
 ## Limits and recovery
 
 - HTTP loopback origins only:127.0.0.1/localhost/[::1], no credentials/path/query/fragment. Never follow authenticated redirects.

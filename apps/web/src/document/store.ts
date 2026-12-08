@@ -6,7 +6,7 @@ import {
   type Patch,
   serializeCommand,
 } from "@dottery/core/commands";
-import type { HistoryState, Origin } from "@dottery/daemon/protocol";
+import type { HistoryState, Origin, WatchHint } from "@dottery/daemon/protocol";
 import { createInboxConnection, type InboxConnection } from "./inbox.js";
 import {
   boundedId,
@@ -18,6 +18,8 @@ import {
   snapshotProject,
 } from "./protocol.js";
 
+const watchSocketProtocol = "dottery-watch-v1";
+
 export interface DocumentState {
   project: Project;
   revision: number;
@@ -27,11 +29,15 @@ export interface DocumentState {
   status: "connecting" | "ready" | "disconnected";
   pending: boolean;
   origin: Origin | null;
+  watchHint?: WatchHint | undefined;
+  watchSupported?: boolean;
+  aiPaused?: boolean;
   error: string | null;
 }
 
 export interface DocumentStore {
   inbox?: InboxConnection;
+  setAiPaused?(paused: boolean): void;
   getState(): DocumentState;
   subscribe(listener: () => void): () => void;
   execute(command: CommandData, label: string): void;
@@ -153,6 +159,7 @@ export async function connectDaemonStoreWithSignal(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   let pending: { id: string; revision: number } | undefined;
+  let resyncWatch: { revision: number; hint: WatchHint } | undefined;
   let adopting = false;
   let sequence = 0;
   const clientId = crypto.randomUUID();
@@ -188,6 +195,7 @@ export async function connectDaemonStoreWithSignal(
     clearDeadline();
     const uncertain = pending !== undefined || adopting;
     pending = undefined;
+    resyncWatch = undefined;
     awaitingSnapshot = true;
     const current = socket;
     socket = undefined;
@@ -202,6 +210,7 @@ export async function connectDaemonStoreWithSignal(
       status: "disconnected",
       pending: false,
       lastPatch: undefined,
+      watchHint: undefined,
       error: uncertain
         ? `${message} The pending edit may have reached the daemon; it will not be replayed.`
         : message,
@@ -217,7 +226,7 @@ export async function connectDaemonStoreWithSignal(
       disconnect(message);
       return;
     }
-    update({ status: "disconnected", lastPatch: undefined, error: message });
+    update({ status: "disconnected", lastPatch: undefined, watchHint: undefined, error: message });
     if (awaitingSnapshot) return;
     awaitingSnapshot = true;
     try {
@@ -236,6 +245,7 @@ export async function connectDaemonStoreWithSignal(
     try {
       current = new WebSocket(
         `${base.replace(/^http:/, "ws:")}/api/projects/${encodeURIComponent(projectId)}/events`,
+        ["dottery-v1", watchSocketProtocol],
       );
     } catch (cause) {
       disconnect(errorMessage(cause));
@@ -287,6 +297,10 @@ export async function connectDaemonStoreWithSignal(
           return;
         }
         if (message.projectId !== projectId) throw new Error("Daemon project ID does not match.");
+        if (message.type === "watch-state") {
+          if (state?.watchSupported && !awaitingSnapshot) update({ aiPaused: message.paused });
+          return;
+        }
         if (message.type === "snapshot") {
           if (!awaitingSnapshot || message.revision < highWater)
             throw new Error("Invalid or stale snapshot revision.");
@@ -304,8 +318,12 @@ export async function connectDaemonStoreWithSignal(
             status: "ready",
             pending: pending !== undefined || adopting,
             origin: state?.origin ?? null,
+            watchSupported: current.protocol === watchSocketProtocol,
+            aiPaused: message.aiPaused ?? false,
+            ...(resyncWatch?.revision === message.revision ? { watchHint: resyncWatch.hint } : {}),
             error: null,
           };
+          resyncWatch = undefined;
           if (pending)
             deadline = setTimeout(
               () => disconnect("The pending edit was not acknowledged."),
@@ -323,6 +341,7 @@ export async function connectDaemonStoreWithSignal(
           return;
         }
         if (message.type === "resync") {
+          if (message.watch) resyncWatch = { revision: message.revision, hint: message.watch };
           update({ origin: message.origin });
           resync("A large edit requires a fresh snapshot.");
           return;
@@ -333,6 +352,7 @@ export async function connectDaemonStoreWithSignal(
           history: message.history,
           lastPatch: message.patch,
           origin: message.origin,
+          watchHint: message.watch,
           error: null,
         });
       } catch (cause) {
@@ -340,7 +360,12 @@ export async function connectDaemonStoreWithSignal(
       }
     };
   }
-  function send(type: "command" | "undo" | "redo", command?: CommandData, label?: string): void {
+  function send(
+    input:
+      | { type: "command"; command: CommandData; label: string }
+      | { type: "undo" | "redo" }
+      | { type: "watch-control"; paused: boolean },
+  ): void {
     if (
       closed ||
       !state ||
@@ -350,15 +375,13 @@ export async function connectDaemonStoreWithSignal(
     )
       throw new Error("The shared document is not ready. Wait for connection and sync.");
     if (state.pending || adopting) throw new Error("Wait for the pending edit to be acknowledged.");
-    if (label !== undefined && (!label.trim() || label.length > 256))
+    if (input.type === "command" && (!input.label.trim() || input.label.length > 256))
       throw new Error("Invalid command label.");
     const requestId = `${clientId}:${++sequence}`;
     const envelope = JSON.stringify({
-      type,
       requestId,
-      origin: "user",
-      ...(command === undefined ? {} : { command: JSON.parse(serializeCommand(command)) }),
-      ...(label === undefined ? {} : { label }),
+      ...(input.type === "watch-control" ? input : { ...input, origin: "user" }),
+      ...(input.type === "command" ? { command: JSON.parse(serializeCommand(input.command)) } : {}),
     });
     if (new TextEncoder().encode(envelope).byteLength > MAX_COMMAND_BYTES)
       throw new Error("Command exceeds the 1 MiB transport limit.");
@@ -374,6 +397,10 @@ export async function connectDaemonStoreWithSignal(
   }
   const inbox = createInboxConnection(base, projectId);
   const store: DocumentStore = {
+    setAiPaused: (paused) => {
+      if (!state?.watchSupported) throw new Error("The daemon does not support Watch controls.");
+      send({ type: "watch-control", paused });
+    },
     inbox: {
       list: inbox.list,
       async adopt(itemId, spriteId, mode, expectedRevision, signal) {
@@ -405,9 +432,9 @@ export async function connectDaemonStoreWithSignal(
       return state;
     },
     subscribe: events.subscribe,
-    execute: (command, label) => send("command", command, label),
-    undo: () => send("undo"),
-    redo: () => send("redo"),
+    execute: (command, label) => send({ type: "command", command, label }),
+    undo: () => send({ type: "undo" }),
+    redo: () => send({ type: "redo" }),
     close() {
       if (closed) return;
       closed = true;

@@ -2,6 +2,7 @@ import type { RGBA } from "@dottery/core";
 import type { RasterImage } from "@dottery/core/formats";
 import { type JSX, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Tool, ToolSample } from "../tools/types.js";
+import type { WatchCursor } from "../watch/useWatchPlayback.js";
 import type { DirtyRect } from "./composite.js";
 import {
   alignViewport,
@@ -28,6 +29,7 @@ import {
   type GuideGrid,
   type Point,
   pixelScale,
+  pixelToScreen,
   RULER_SIZE,
   resizeView,
   screenToPixel,
@@ -52,6 +54,7 @@ export type CanvasViewHandle = {
   fit(): void;
   setZoom(zoom: number): void;
   panBy(dx: number, dy: number): void;
+  followPixel(x: number, y: number, centerAlways?: boolean): void;
   cancelReferenceGesture(): void;
 };
 
@@ -60,6 +63,8 @@ export type CanvasViewProps = {
   dirty?: DirtyRect | null;
   managedShortcuts?: boolean;
   displayImage?: RasterImage | null;
+  watchImage?: RasterImage | null;
+  watchCursor?: WatchCursor | null;
   initialZoom?: number;
   pixelGrid: boolean;
   colors?: CanvasColors;
@@ -117,6 +122,8 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     dirty,
     managedShortcuts,
     displayImage,
+    watchImage,
+    watchCursor,
     initialZoom,
     pixelGrid,
     colors,
@@ -135,6 +142,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
   const controllerRef = useRef<Controller | null>(null);
   const current = useRef(props);
   const referenceControlsRef = useRef<HTMLDivElement>(null);
+  const watchOverlayRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
 
   useImperativeHandle(
@@ -145,6 +153,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       fit: () => controllerRef.current?.fit(),
       setZoom: (zoom) => controllerRef.current?.setZoom(zoom),
       panBy: (dx, dy) => controllerRef.current?.panBy(dx, dy),
+      followPixel: (x, y, centerAlways) => controllerRef.current?.followPixel(x, y, centerAlways),
       cancelReferenceGesture: () => controllerRef.current?.cancelReferenceGesture(),
     }),
     [],
@@ -254,6 +263,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       canvas.style.width = "0px";
       canvas.style.height = "0px";
       if (referenceControlsRef.current) referenceControlsRef.current.hidden = true;
+      if (watchOverlayRef.current) watchOverlayRef.current.hidden = true;
       clearPointers();
     }
 
@@ -450,6 +460,32 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       style.setProperty("--reference-bottom", `${(bottom - inset) / dpr}px`);
     }
 
+    function showWatchCursor(): void {
+      const group = watchOverlayRef.current;
+      const pointer = current.current.watchCursor;
+      if (!group) return;
+      group.hidden = !pointer || !layout;
+      if (!pointer || !layout) return;
+      const { offsetX, offsetY, dpr } = layout;
+      const inset = Math.round(RULER_SIZE * dpr) / dpr;
+      group.style.clipPath = `inset(${offsetY + inset}px 0 0 ${offsetX + inset}px)`;
+      const place = (element: Element | undefined, point: Point, badge = false) => {
+        if (!(element instanceof HTMLElement)) return;
+        const { x, y } = pixelToScreen(point.x + 0.5, point.y + 0.5, view);
+        const left = offsetX + x;
+        const top = offsetY + y;
+        element.hidden =
+          x < inset || y < inset || x >= canvas.width / dpr || y >= canvas.height / dpr;
+        const dx = badge
+          ? Math.min(left + 7, offsetX + canvas.width / dpr - element.offsetWidth - 3)
+          : left - 3;
+        const dy = badge ? Math.max(offsetY + inset, top - 24) : top - 3;
+        element.style.transform = `translate(${Math.round(dx)}px, ${Math.round(dy)}px)`;
+      };
+      for (const [index, point] of pointer.trail.entries()) place(group.children[index], point);
+      place(group.lastElementChild ?? undefined, pointer, true);
+    }
+
     function paint(timestamp = 0): void {
       frame = null;
       if (disposed) return;
@@ -458,9 +494,13 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         measure();
         const hover = hoverPixel();
         if (ready && renderer) {
-          const preview = activeTool?.drawOverlay() ?? current.current.displayImage ?? null;
+          const watchImage = current.current.watchImage;
+          const preview =
+            activeTool?.drawOverlay() ?? watchImage ?? current.current.displayImage ?? null;
           if (loadedPreview !== preview) {
-            renderer.setPreview(preview);
+            // A historical composite can differ everywhere, regardless of its original dirty hint.
+            if (preview && preview === watchImage) renderer.setPreview(preview, null);
+            else renderer.setPreview(preview);
             loadedPreview = preview;
           }
           const overlay = current.current.overlay?.();
@@ -490,6 +530,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
             showReferenceControls(undefined);
             cancelReferenceGesture();
           } else showReferenceControls(referencePreview);
+          showWatchCursor();
           if (
             overlay?.selection &&
             !reducedMotion &&
@@ -551,6 +592,42 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     function panBy(dx: number, dy: number): void {
       const next = deltas.pan(view, dx, dy);
       if (ready) change(next, false);
+    }
+
+    function followPixel(x: number, y: number, centerAlways = false): void {
+      if (
+        !ready ||
+        !loadedImage ||
+        x < 0 ||
+        y < 0 ||
+        x >= loadedImage.width ||
+        y >= loadedImage.height
+      )
+        return;
+      const zoom = Math.max(4, view.zoom);
+      const dpr = view.devicePixelRatio;
+      const inset = Math.round(RULER_SIZE * dpr) / dpr;
+      const right = canvas.width / dpr;
+      const bottom = canvas.height / dpr;
+      const margin = Math.max(0, Math.min(48, (right - inset) / 4, (bottom - inset) / 4));
+      const screen = pixelToScreen(x + 0.5, y + 0.5, view);
+      if (
+        !centerAlways &&
+        zoom === view.zoom &&
+        screen.x >= inset + margin &&
+        screen.x <= right - margin &&
+        screen.y >= inset + margin &&
+        screen.y <= bottom - margin
+      )
+        return;
+      const { x: centerX, y: centerY } = center();
+      const scale = pixelScale({ ...view, zoom });
+      change({
+        ...view,
+        zoom,
+        panX: Math.round(centerX * view.devicePixelRatio - (x + 0.5) * scale),
+        panY: Math.round(centerY * view.devicePixelRatio - (y + 0.5) * scale),
+      });
     }
 
     function sample(event: PointerEvent, button: number): ToolSample {
@@ -914,6 +991,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       fit,
       setZoom,
       panBy,
+      followPixel,
       cancelReferenceGesture,
       startReference,
       referenceKey,
@@ -997,6 +1075,8 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       dirty,
       managedShortcuts,
       displayImage,
+      watchImage,
+      watchCursor,
       initialZoom,
       pixelGrid,
       colors,
@@ -1016,6 +1096,8 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     dirty,
     managedShortcuts,
     displayImage,
+    watchImage,
+    watchCursor,
     initialZoom,
     pixelGrid,
     colors,
@@ -1053,6 +1135,16 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         Pixel canvas. Focus the canvas to use shortcuts; change bindings in Settings. Space-drag
         pans and Escape cancels.
       </canvas>
+      {watchCursor ? (
+        <div ref={watchOverlayRef} className="canvas-watch-overlay" hidden aria-hidden="true">
+          {watchCursor.trail.map(({ x, y, opacity }) => (
+            <span key={`${x},${y}`} className="canvas-watch-dot" style={{ opacity }} />
+          ))}
+          <span className="canvas-watch-label" data-testid="ai-watch-cursor">
+            {watchCursor.agent}: {watchCursor.label}
+          </span>
+        </div>
+      ) : null}
       <div ref={referenceControlsRef} className="canvas-reference-controls" hidden>
         <div className="canvas-reference-outline" />
         <button

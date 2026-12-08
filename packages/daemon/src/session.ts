@@ -1,5 +1,17 @@
-import { cloneProject, deserializeProject, type Project, serializeProject } from "@dottery/core";
-import { type CelTarget, type CommandData, History, type Patch } from "@dottery/core/commands";
+import {
+  cloneProject,
+  deserializeProject,
+  type PixelBuffer,
+  type Project,
+  serializeProject,
+} from "@dottery/core";
+import {
+  type CelTarget,
+  type CommandData,
+  createCommand,
+  History,
+  type Patch,
+} from "@dottery/core/commands";
 import { encodeNative } from "@dottery/core/formats";
 import { MAX_OUTGOING_PATCH_BYTES, MAX_SNAPSHOT_BYTES } from "./config.js";
 import type {
@@ -8,6 +20,9 @@ import type {
   PatchMessage,
   ResyncMessage,
   SnapshotMessage,
+  WatchHint,
+  WatchMode,
+  WatchStateMessage,
 } from "./protocol.js";
 
 export type SessionResult = {
@@ -30,6 +45,21 @@ type ChangeSummary = {
   truncated: boolean;
 };
 
+type ApplyOptions = {
+  label?: string;
+  requireUndo?: boolean;
+  expectedRevision?: number;
+  watch?: WatchMode;
+};
+
+type WatchDrawing = Extract<CommandData, { type: "SetPixels" | "DrawLine" | "FloodFill" }>;
+type WatchAction = {
+  command: WatchDrawing | Extract<CommandData, { type: "AddLayer" }>;
+  initializesCel?: true;
+};
+
+const MAX_WATCH_POINTS = 1024;
+
 export class ProjectSession {
   readonly projectId: string;
   #path?: string;
@@ -37,6 +67,7 @@ export class ProjectSession {
   #project: Project;
   #revision = 0;
   #changes: ChangeSummary[] = [];
+  #aiPaused = false;
 
   constructor(project: Project, path?: string) {
     this.#project = project;
@@ -71,8 +102,14 @@ export class ProjectSession {
     return state;
   }
 
-  snapshot(): SnapshotMessage {
-    return createSnapshotMessage(this.#project, this.projectId, this.#revision, this.history);
+  snapshot(includeWatch = false): SnapshotMessage {
+    return createSnapshotMessage(
+      this.#project,
+      this.projectId,
+      this.#revision,
+      this.history,
+      includeWatch && this.#aiPaused,
+    );
   }
 
   nativeBytes(): Uint8Array {
@@ -98,32 +135,62 @@ export class ProjectSession {
     };
   }
 
-  apply(command: CommandData, origin: Origin, label?: string, requireUndo = false): SessionResult {
+  setAiPaused(paused: boolean): WatchStateMessage {
+    this.#aiPaused = paused;
+    return { type: "watch-state", projectId: this.projectId, paused };
+  }
+
+  checkEdit(origin: Origin, expectedRevision?: number): void {
+    if (this.#aiPaused && origin !== "user")
+      throw Object.assign(new Error("AI edits are paused; resume AI in Watch mode to continue"), {
+        statusCode: 409,
+      });
+    if (expectedRevision !== undefined && expectedRevision !== this.#revision)
+      throw Object.assign(
+        new Error("Project revision changed; inspect current state and rebuild the edit"),
+        { statusCode: 409 },
+      );
+  }
+
+  apply(input: unknown, origin: Origin, options: ApplyOptions = {}): SessionResult {
+    const { label, requireUndo, expectedRevision, watch = "auto" } = options;
+    this.checkEdit(origin, expectedRevision);
+    const command = createCommand(input);
     const stagedProject = cloneProject(this.#project);
     const stagedHistory = new History(stagedProject);
     const stagedPatch = stagedHistory.execute(command, {
       ...(label === undefined ? {} : { label }),
     });
+    let watchAction: WatchAction | undefined;
     if (stagedPatch.changes.length > 0) {
       if (requireUndo && stagedHistory.undoCount === 0)
         throw new RangeError(
           "This import exceeds the Undo history limit. Use a smaller image or project.",
         );
       createSnapshotMessage(stagedProject, this.projectId, this.#revision + 1, stagedHistory);
+      if (origin !== "user") watchAction = identifyWatchAction(this.#project, command);
     }
     const patch = this.history.execute(command, { ...(label === undefined ? {} : { label }) });
-    return this.finish(patch, origin);
+    return this.finish(patch, origin, watch, label ?? command.type, watchAction);
   }
 
   undo(origin: Origin): SessionResult {
-    return this.finish(this.history.undo(), origin);
+    this.checkEdit(origin);
+    return this.finish(this.history.undo(), origin, "auto", "Undo");
   }
 
   redo(origin: Origin): SessionResult {
-    return this.finish(this.history.redo(), origin);
+    this.checkEdit(origin);
+    return this.finish(this.history.redo(), origin, "auto", "Redo");
   }
 
-  private finish(patch: Patch | undefined, origin: Origin): SessionResult {
+  private finish(
+    patch: Patch | undefined,
+    origin: Origin,
+    mode: WatchMode,
+    label: string,
+    watchAction?: WatchAction,
+  ): SessionResult {
     const actual = patch ?? null;
     if (!actual || actual.changes.length === 0) {
       return {
@@ -137,35 +204,137 @@ export class ProjectSession {
     this.#revision++;
     this.#changes.push(summarizePatch(this.#project, actual, this.#revision, origin));
     if (this.#changes.length > 128) this.#changes.shift();
-    const resync = !fitsPatchMessage(actual);
-    const message = resync
-      ? {
-          type: "resync" as const,
-          projectId: this.projectId,
-          revision: this.#revision,
-          origin,
-          history: this.historyState(),
-        }
-      : {
-          type: "patch" as const,
-          projectId: this.projectId,
-          revision: this.#revision,
-          patch: actual,
-          origin,
-          history: this.historyState(),
-        };
+    const history = this.historyState();
+    const details = { projectId: this.projectId, revision: this.#revision, origin, history };
+    const fallback: WatchHint | undefined =
+      origin === "user" ? undefined : { mode, kind: "edit", label };
+    const envelope = {
+      type: "patch" as const,
+      ...details,
+      ...(fallback
+        ? {
+            watch: watchAction
+              ? describeWatch(this.#project, actual, fallback, watchAction)
+              : fallback,
+          }
+        : {}),
+    };
+    const resync = !fitsPatchMessage(actual, envelope);
     return {
       revision: this.#revision,
-      history: this.historyState(),
+      history,
       patch: resync ? null : actual,
       resync,
-      message,
+      message: resync
+        ? { type: "resync", ...details, ...(fallback ? { watch: fallback } : {}) }
+        : { ...envelope, patch: actual },
     };
   }
 
   static fromSnapshot(snapshot: string, path?: string): ProjectSession {
     return new ProjectSession(deserializeProject(snapshot), path);
   }
+}
+
+function findCel(project: Project, target: CelTarget) {
+  const sprite = project.sprites.find((sprite) => sprite.id === target.spriteId);
+  return sprite?.cels.find(
+    (cel) => cel.layerId === target.layerId && cel.frameIndex === target.frameIndex,
+  );
+}
+
+function isWatchDrawing(command: CommandData | undefined): command is WatchDrawing {
+  return (
+    command?.type === "SetPixels" || command?.type === "DrawLine" || command?.type === "FloodFill"
+  );
+}
+
+function identifyWatchAction(
+  project: Project,
+  command: CommandData | undefined,
+): WatchAction | undefined {
+  while (command?.type === "Batch" && command.params.commands.length === 1)
+    command = command.params.commands[0];
+  if (command?.type === "AddLayer" || isWatchDrawing(command)) return { command };
+  if (command?.type !== "Batch" || command.params.commands.length !== 2) return undefined;
+  const [initialize, drawing] = command.params.commands;
+  if (initialize?.type !== "SetCel" || !isWatchDrawing(drawing)) return undefined;
+  const initial = initialize.params.target;
+  const target = drawing.params.target;
+  if (
+    target.spriteId !== initial.spriteId ||
+    target.layerId !== initial.layerId ||
+    target.frameIndex !== initial.frameIndex ||
+    findCel(project, target)
+  )
+    return undefined;
+  // Core validated canonical base64; a blank buffer contains only A and padding.
+  if (/[^A=]/u.test(initialize.params.buffer.data)) return undefined;
+  return { command: drawing, initializesCel: true };
+}
+
+function hasBoundedNewCelPixels({ colorMode, data }: PixelBuffer): boolean {
+  const channels = colorMode === "rgba" ? 4 : 1;
+  let changed = 0;
+  for (let offset = 0; offset < data.length; offset += channels) {
+    if (
+      data[offset] ||
+      (channels === 4 && (data[offset + 1] || data[offset + 2] || data[offset + 3]))
+    ) {
+      if (++changed > MAX_WATCH_POINTS) return false;
+    }
+  }
+  return changed > 0;
+}
+
+function describeWatch(
+  project: Project,
+  patch: Patch,
+  fallback: WatchHint,
+  { command, initializesCel }: WatchAction,
+): WatchHint {
+  if (command.type === "AddLayer") {
+    const { spriteId, layer } = command.params;
+    return { ...fallback, kind: "layer", spriteId, layerId: layer.id };
+  }
+  const change = patch.changes[0];
+  if (!change || patch.changes.length !== 1 || command.params.context !== undefined)
+    return fallback;
+  if (!initializesCel && (change.kind !== "pixels" || change.pixels.length > MAX_WATCH_POINTS))
+    return fallback;
+
+  const target = command.params.target;
+  // The patch may target a linked cel's owner, but the command points address this placement.
+  const cel = findCel(project, target);
+  if (!cel) return fallback;
+  if (initializesCel && (change.kind !== "value" || !hasBoundedNewCelPixels(cel.buffer)))
+    return fallback;
+
+  let kind: WatchHint["kind"];
+  let local: NonNullable<WatchHint["points"]>;
+  switch (command.type) {
+    case "SetPixels":
+      if (command.params.pixels.length > MAX_WATCH_POINTS) return fallback;
+      kind = "pixels";
+      local = command.params.pixels;
+      break;
+    case "DrawLine": {
+      const { from, to } = command.params;
+      if (Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) >= MAX_WATCH_POINTS)
+        return fallback;
+      kind = "line";
+      local = [from, to];
+      break;
+    }
+    case "FloodFill":
+      kind = "fill";
+      local = [command.params.seed];
+      break;
+  }
+  const points = local.map(({ x, y }) => ({ x: x + cel.x, y: y + cel.y }));
+  if (points.some(({ x, y }) => !Number.isSafeInteger(x) || !Number.isSafeInteger(y)))
+    return fallback;
+  return { ...fallback, ...target, kind, points };
 }
 
 function summarizePatch(
@@ -229,12 +398,14 @@ function createSnapshotMessage(
   projectId: string,
   revision: number,
   history: History,
+  aiPaused = false,
 ): SnapshotMessage {
   const message: SnapshotMessage = {
     type: "snapshot",
     projectId,
     revision,
     snapshot: serializeProject(project),
+    ...(aiPaused ? { aiPaused: true } : {}),
     history: {
       undoCount: history.undoCount,
       redoCount: history.redoCount,
@@ -244,6 +415,8 @@ function createSnapshotMessage(
   };
   const sizeCheck: SnapshotMessage = {
     ...message,
+    // Toggling the pause must leave every admitted document resynchronizable.
+    aiPaused: true,
     revision: Number.MAX_SAFE_INTEGER,
     history: {
       undoCount: 100,
@@ -257,9 +430,9 @@ function createSnapshotMessage(
   return message;
 }
 
-function fitsPatchMessage(patch: Patch): boolean {
-  // Stop before serializing an enormous expanded pixel or structural patch.
-  let size = 1024;
+function fitsPatchMessage(patch: Patch, envelope: Omit<PatchMessage, "patch">): boolean {
+  // Count the envelope, including Watch metadata, before walking a potentially large Patch1.
+  let size = Buffer.byteLength(JSON.stringify(envelope)) + ',"patch":'.length;
   const visit = (value: unknown): boolean => {
     if (typeof value === "string") {
       if (value.length > MAX_OUTGOING_PATCH_BYTES - size) return false;
@@ -275,7 +448,7 @@ function fitsPatchMessage(patch: Patch): boolean {
         if (size > MAX_OUTGOING_PATCH_BYTES || !visit((value as Record<string, unknown>)[key]))
           return false;
       }
-    } else size += 24;
+    } else size += 25; // Bounds the longest JSON spelling of a finite number.
     return size <= MAX_OUTGOING_PATCH_BYTES;
   };
   return visit(patch);

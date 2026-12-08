@@ -65,4 +65,23 @@ describe("loopback browser boundary", () => {
     ])
       expect(() => parseServerMessage(input)).toThrow();
   });
+
+  test("Watch hints use bounded integer sprite coordinates and accept only AI origins", () => {
+    const control = { type: "watch-state", projectId: "one", paused: true };
+    expect(parseServerMessage(control)).toEqual(control);
+    expect(() => parseServerMessage({ ...control, paused: 1 })).toThrow();
+    const resync = {
+      type: "resync",
+      projectId: "one",
+      revision: 1,
+      origin: "ai:studio",
+      history: { undoCount: 1, redoCount: 0 },
+      watch: { mode: true, kind: "fill", label: "Flood fill", points: [{ x: -2, y: 4 }] },
+    };
+    expect(parseServerMessage(resync)).toEqual(resync);
+    expect(() => parseServerMessage({ ...resync, origin: "user" })).toThrow();
+    expect(() =>
+      parseServerMessage({ ...resync, watch: { ...resync.watch, points: [{ x: 0.5, y: 4 }] } }),
+    ).toThrow();
+  });
 });

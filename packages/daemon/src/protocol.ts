@@ -1,7 +1,22 @@
 import type { CommandData, Patch } from "@dottery/core/commands";
 import { z } from "zod";
 
+export const WATCH_SUBPROTOCOL = "dottery-watch-v1";
+
 export type Origin = "user" | `ai:${string}`;
+
+export type WatchMode = "auto" | boolean;
+
+export type WatchHint = {
+  mode: WatchMode;
+  kind: "line" | "fill" | "pixels" | "layer" | "edit";
+  label: string;
+  spriteId?: string;
+  frameIndex?: number;
+  layerId?: string;
+  // Sprite-space integer points, in the command's input order.
+  points?: { x: number; y: number }[];
+};
 
 export interface HistoryState {
   undoCount: number;
@@ -16,6 +31,7 @@ export interface SnapshotMessage {
   revision: number;
   snapshot: string;
   history: HistoryState;
+  aiPaused?: boolean;
 }
 
 export interface PatchMessage {
@@ -25,6 +41,7 @@ export interface PatchMessage {
   patch: Patch;
   origin: Origin;
   history: HistoryState;
+  watch?: WatchHint;
 }
 
 export interface ResyncMessage {
@@ -33,6 +50,13 @@ export interface ResyncMessage {
   revision: number;
   origin: Origin;
   history: HistoryState;
+  watch?: WatchHint;
+}
+
+export interface WatchStateMessage {
+  type: "watch-state";
+  projectId: string;
+  paused: boolean;
 }
 
 export interface AckMessage {
@@ -51,12 +75,14 @@ export type ServerMessage =
   | SnapshotMessage
   | PatchMessage
   | ResyncMessage
+  | WatchStateMessage
   | AckMessage
   | ErrorMessage;
 export type ClientMessage =
   | { type: "command"; requestId: string; origin: Origin; command: CommandData; label?: string }
   | { type: "undo"; requestId: string; origin: Origin }
   | { type: "redo"; requestId: string; origin: Origin }
+  | { type: "watch-control"; requestId: string; paused: boolean }
   | { type: "resync" };
 
 const id = z
@@ -74,6 +100,7 @@ const history = z.strictObject({
 
 export const originSchema = origin;
 export const historyStateSchema = history;
+export const watchModeSchema = z.union([z.literal("auto"), z.boolean()]);
 
 const command = z.strictObject({
   type: z.string().min(1),
@@ -96,6 +123,11 @@ const historyEnvelope = z.strictObject({
   requestId: id,
   origin,
 });
+const watchControlEnvelope = z.strictObject({
+  type: z.literal("watch-control"),
+  requestId: id,
+  paused: z.boolean(),
+});
 const resyncEnvelope = z.strictObject({ type: z.literal("resync") });
 
 export function parseClientMessage(input: unknown): ClientMessage {
@@ -114,6 +146,7 @@ export function parseClientMessage(input: unknown): ClientMessage {
     const parsed = historyEnvelope.parse(input);
     return { type: parsed.type, requestId: parsed.requestId, origin: parsed.origin as Origin };
   }
+  if (value?.type === "watch-control") return watchControlEnvelope.parse(input);
   return resyncEnvelope.parse(input);
 }
 
