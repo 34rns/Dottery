@@ -2,6 +2,7 @@ import type { RasterImage } from "@dottery/core/formats";
 import type { SelectionMask } from "@dottery/core/selection";
 import { type Symmetry, validateSymmetry } from "@dottery/core/symmetry";
 import { selectionOutline } from "../selection/outline.js";
+import { type DirtyRect, imageDirty, imageFollows, unionRect } from "./composite.js";
 import { type GuideGrid, type Point, pixelScale, RULER_SIZE, type View } from "./view.js";
 
 export type CanvasOverlay = { selection?: SelectionMask | null; symmetry?: Symmetry };
@@ -197,8 +198,8 @@ function rulerAxis(
 }
 
 export function createCanvasRenderer(canvas: HTMLCanvasElement): {
-  setImage(image: RasterImage | null): void;
-  setPreview(image: RasterImage | null): void;
+  setImage(image: RasterImage | null, dirty?: DirtyRect | null): void;
+  setPreview(image: RasterImage | null, dirty?: DirtyRect | null): void;
   paint(view: View, options: RenderOptions): void;
   dispose(): void;
 } {
@@ -209,7 +210,50 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
   let checker: CanvasPattern | null = null;
   let checkerColors = "";
   let disposed = false;
+  let pending: DirtyRect | null = null;
+  let previewExtent: DirtyRect | null = null;
+  let paintKey = "";
+  let lastSelection: SelectionMask | null | undefined;
+  let lastHover: Point | null = null;
   const outlines = new WeakMap<SelectionMask, ReturnType<typeof selectionOutline>>();
+
+  function invalidate(rect: DirtyRect | null): void {
+    pending =
+      pending === null || rect === null
+        ? null
+        : pending.width === 0
+          ? rect
+          : unionRect(pending, rect);
+  }
+
+  function validateDirty(image: RasterImage, dirty: DirtyRect): void {
+    if (
+      ![dirty.x, dirty.y, dirty.width, dirty.height].every(Number.isSafeInteger) ||
+      dirty.x < 0 ||
+      dirty.y < 0 ||
+      dirty.width < 1 ||
+      dirty.height < 1 ||
+      dirty.x + dirty.width > image.width ||
+      dirty.y + dirty.height > image.height
+    )
+      throw new RangeError("Dirty rectangle must lie within the raster");
+  }
+
+  function update(old: Source, image: RasterImage, dirty: DirtyRect): Source {
+    const target = context2d(old.canvas);
+    const pixels = target.createImageData(dirty.width, dirty.height);
+    for (let y = 0; y < dirty.height; y++)
+      pixels.data.set(
+        image.data.subarray(
+          ((dirty.y + y) * image.width + dirty.x) * 4,
+          ((dirty.y + y) * image.width + dirty.x + dirty.width) * 4,
+        ),
+        y * dirty.width * 4,
+      );
+    target.imageSmoothingEnabled = false;
+    target.putImageData(pixels, dirty.x, dirty.y);
+    return { ...old, image };
+  }
 
   function paintOverlay(view: View, options: RenderOptions, box: Box, scale: number): void {
     const symmetry = options.symmetry && validateSymmetry(options.symmetry);
@@ -341,27 +385,40 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
   }
 
   function clearPreview(): void {
+    if (preview) invalidate(previewExtent);
     if (preview) release(preview.canvas);
     preview = null;
+    previewExtent = null;
   }
 
   return {
-    setImage(image) {
+    setImage(image, dirty) {
       assertActive();
       if (image === source?.image) return;
       if (image === null) {
         if (source) release(source.canvas);
         source = null;
         clearPreview();
+        pending = null;
         return;
       }
-      const next = upload(image);
-      if (source) release(source.canvas);
+      validateImage(image);
+      if (dirty) validateDirty(image, dirty);
+      const partial =
+        dirty &&
+        source &&
+        source.width === image.width &&
+        source.height === image.height &&
+        imageFollows(image, source.image);
+      invalidate(partial ? dirty : null);
+      const next = partial && source ? update(source, image, dirty) : upload(image);
+      if (source && !partial) release(source.canvas);
       source = next;
       clearPreview();
+      invalidate(partial ? dirty : null);
     },
 
-    setPreview(image) {
+    setPreview(image, dirty) {
       assertActive();
       if (image === preview?.image) return;
       if (image === null) {
@@ -372,9 +429,18 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
       if (!source || image.width !== source.width || image.height !== source.height) {
         throw new RangeError("Preview must match the committed sprite dimensions");
       }
-      const next = upload(image);
-      clearPreview();
+      const requested = dirty === undefined ? (imageDirty(image) ?? null) : dirty;
+      if (requested) validateDirty(image, requested);
+      const area = preview && !imageFollows(image, preview.image) ? null : requested;
+      const next = area && preview ? update(preview, image, area) : upload(image);
+      if (preview && !area) release(preview.canvas);
+      previewExtent = preview
+        ? previewExtent && area
+          ? unionRect(previewExtent, area)
+          : null
+        : area;
       preview = next;
+      invalidate(area);
     },
 
     paint(view, options) {
@@ -397,6 +463,33 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
         throw new RangeError("Canvas viewport exceeds safe allocation bounds; reduce its size");
       }
       if (width === 0 || height === 0) return;
+      const key = JSON.stringify([
+        width,
+        height,
+        view,
+        options.pixelGrid,
+        options.guide,
+        colors,
+        options.symmetry,
+        options.selection ? (options.antsPhase ?? 0) : 0,
+      ]);
+      const full = pending === null || key !== paintKey || options.selection !== lastSelection;
+      let area = pending;
+      if (!full && (lastHover?.x !== options.hover?.x || lastHover?.y !== options.hover?.y)) {
+        for (const point of [lastHover, options.hover])
+          if (
+            point &&
+            source &&
+            point.x >= 0 &&
+            point.y >= 0 &&
+            point.x < source.width &&
+            point.y < source.height
+          ) {
+            const cell = { ...point, width: 1, height: 1 };
+            area = area && area.width > 0 ? unionRect(area, cell) : cell;
+          }
+      }
+      if (!full && (!area || area.width === 0 || area.height === 0)) return;
       const right = source ? view.panX + source.width * scale : 0;
       const bottom = source ? view.panY + source.height * scale : 0;
       if (
@@ -413,13 +506,23 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
       context.imageSmoothingEnabled = false;
       context.globalAlpha = 1;
       context.globalCompositeOperation = "source-over";
-      context.fillStyle = "#17191d";
-      context.fillRect(0, 0, width, height);
+      if (full) {
+        context.fillStyle = "#17191d";
+        context.fillRect(0, 0, width, height);
+      }
       const box = {
-        left: Math.max(inset, view.panX),
-        top: Math.max(inset, view.panY),
-        right: Math.min(width, right),
-        bottom: Math.min(height, bottom),
+        left: Math.max(inset, view.panX, full || !area ? -Infinity : view.panX + area.x * scale),
+        top: Math.max(inset, view.panY, full || !area ? -Infinity : view.panY + area.y * scale),
+        right: Math.min(
+          width,
+          right,
+          full || !area ? Infinity : view.panX + (area.x + area.width) * scale,
+        ),
+        bottom: Math.min(
+          height,
+          bottom,
+          full || !area ? Infinity : view.panY + (area.y + area.height) * scale,
+        ),
       };
       if (source && box.right > box.left && box.bottom > box.top) {
         context.save();
@@ -492,6 +595,11 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
           context.restore();
         }
       }
+      paintKey = key;
+      lastSelection = options.selection;
+      lastHover = options.hover ? { ...options.hover } : null;
+      pending = { x: 0, y: 0, width: 0, height: 0 };
+      if (!full) return;
       context.fillStyle = "#24272d";
       if (inset > 0) {
         context.fillRect(0, 0, width, Math.min(inset, height));

@@ -7,6 +7,7 @@ export {
   type PixelChange,
   type ValueChange,
 } from "./patch.js";
+export { type PixelPatchRegion, pixelPatchRegions } from "./regions.js";
 export {
   type Command,
   createCommand,

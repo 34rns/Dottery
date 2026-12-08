@@ -16,7 +16,14 @@ import {
 } from "./color.js";
 import { drawWithContext, hasDrawingContext, MAX_MAPPED_WORK } from "./drawing.js";
 import { freezeJson, type JsonValue } from "./json.js";
-import { applyPatch, type Patch, type PixelChange, rootPatch } from "./patch.js";
+import {
+  applyPatch,
+  commitPixels,
+  copyPatch,
+  type Patch,
+  type PixelChange,
+  rootPatch,
+} from "./patch.js";
 import {
   type CelTarget,
   type CommandData,
@@ -26,6 +33,7 @@ import {
   parseCommand,
   type StructureCommandData,
 } from "./schemas.js";
+import { detachTarget } from "./staging.js";
 import { resolveTarget, targetKey } from "./target.js";
 import { applyTilemapCommand } from "./tilemap.js";
 import { transformCommand } from "./transform.js";
@@ -45,11 +53,27 @@ export function commandData(input: unknown): CommandData {
   return parseCommand(input);
 }
 
-function applyCommand(project: Project, data: CommandData): Patch {
-  const working = cloneProject(project);
+function isStructural(data: CommandData): boolean {
+  return data.type === "Batch"
+    ? data.params.commands.some(isStructural)
+    : data.type === "ImportSpriteSheet" ||
+        data.type === "SetTilemap" ||
+        data.type === "SetTile" ||
+        data.type === "StampTiles" ||
+        isStructuralColorCommand(data) ||
+        isStructureCommand(data);
+}
+
+/** Internal prepare/commit split lets History retain successfully before any live mutation. */
+export function prepareCommand(
+  project: Project,
+  data: CommandData,
+): { working: Project; patch: Patch } {
+  const structural = isStructural(data);
+  const working = structural ? cloneProject(project) : projectSchema.parse(project);
+  const copied = new Set<PixelBuffer["data"]>();
   const touched = new Map<string, { target: CelTarget; indices: Set<number> }>();
   let mappedWork = 0;
-  let structural = false;
   const reserve = (work: number) => {
     mappedWork += work;
     if (!Number.isSafeInteger(mappedWork) || mappedWork > MAX_MAPPED_WORK)
@@ -61,7 +85,6 @@ function applyCommand(project: Project, data: CommandData): Patch {
       return;
     }
     if (command.type === "ImportSpriteSheet") {
-      structural = true;
       applyImportSpriteSheet(working, command);
       return;
     }
@@ -70,20 +93,18 @@ function applyCommand(project: Project, data: CommandData): Patch {
       command.type === "SetTile" ||
       command.type === "StampTiles"
     ) {
-      structural = true;
       applyTilemapCommand(working, command);
       return;
     }
     if (isStructuralColorCommand(command)) {
-      structural = true;
       applyStructuralColorCommand(working, command);
       return;
     }
     if (isStructureCommand(command)) {
-      structural = true;
       applyStructureCommand(working, command);
       return;
     }
+    if (!structural) detachTarget(working, command.params.target, copied);
     const resolved = resolveTarget(working, command.params.target);
     const { sprite, buffer, target } = resolved;
     const palette = working.palettes.find((candidate) => candidate.id === sprite.paletteId);
@@ -175,8 +196,7 @@ function applyCommand(project: Project, data: CommandData): Patch {
   projectSchema.parse(working);
   if (structural) {
     const patch = rootPatch(project, working);
-    if (patch.changes.length) applyPatch(project, patch);
-    return patch;
+    return { working, patch };
   }
   const patch: Patch = { version: 1, projectId: project.id, changes: [] };
   for (const { target, indices } of touched.values()) {
@@ -198,7 +218,16 @@ function applyCommand(project: Project, data: CommandData): Patch {
         pixels,
       });
   }
-  if (patch.changes.length) applyPatch(project, patch);
+  // Generated patches retain the same public schema/JSON work guards as replayed patches.
+  return { working, patch: copyPatch(patch) };
+}
+
+function applyCommand(project: Project, data: CommandData): Patch {
+  const { working, patch } = prepareCommand(project, data);
+  if (patch.changes.length) {
+    if (patch.changes.some((change) => change.kind === "value")) applyPatch(project, patch);
+    else commitPixels(project, patch, working);
+  }
   return patch;
 }
 

@@ -6,6 +6,7 @@ import {
   createDrawingTestProject,
   createNamedDrawingTestProject,
 } from "./demo.js";
+import { RecoveryGate } from "./recovery/RecoveryGate.js";
 import "./App.css";
 
 const container = document.getElementById("root");
@@ -32,9 +33,13 @@ const testZoom =
 
 createRoot(container).render(
   <StrictMode>
-    <App
-      {...(testProject === undefined ? {} : { project: testProject })}
-      {...(testZoom === undefined ? {} : { initialZoom: testZoom })}
-    />
+    <RecoveryGate>
+      {(recovered) => (
+        <App
+          {...((recovered ?? testProject) ? { project: recovered ?? testProject } : {})}
+          {...(testZoom === undefined ? {} : { initialZoom: testZoom })}
+        />
+      )}
+    </RecoveryGate>
   </StrictMode>,
 );

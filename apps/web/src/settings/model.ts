@@ -1,4 +1,8 @@
-export const shortcutActions = [
+import { defaultBindings, parseBindings, type ShortcutBindings } from "../shortcuts/registry.js";
+
+export { matchesShortcut, type ShortcutAction, shortcutActions } from "../shortcuts/registry.js";
+
+const legacyActions = [
   "undo",
   "redo",
   "copy",
@@ -12,10 +16,8 @@ export const shortcutActions = [
   "settings",
 ] as const;
 
-export type ShortcutAction = (typeof shortcutActions)[number];
-
 export type EditorPreferences = {
-  version: 1;
+  version: 2;
   pixelGridColor: string;
   guideColor: string;
   checkerLight: string;
@@ -25,7 +27,7 @@ export type EditorPreferences = {
   newColorMode: "rgba" | "indexed";
   autosaveSeconds: number;
   theme: "dark" | "light" | "system";
-  shortcuts: Record<ShortcutAction, string>;
+  shortcuts: ShortcutBindings;
 };
 
 export type PreferenceStorage = Pick<Storage, "getItem" | "setItem">;
@@ -35,7 +37,7 @@ const gridColor = "rgba(227, 230, 237, 0.18)";
 
 export function defaultPreferences(): EditorPreferences {
   return {
-    version: 1,
+    version: 2,
     pixelGridColor: gridColor,
     guideColor: "#d7a477",
     checkerLight: "#3c414a",
@@ -45,19 +47,7 @@ export function defaultPreferences(): EditorPreferences {
     newColorMode: "rgba",
     autosaveSeconds: 60,
     theme: "dark",
-    shortcuts: {
-      undo: "Ctrl+Z",
-      redo: "Ctrl+Shift+Z",
-      copy: "Ctrl+C",
-      cut: "Ctrl+X",
-      paste: "Ctrl+V",
-      all: "Ctrl+A",
-      none: "Ctrl+D",
-      invert: "Ctrl+Shift+I",
-      export: "Ctrl+E",
-      save: "Ctrl+S",
-      settings: "Ctrl+,",
-    },
+    shortcuts: defaultBindings(),
   };
 }
 
@@ -92,44 +82,10 @@ function color(value: unknown, label: string): string {
   return value;
 }
 
-function binding(value: unknown) {
-  if (typeof value !== "string" || value.length > 40) throw new Error("Enter a keyboard shortcut.");
-  const parts = value.toLowerCase().split("+");
-  const key = parts.pop() ?? "";
-  if (
-    !/^[a-z0-9,.;'/[\]\\=-]$/.test(key) ||
-    parts.length === 0 ||
-    new Set(parts).size !== parts.length ||
-    parts.some((part) => !["ctrl", "shift", "alt"].includes(part)) ||
-    (!parts.includes("ctrl") && !parts.includes("alt"))
-  ) {
-    throw new Error(
-      "Use Ctrl and/or Alt, optional Shift, and one letter, digit or punctuation key.",
-    );
-  }
-  const ctrl = parts.includes("ctrl"),
-    shift = parts.includes("shift"),
-    alt = parts.includes("alt");
-  if (shift && !/^[a-z]$/.test(key)) {
-    throw new Error("Shift shortcuts must use a letter key.");
-  }
-  // Browser tab/window, address, reload, navigation and developer commands must stay available.
-  if (
-    (ctrl && ("wtnrlofphjkguq[]-=".includes(key) || /^[0-9]$/.test(key))) ||
-    (!ctrl && alt && "def".includes(key)) ||
-    (ctrl && shift && ["b", "c", "d"].includes(key))
-  ) {
-    throw new Error("This shortcut is reserved for the browser or navigation.");
-  }
-  const text = [ctrl ? "Ctrl" : "", shift ? "Shift" : "", alt ? "Alt" : "", key.toUpperCase()]
-    .filter(Boolean)
-    .join("+");
-  return { ctrl, shift, alt, key, text };
-}
-
 export function parsePreferences(input: unknown): EditorPreferences {
   const value = record(input, Object.keys(defaultPreferences()), "Preferences");
-  if (value.version !== 1) throw new Error("Unsupported preferences version.");
+  if (value.version !== 1 && value.version !== 2)
+    throw new Error("Unsupported preferences version.");
   if (value.newColorMode !== "rgba" && value.newColorMode !== "indexed") {
     throw new Error("Default color mode must be RGBA or indexed.");
   }
@@ -139,22 +95,13 @@ export function parsePreferences(input: unknown): EditorPreferences {
   const interval = integer(value.autosaveSeconds, 0, 3600, "Recovery interval");
   if (interval > 0 && interval < 10)
     throw new Error("Recovery interval must be 0 or 10–3600 seconds.");
-  const inputShortcuts = record(value.shortcuts, shortcutActions, "Shortcuts");
-  const shortcuts = {} as Record<ShortcutAction, string>;
-  const used = new Set<string>();
-  for (const action of shortcutActions) {
-    let parsed: ReturnType<typeof binding>;
-    try {
-      parsed = binding(inputShortcuts[action]);
-    } catch (cause) {
-      throw new Error(`${action}: ${cause instanceof Error ? cause.message : "Invalid shortcut."}`);
-    }
-    if (used.has(parsed.text)) throw new Error(`${action}: duplicate shortcut ${parsed.text}.`);
-    used.add(parsed.text);
-    shortcuts[action] = parsed.text;
-  }
+  const shortcuts = parseBindings(
+    value.version === 1
+      ? { ...defaultBindings(), ...record(value.shortcuts, legacyActions, "Shortcuts") }
+      : value.shortcuts,
+  );
   return {
-    version: 1,
+    version: 2,
     pixelGridColor: color(value.pixelGridColor, "Pixel grid color"),
     guideColor: color(value.guideColor, "Guide color"),
     checkerLight: color(value.checkerLight, "Light checker color"),
@@ -200,25 +147,5 @@ export function savePreferences(preferences: EditorPreferences, storage?: Prefer
     throw new Error(
       `Could not save settings: ${cause instanceof Error ? cause.message : "Storage failed."}`,
     );
-  }
-}
-
-type ShortcutEvent = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey"> &
-  Partial<Pick<KeyboardEvent, "isComposing" | "defaultPrevented" | "getModifierState">>;
-
-export function matchesShortcut(event: ShortcutEvent, value: string): boolean {
-  if (event.isComposing || event.defaultPrevented || event.getModifierState?.("AltGraph"))
-    return false;
-  try {
-    const parsed = binding(value);
-    return (
-      event.key.toLowerCase() === parsed.key &&
-      (event.ctrlKey || event.metaKey) === parsed.ctrl &&
-      !(event.ctrlKey && event.metaKey) &&
-      event.shiftKey === parsed.shift &&
-      event.altKey === parsed.alt
-    );
-  } catch {
-    return false;
   }
 }

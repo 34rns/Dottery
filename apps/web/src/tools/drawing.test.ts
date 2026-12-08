@@ -1,3 +1,4 @@
+import * as core from "@dottery/core";
 import {
   cloneBuffer,
   createCel,
@@ -18,7 +19,9 @@ import {
   type DrawingContext,
   History,
 } from "@dottery/core/commands";
+import { Compositor } from "@dottery/core/compositor";
 import { renderFrames } from "@dottery/core/formats";
+import * as raster from "@dottery/core/raster";
 import {
   ellipse,
   floodFill,
@@ -30,7 +33,7 @@ import {
   toAscii,
 } from "@dottery/core/raster";
 import { createSelection, rectangleSelection, serializeSelection } from "@dottery/core/selection";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createDrawingTool } from "./drawing.js";
 import type { ToolSample, ToolSettings } from "./types.js";
 
@@ -511,6 +514,56 @@ describe("captured drawing context", () => {
 });
 
 describe("drawing gesture boundary", () => {
+  it("incremental pressure previews preserve the literal footprint, source isolation and one commit", () => {
+    const h = setup({ pressure: true, size: 3 }, createRgbaBuffer(7, 5));
+    h.tool.onPointerDown(sample(1, 2, { pressure: 0 }));
+    h.tool.drawOverlay();
+    h.tool.onPointerMove(sample(3, 2, { pressure: 0.5 }));
+    h.tool.drawOverlay();
+    h.tool.onPointerMove(sample(5, 2, { pressure: 1 }));
+    const preview = h.tool.drawOverlay();
+    expect(ascii(h.buffer)).toBe(".......\n.......\n.......\n.......\n.......");
+    h.tool.onPointerUp(sample(5, 2, { pressure: 0 }));
+    expect(ascii(h.buffer)).toBe(".......\n.RRRRRR\n.RRRRRR\n...RRRR\n.......");
+    expect(h.image()).toEqual(preview);
+    expect(h.history.undoCount).toBe(1);
+    expect(h.errors).toEqual([]);
+  });
+
+  it("small repeated previews never clone the project and composite only the new segment", () => {
+    const h = setup({}, createRgbaBuffer(512, 512));
+    const clone = vi.spyOn(core, "cloneProject");
+    const strokes = vi.spyOn(raster, "polyline");
+    const region = vi.spyOn(Compositor.prototype, "compositeRegion");
+    try {
+      h.tool.onPointerDown(sample(1, 1));
+      h.tool.drawOverlay();
+      region.mockClear();
+      h.tool.onPointerMove(sample(2, 1));
+      const preview = h.tool.drawOverlay();
+      h.tool.onPointerMove(sample(3, 1));
+      const latest = h.tool.drawOverlay();
+      expect(clone).not.toHaveBeenCalled();
+      expect(strokes.mock.calls.every((call) => call[1].length <= 2)).toBe(true);
+      expect(region.mock.calls.map((call) => call[2])).toEqual([
+        { x: 2, y: 1, width: 1, height: 1 },
+        { x: 3, y: 1, width: 1, height: 1 },
+      ]);
+      expect(preview?.data.slice((1 * 512 + 3) * 4, (1 * 512 + 4) * 4)).toEqual(
+        new Uint8ClampedArray(4),
+      );
+      expect(latest?.data.slice((1 * 512 + 1) * 4, (1 * 512 + 4) * 4)).toEqual(
+        new Uint8ClampedArray([255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255]),
+      );
+      h.tool.cancel();
+      expect(h.buffer.data.every((byte) => byte === 0)).toBe(true);
+      expect(h.errors).toEqual([]);
+    } finally {
+      clone.mockRestore();
+      strokes.mockRestore();
+      region.mockRestore();
+    }
+  });
   it("joins sparse diagonal samples, includes up endpoint and undoes the whole stroke once", () => {
     const h = setup({}, createRgbaBuffer(5, 5));
     h.tool.onPointerDown(sample(0, 0));

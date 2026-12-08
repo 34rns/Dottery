@@ -286,6 +286,33 @@ test("window blur cancels a transform-dialog preview without editing history", a
   await expect.poll(() => cells(page)).toBe(block(0, 0, 0, 0));
 });
 
+test("floating paste keeps its pixels and displacement through the Move shortcut", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { write: async () => {} },
+    }),
+  );
+  await ready(page);
+  await paintedBlock(page);
+  await drag(page, "Rectangle select", 2, 2, 4, 4);
+  await edit(page, "Cut");
+  await edit(page, "Paste internal");
+  await page.getByTestId("sprite-canvas").focus();
+  await page.keyboard.press("v");
+  await expect.poll(() => cells(page)).toBe(block(2, 2, 3, 3));
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => cells(page)).toBe(block(3, 2, 3, 3));
+  await page.keyboard.press("v");
+  await expect.poll(() => cells(page)).toBe(block(3, 2, 3, 3));
+  await page.keyboard.press("Enter");
+  await expect.poll(() => cells(page)).toBe(block(3, 2, 3, 3));
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => cells(page)).toBe(block(0, 0, 0, 0));
+});
+
 test("native PNG clipboard round trip preserves selected pixels and dimensions", async ({
   page,
   context,

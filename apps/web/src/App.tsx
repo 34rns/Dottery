@@ -1,6 +1,6 @@
 import { cloneProject, type Project, type RGBA } from "@dottery/core";
-import { type CelTarget, type CommandData, History } from "@dottery/core/commands";
-import { type RasterImage, renderFrames } from "@dottery/core/formats";
+import { type CelTarget, type CommandData, History, type Patch } from "@dottery/core/commands";
+import type { RasterImage } from "@dottery/core/formats";
 import { findNearestColor } from "@dottery/core/palette";
 import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
 import type { TileMode } from "@dottery/core/symmetry";
@@ -13,6 +13,7 @@ import { Timeline } from "./animation/Timeline.js";
 import type { OnionSettings } from "./animation/types.js";
 import { usePlayback } from "./animation/usePlayback.js";
 import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/CanvasView.js";
+import { EditorCompositor } from "./canvas/composite.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
 import { ExportDialog } from "./export/ExportDialog.js";
@@ -26,6 +27,7 @@ import { plainRgba, recentColors } from "./panels/color-palette.js";
 import { LayersPanel } from "./panels/LayersPanel.js";
 import { PanelDock } from "./panels/PanelDock.js";
 import { PropertiesPanel } from "./panels/PropertiesPanel.js";
+import { useRecoveryAutosave } from "./recovery/useRecoveryAutosave.js";
 import { readClipboardPng, writeClipboardPng } from "./selection/clipboard.js";
 import { type EditAction, EditActions } from "./selection/EditActions.js";
 import { createSelectionEditor } from "./selection/editor.js";
@@ -36,14 +38,9 @@ import {
 } from "./selection/SelectionControls.js";
 import { createSelectionTool } from "./selection/tools.js";
 import type { SelectionToolName } from "./selection/types.js";
-import {
-  defaultPreferences,
-  loadPreferences,
-  matchesShortcut,
-  type ShortcutAction,
-  savePreferences,
-} from "./settings/model.js";
+import { loadPreferences, savePreferences } from "./settings/model.js";
 import { SettingsDialog } from "./settings/SettingsDialog.js";
+import { findShortcut } from "./shortcuts/registry.js";
 import { ToolControls } from "./ToolControls.js";
 import { createTileStampTool } from "./tilemap/stamp.js";
 import { TilesetPanel } from "./tilemap/TilesetPanel.js";
@@ -64,6 +61,15 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   );
   const [history] = useState(() => new History(project));
   const [revision, setRevision] = useState(0);
+  const changes = useRef(0);
+  const lastPatch = useRef<Patch | undefined>(undefined);
+  const compositeRevision = useRef(-1);
+  const [compositor] = useState(() => new EditorCompositor());
+  const invalidate = useCallback((patch: Patch) => {
+    if (patch.changes.length === 0) return;
+    lastPatch.current = patch;
+    setRevision(++changes.current);
+  }, []);
   const [loadedPreferences] = useState(() => loadPreferences());
   const [preferences, setPreferences] = useState(loadedPreferences.preferences);
   const canvasColors = useMemo(
@@ -81,6 +87,13 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
     ],
   );
   const [preferenceError, setPreferenceError] = useState(loadedPreferences.error);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  useRecoveryAutosave({
+    project,
+    revision,
+    intervalSeconds: preferences.autosaveSeconds,
+    onError: setRecoveryError,
+  });
   const [fileDialog, setFileDialog] = useState<"export" | "settings" | "new" | null>(null);
   const [systemLight, setSystemLight] = useState(false);
   useEffect(() => {
@@ -154,6 +167,7 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const [pixelGrid, setPixelGrid] = useState(true);
   const [guide, setGuide] = useState<GuideGrid>(() => ({ ...GUIDE }));
   const [panelsOpen, setPanelsOpen] = useState(false);
+  const [panelsHidden, setPanelsHidden] = useState(false);
   const [dockSide, setDockSide] = useState("right");
   const [inspectorWidth, setInspectorWidth] = useState(256);
   const [recent, setRecent] = useState<RGBA[]>([]);
@@ -227,12 +241,12 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
   const commit = useCallback(
     (command: CommandData, label: string) => {
       pausePlayback.current();
-      history.execute(command, { label });
+      const patch = history.execute(command, { label });
       actionVersion.current++;
       setEditError(null);
-      setRevision((value) => value + 1);
+      invalidate(patch);
     },
-    [history],
+    [history, invalidate],
   );
   const changed = useCallback(() => {
     actionVersion.current++;
@@ -482,49 +496,67 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
       symmetry: symmetryValue(symmetry),
     };
   }, [editor, symmetry, selectionRevision]);
-  const chooseSelectionTool = (name: SelectionToolName | "axis" | "zoom" | null) => {
-    if (name === "move" && editor.floating) {
-      if (selectionTool !== "move") {
-        keepFloating.current = true;
-        setSelectionTool("move");
+  const chooseSelectionTool = useCallback(
+    (name: SelectionToolName | "axis" | "zoom" | null) => {
+      if (name === "move" && editor.floating) {
+        if (selectionTool !== "move") {
+          keepFloating.current = true;
+          setSelectionTool("move");
+        }
+        return;
       }
-      return;
-    }
-    tool?.cancel();
-    actionVersion.current++;
-    setSelectionTool(name);
-  };
+      tool?.cancel();
+      actionVersion.current++;
+      setSelectionTool(name);
+    },
+    [editor, selectionTool, tool],
+  );
   const navigateHistory = useCallback(
     (redo: boolean) => {
       pausePlayback.current();
       tool?.cancel();
       editor.cancel();
       try {
-        if (redo) history.redo();
-        else history.undo();
+        const patch = redo ? history.redo() : history.undo();
         actionVersion.current++;
         editor.select(null);
-        setRevision((value) => value + 1);
+        if (patch) invalidate(patch);
         setEditError(null);
       } catch (error) {
         setEditError(error instanceof Error ? error.message : "Could not change history");
       }
     },
-    [tool, history, editor],
+    [tool, history, editor, invalidate],
   );
+  const compositeCache = useRef<{
+    revision: number;
+    sprite: typeof sprite;
+    frame: number;
+    result: ReturnType<EditorCompositor["render"]>;
+  } | null>(null);
   const rendered = useMemo(() => {
-    // History mutates through core commands; its revision invalidates this owned composite.
-    void revision;
-    if (!sprite) return { image: null, error: null };
+    if (!sprite) return { image: null, dirty: null, error: null };
     try {
+      const cached = compositeCache.current;
+      if (cached?.revision === revision && cached.sprite === sprite && cached.frame === frameIndex)
+        return { ...cached.result, error: null };
+      // Batched edits may skip a render; a full composite then includes every patch.
+      const patch = revision - compositeRevision.current <= 1 ? lastPatch.current : undefined;
+      const result = compositor.render(project, sprite.id, frameIndex, patch);
+      compositeRevision.current = revision;
+      compositeCache.current = { revision, sprite, frame: frameIndex, result };
       return {
-        image: renderFrames(project, sprite.id, { frames: [frameIndex] })[0]?.image ?? null,
+        ...result,
         error: null,
       };
     } catch (error) {
-      return { image: null, error: error instanceof Error ? error.message : "Invalid sprite" };
+      return {
+        image: null,
+        dirty: null,
+        error: error instanceof Error ? error.message : "Invalid sprite",
+      };
     }
-  }, [project, revision, sprite, frameIndex]);
+  }, [project, revision, sprite, frameIndex, compositor]);
   const onionImage = useMemo(() => {
     void revision;
     if (!onion.enabled || playback.playing || !sprite || !palette)
@@ -538,42 +570,6 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
       };
     }
   }, [sprite, palette, frameIndex, revision, onion, playback.playing]);
-  useEffect(() => {
-    const shortcut = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        (event.target instanceof Element &&
-          event.target.closest(
-            "a[href],input,select,textarea,button,summary,[contenteditable=true],dialog",
-          ))
-      )
-        return;
-      if (event.key === "," || event.key === ".") {
-        event.preventDefault();
-        playback.pause();
-        toolRef.current?.cancel();
-        editor.select(null);
-        actionVersion.current++;
-        setSelectedFrame(
-          Math.max(
-            0,
-            Math.min((sprite?.frames.length ?? 1) - 1, frameIndex + (event.key === "," ? -1 : 1)),
-          ),
-        );
-      } else if (event.key === "Enter" && !toolRef.current?.drawing) {
-        event.preventDefault();
-        toolRef.current?.cancel();
-        editor.select(null);
-        playback.toggle();
-      }
-    };
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, [sprite, frameIndex, playback, editor]);
   const onStatus = useCallback((next: CanvasStatus) => {
     setStatus((previous) =>
       previous.x === next.x &&
@@ -734,19 +730,19 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         event.defaultPrevented ||
         event.isComposing ||
         (event.target instanceof Element &&
-          event.target.closest("a[href],input,select,textarea,[contenteditable=true],dialog"))
+          event.target.closest(
+            "a[href],input,select,textarea,button,summary,[contenteditable]:not([contenteditable=false]),dialog",
+          ))
       )
         return;
-      const action = (Object.keys(preferences.shortcuts) as ShortcutAction[]).find((name) =>
-        matchesShortcut(event, preferences.shortcuts[name]),
-      );
-      const legacyRedo =
-        !action &&
-        preferences.shortcuts.redo === defaultPreferences().shortcuts.redo &&
-        matchesShortcut(event, "Ctrl+Y");
-      if (!action && !legacyRedo) return;
+      const canvasFocused =
+        event.target instanceof HTMLCanvasElement &&
+        event.target.dataset.testid === "sprite-canvas";
+      const action = findShortcut(event, preferences.shortcuts, canvasFocused);
+      if (!action) return;
+      if (action === "play" && toolRef.current?.drawing) return;
       event.preventDefault();
-      switch (legacyRedo ? "redo" : action) {
+      switch (action) {
         case "undo":
           navigateHistory(false);
           break;
@@ -768,17 +764,144 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
         case "all":
         case "none":
         case "invert":
-          if (action) void editAction(action as EditAction);
+          void editAction(action as EditAction);
+          break;
+        case "panels":
+          setPanelsHidden((value) => !value);
+          break;
+        case "actualSize":
+          canvasApi.current?.setZoom(1);
+          break;
+        case "fit":
+          canvasApi.current?.fit();
+          break;
+        case "zoomIn":
+          canvasApi.current?.zoomIn();
+          break;
+        case "zoomOut":
+          canvasApi.current?.zoomOut();
+          break;
+        case "panLeft":
+        case "panRight":
+        case "panUp":
+        case "panDown":
+          canvasApi.current?.panBy(
+            action === "panLeft" ? -32 : action === "panRight" ? 32 : 0,
+            action === "panUp" ? -32 : action === "panDown" ? 32 : 0,
+          );
+          break;
+        case "previousFrame":
+        case "nextFrame":
+          playback.pause();
+          toolRef.current?.cancel();
+          editor.select(null);
+          actionVersion.current++;
+          setSelectedFrame(
+            Math.max(
+              0,
+              Math.min(
+                (sprite?.frames.length ?? 1) - 1,
+                frameIndex + (action === "previousFrame" ? -1 : 1),
+              ),
+            ),
+          );
+          break;
+        case "play":
+          toolRef.current?.cancel();
+          editor.select(null);
+          playback.toggle();
+          break;
+        case "swap":
+          toolRef.current?.cancel();
+          setSettings((old) => ({ ...old, primary: old.secondary, secondary: old.primary }));
+          break;
+        case "brushDown":
+        case "brushUp":
+          toolRef.current?.cancel();
+          setSettings((old) => ({
+            ...old,
+            size: Math.max(1, Math.min(64, old.size + (action === "brushDown" ? -1 : 1))),
+          }));
+          break;
+        case "move":
+          setStampMode(false);
+          chooseSelectionTool("move");
+          break;
+        default:
+          toolRef.current?.cancel();
+          actionVersion.current++;
+          if (action.startsWith("palette")) {
+            const color = palette?.colors[Number(action.slice(7)) - 1];
+            if (color) pick(color, false);
+            break;
+          }
+          if (!cel && action !== "tileStamp" && action !== "pan" && action !== "zoomTool") break;
+          setStampMode(false);
+          if (action === "tileStamp") {
+            setStampMode(!!activeMap);
+            setSelectionTool(null);
+          } else if (
+            action === "select" ||
+            action === "ellipseSelect" ||
+            action === "lasso" ||
+            action === "wand" ||
+            action === "zoomTool"
+          )
+            setSelectionTool(
+              action === "select"
+                ? "select-rect"
+                : action === "ellipseSelect"
+                  ? "select-ellipse"
+                  : action === "zoomTool"
+                    ? "zoom"
+                    : action,
+            );
+          else {
+            setSelectionTool(null);
+            setSettings((old) => ({
+              ...old,
+              name:
+                action === "shapes"
+                  ? old.name === "rectangle"
+                    ? "ellipse"
+                    : "rectangle"
+                  : action === "pencil" ||
+                      action === "eraser" ||
+                      action === "fill" ||
+                      action === "picker" ||
+                      action === "line" ||
+                      action === "gradient" ||
+                      action === "pan"
+                    ? action
+                    : old.name,
+            }));
+          }
           break;
       }
     };
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [preferences.shortcuts, navigateHistory, editAction, openFileDialog, saveNative, sprite]);
+  }, [
+    preferences.shortcuts,
+    navigateHistory,
+    editAction,
+    openFileDialog,
+    saveNative,
+    sprite,
+    frameIndex,
+    playback,
+    editor,
+    cel,
+    palette,
+    pick,
+    activeMap,
+    chooseSelectionTool,
+  ]);
 
   return (
     <div
       className="editor-shell"
+      data-panels-hidden={panelsHidden}
       data-theme={
         preferences.theme === "system" ? (systemLight ? "light" : "dark") : preferences.theme
       }
@@ -888,14 +1011,14 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             <summary>View</summary>
             <div className="menu-content">
               <button type="button" onClick={() => canvasApi.current?.fit()} disabled={!sprite}>
-                Fit canvas <kbd>0</kbd>
+                Fit canvas <kbd>{preferences.shortcuts.fit}</kbd>
               </button>
               <button
                 type="button"
                 onClick={() => canvasApi.current?.setZoom(1)}
                 disabled={!sprite}
               >
-                Actual size <kbd>1</kbd>
+                Actual size <kbd>{preferences.shortcuts.actualSize}</kbd>
               </button>
               <button type="button" onClick={() => setPixelGrid((value) => !value)}>
                 Toggle pixel grid
@@ -909,13 +1032,21 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
               <p>Drag with the hand, hold Space and drag, or use the middle mouse button.</p>
               <p>Scroll to zoom. Use two fingers to pan or pinch to zoom.</p>
               <dl>
-                <dt>Arrow keys</dt>
-                <dd>Pan canvas</dd>
-                <dt>+ / −</dt>
-                <dd>Zoom</dd>
-                <dt>0</dt>
+                <dt>{preferences.shortcuts.panLeft}</dt>
+                <dd>Pan left</dd>
+                <dt>{preferences.shortcuts.panRight}</dt>
+                <dd>Pan right</dd>
+                <dt>{preferences.shortcuts.panUp}</dt>
+                <dd>Pan up</dd>
+                <dt>{preferences.shortcuts.panDown}</dt>
+                <dd>Pan down</dd>
+                <dt>
+                  {preferences.shortcuts.zoomIn} / {preferences.shortcuts.zoomOut}
+                </dt>
+                <dd>Zoom in / out</dd>
+                <dt>{preferences.shortcuts.fit}</dt>
                 <dd>Fit canvas</dd>
-                <dt>1</dt>
+                <dt>{preferences.shortcuts.actualSize}</dt>
                 <dd>Actual size</dd>
               </dl>
               <p>Keyboard shortcuts work when the canvas is focused.</p>
@@ -1158,6 +1289,8 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
           colors={canvasColors}
           ref={canvasApi}
           image={rendered.image}
+          dirty={rendered.dirty}
+          managedShortcuts
           displayImage={onionImage.image}
           pixelGrid={pixelGrid}
           guide={guide}
@@ -1181,15 +1314,16 @@ export function App({ project: initialProject, initialZoom }: AppProps) {
             </p>
           </div>
         ) : null}
-        {editError || preferenceError ? (
+        {editError || preferenceError || recoveryError ? (
           <div className="drawing-error" role="alert">
-            <span>{editError ?? preferenceError}</span>
+            <span>{editError ?? preferenceError ?? recoveryError}</span>
             <button
               type="button"
               aria-label="Dismiss drawing error"
               onClick={() => {
                 setEditError(null);
                 setPreferenceError(null);
+                setRecoveryError(null);
               }}
             >
               ×

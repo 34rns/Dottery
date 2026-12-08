@@ -2,11 +2,39 @@
 name: dottery-testing
 description: Honest verification status and the planned pixel and integration test strategy
 tags: [dottery, testing, quality]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Testing
 
+## P16 verification and benchmarks
+
+Resumed P16 after the parent provider turn limit; preserved all three bounded workers' files. Fresh startup passed1,767tests/74files. Final repaired root `pnpm test` passes1,769tests/74files; lint249files, native root/all-five-package typechecks, all five builds and frozen ignore-scripts install pass. Built public imports retain45factories, native/tile/PNG roundtrips and225ES-only production inputs/130outputs. Document checks pass29metadata/link records, agent parity, unchanged prompt and59changed-file path/credential scans. Vite emits a734.48kBmain chunk and191.63kBnative-codec worker; the existing main-chunk size warning remains.
+
+One read-only whole-P16 source review inspected28changed/new production files without running CPU/browser tests. Main reproduced all three findings before repairs: a floating paste lost pixels onV, a global action remapped toTabstole initial native focus, and View/Help/accessibility hints used stale fixed keys. One registry and three actual Chromium regressions fail before repair, then pass; Move now reuses existing preservation logic, Tab always requires canvas focus, and hints follow preferences. No source finding is deferred. Review fingerprints remain unchanged except these four explicitly repaired production files (App, App.css, CanvasView, registry); no independent post-repair source reacceptance is claimed. See KI-045–047.
+
+Final full `pnpm --filter @dottery/web test:e2e` passes108Chromiumcases after all review repairs, without competing unit/build work. Earlier105-case runs passed104then105: the skip-link case now awaits editor attachment after the asynchronous IndexedDB startup check, preserving all native focus assertions. App restart/restore/discard, storage-denied continuation, required/remapped shortcuts, palette quick-pick, controls/Shift+Tab, native Save, floating pasteMove and cropped commit/Undo/Redo uploads pass. Main inspected live desktop canvas/console plus actual desktop/375px recovery and settings screenshots.
+
+The app cropped-upload regression exposed Strict Mode duplicate memo evaluation advancing the mutable compositor twice: metadata then named an image never consumed by the canvas, causing a full upload. Revision/target result caching fixes it; the same actual-browser single-pixel commit/undo/redo case passes. Tests also preserve predecessor fallback when an intermediate image is skipped, literal dirty/full paints through shrinking/canceled previews, and50native pixel comparisons across DPR1,1.25,1.5,1.75,2. Initial tests corrected the existing text-based integer control query, without changing its value assertions. Concurrent worker Playwright runs once removed parent traces; final acceptance uses private output and no competing CPU checks.
+
+Run `node scripts/benchmark-p16.mjs` from the repository root. Main's isolated run on2026-12-07uses Node26.12.1, Windows10.0.26300x64, Ryzen5 5600G, three warmup and12measured gestures,32preview samples per gesture (384samples/fixture). Timings below are median/p95milliseconds; fixture construction and literal-byte assertions are excluded. Actual drawing tools, core commands/History and EditorCompositor run; no synthetic replacement implementation is timed.
+
+| Fixture | Gesture begin | Preview | Commit + composite |
+| --- | --- | --- | --- |
+| 512×512, one full owner/layer/frame | 3.487 / 4.388 | 0.621 / 1.212 | 1.596 / 2.462 |
+| 2048×2048,100layers/frames,100owned64×64cels | 18.109 / 21.012 | 3.576 / 4.857 | 3.970 / 5.076 |
+| 2048×2048,100layers/frames,one64×64owner/101placements | 30.367 / 32.760 | 4.048 / 5.791 | 5.855 / 6.856 |
+
+Owned document pixel bytes are1,048,576 /1,638,400 /16,384respectively; full display snapshots are1,048,576 /16,777,216 /16,777,216bytes. A retained gesture uses798 /797 /797history bytes. Literal full preview/commit/undo bytes, source isolation and one history entry are asserted. Initial composites cost7.847 /18.917 /34.475ms. Full output snapshots still copy owned bytes once; gesture begin still constructs a full target-frame baseline. Both2048startups exceed16.67ms. These fixtures do not allocate a dense100×100Cartesian document, and aggregate peak process heap is not measured.
+
+The real Chromium `e2e/performance.spec.ts` separately times native CanvasView pointer/preview/commit/upload/paint. Chrome159.0.8154.6on this Windows host uses one warmup and two measured33-pixel gestures,68–70paint CPU samples per fixture; commit/start p95therefore has only two samples. In main's final108-case run,512paint CPU measured1.30 /2.00ms, pointer-to-paint1.50 /2.20ms, begin3.35 /3.40msand commit1.65 /1.80ms. Sparse2048paint measured4.75 /7.20msand linked5.40 /10.10ms; their starts reached24.40 /41.80msp95. It records64–66cropped uploads versus two initial full uploads, with exact committed RGBA assertions. Inputs are paced by real RAF; no universal physical60fpsclaim follows. For isolated browser measurements run the same file alone with one worker.
+
+WorkerA additionally reports five-warmup/40-sample core before→after medians/p95:512History1.441/2.326→0.370/0.540ms;2048History14.604/16.258→3.680/5.250msusing a full2048owner shared across100layers/frames. Dense32×32retained history falls from about89.2kBto9.8kB; single-pixel metadata can be slightly larger. Public Patch1, all-sharing locks/aliases/atomic conflicts and default100entries/64MiBretention remain covered. Numerical compositor guards are unchanged. These worker measurements are separate from main's reproducible end-to-end fixture table.
+
+Browser recovery includes24record/unit and15actual IndexedDB lifecycle cases for exact hidden RGB/links, delayed reads, corrupt records, quota/aborted writes, stale/unmounted/disabling workers, periodic dirty-only saves, CAS conflicts and Escape/narrow/error states. Main's app case saves a real committed pixel, reloads into Restore/Discard before canvas mounting and restores fresh History. General native Open, daemon/config-directory persistence, forced OS-crash/browser-eviction durability, maximum native-file serialization/heap, dense maximum-size/indexed interactive performance, other engines and physical pen/touch/display hardware remain unverified or planned. Browser recovery can lose edits since the last interval; native downloads remain available.
+
 ## P15 verification
+
+Final read-only documentation audit accepted all37candidate files/13changed Markdown notes after three factual corrections; ownership/index/content hashes verified. All37staged files exactly matched accepted blobs. Code `b65257b49887e1eca56151d41b6fb9dfbecb4951` is published on main with exact local/remote/GitHub SHA and clean publication boundary. P16 startup repeats `pnpm test` at the unchanged source boundary:1,696tests/68filesPASS.
 
 Final resumed checks pass `pnpm test` (1,696tests/68files), `pnpm lint` (225files), native root/all-package `pnpm typecheck`, five `pnpm build` targets, frozen ignore-scripts install and the full97Chromiumcases. Vite's final minified chunk is711.78kB. The first resumed full browser run passed96cases but the preserved playback interval was330.7msagainst a330mslimit while unit/build checks ran concurrently; isolated playback and then the entire97case suite pass unchanged without competing unit/build work. No timing threshold or pixel oracle changed.
 
@@ -281,7 +309,7 @@ Reviewed P8 code `bbb08cc5f53f8710509d82277bc57a6d8abc42be` was fast-forwarded i
 4. **Formats:** save/load document hashes; decode exported images and compare dimensions, pixels, alpha, frame timing, palette, and metadata. Prefer byte stability where the format allows it.
 5. **Renderer/input (Playwright):** exact 4x4 sprite cell centers and borders at integer zoom/device scales, coordinate round trips, coalesced fast-stroke interpolation, selections, timeline playback, and exported PNG equality.
 6. **Daemon/MCP:** real SDK client against a test daemon; strict schemas, origins, batch undo, ordering, missing-revision resync, malformed/oversized payloads, and preview size caps.
-7. **Hardening:** fuzz/property tests and CI arrive at P22. Performance benchmark workloads and actual numbers arrive at P16; no performance target is claimed measured now.
+7. **Hardening:** fuzz/property tests and CI arrive at P22. The P16 verification section records reproducible Node and Chromium performance workloads and host-specific measurements. Measured512×512drawing meets the local16.67msbudget;2048×2048gesture startup exceeds it. Dense maximum-size/indexed latency, physical hardware, aggregate peak heap and a universal60fpsguarantee remain unverified.
 
 ## Golden update policy
 

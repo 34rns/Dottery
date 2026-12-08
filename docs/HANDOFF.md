@@ -1,23 +1,24 @@
 ---
 name: dottery-handoff
-description: P15 implemented and verified; documentation acceptance/publication next, P16 explicitly authorized afterward
+description: P16 implemented reviewed and verified; final documentation audit and publication next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-07
 ---
 # Handoff
 
-P15 is implemented and verified on `p15/export-settings`, based on published P14 `cf0954740335c52de87dea03ca0994a448cbe309`. The user explicitly authorized finishing P15 then starting P16; finish the P15 publication boundary first. P17 remains gated. No P15 publication is claimed yet.
+P16 is implemented/reviewed/verified on `p16/shortcuts-recovery-performance`, based on published P15 `b65257b49887e1eca56151d41b6fb9dfbecb4951`. The user requested finishing this interrupted task. P17 remains gated; a resume or new chat is not advancement.
 
-## P15 verification
+## Verified state
 
-Plan [[2026-12-07-p15-export-settings]] and D-044 define read-only web export/native Save, prepared-pixel previews, validated version1 localStorage preferences, available shortcut remapping, theme/colors and command-backed File New sprite. No daemon/config-file write exists. Automatic recovery and the full shortcut registry remain P16.
+Plan [[2026-12-07-p16-shortcuts-recovery-performance]] and D-045–047 implement central remappable shortcuts/version2 preference migration, atomic native-file browser recovery, touched-owner staging, internal tiled history, cropped composites/uploads/paints and reproducible benchmarks. All live edits still use core commands. No daemon/config-directory/filesystem recovery claim.
 
-All implementation/source-review workers are finished. The only recovered review finding, KI-043 (unmatchable shifted punctuation/digit bindings), is repaired with three model plus one Chromium regression observed RED then GREEN. All other reviewed product inputs remain unchanged. No finding is deferred.
-
-Fresh `pnpm test` passes1,696tests/68files; `pnpm lint` checks225files; native root/all-package typechecks, five builds, frozen ignore-scripts install,97Chromiumcases and reusable27doc/45builtfactory/222ES-onlyinput124output probes pass. Main inspected fresh desktop/375pxrenders. A concurrent full browser run's playback interval was0.7mslate; isolated playback and a complete browser rerun pass unchanged without competing unit/build work. Vite reports711.78kB; hardware/other browser engines/max-document speed/heap remain unverified.
+- Final `pnpm test`:1,769tests/74filesPASS. `pnpm lint`:249filesPASS. Native root/all-five-package `pnpm typecheck`, all five `pnpm build` targets and frozen ignore-scripts installPASS. Main bundle734.48kBretains Vite size warning; native worker191.63kB.
+- Final full `pnpm --filter @dottery/web test:e2e`:108ChromiumcasesPASS without competing unit/build work. Includes actual app restart/restore/discard/error, remapping/Tab/native Save, floating pasteMove and exact cropped commit/Undo/Redo. Main inspected desktop/narrow screenshots and live console.
+- One whole-P16 read-only source review covered28production files. All three findings observed RED→GREEN in one unit/three browser regressions; no finding deferred. Fingerprints match24files; only App/App.css/CanvasView/registry have the explicit tested repair delta. No independent post-repair source reacceptance is claimed. KI-044–047 record integration/review repairs; all implementers/reviewer stopped.
+- `node scripts/benchmark-p16.mjs` main isolated run:512preview0.621/1.212msand commit1.596/2.462msmedian/p95.2048sparse/linked previewp954.857/5.791ms; startup p9521.012/32.760msexceeds16.67ms. Fixture sizes, full-plane copies, browser sample counts and limitations are in [[TESTING]]. No universal60fpsor aggregate-heap guarantee.
 
 ## Exact next step
 
-Complete final read-only documentation acceptance, review/stage explicit P15 files, commit and publish under established public-GitHub authorization. Verify exact local/remote/GitHub SHA and clean tree. Then begin the explicitly authorized P16 prompt, with its own startup baseline, scoped plan and recorded decisions. Do not begin P17.
+Finish read-only documentation audit and any factual corrections, rerun document/built boundary checks, review exact staging, commit and publish under existing authorization. Verify exact local/remote/GitHub SHA and clean tree; record publication and update private status/handoff. Product/test/build inputs are frozen. Stop before P17. No P16 publication is claimed yet.
 
 Related: [[TASKS]], [[DECISIONS]], [[CONVENTIONS]], [[TESTING]], [[KNOWN_ISSUES]].

@@ -66,13 +66,13 @@ updated: 2026-12-07
 ## Task 4: Verification and closeout
 
 - [x] Run `pnpm lint`, native `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @dottery/web test:e2e`; frozen install/built public imports/document parity/link/path checks.
-- [ ] Bounded independent source review, reproduce/fix material findings and recheck affected inputs; final documentation audit.
-- [ ] Update canonical tasks/testing/log/handoff/conventions and private Brain status/handoff; review explicit staging and commit. Publish under established project authorization, verify exact remote SHA/clean tree, then begin the explicitly authorized P16 startup and plan. Stop before P17.
+- [x] Bounded independent source review, reproduce/fix material findings and recheck affected inputs; final documentation audit.
+- [x] Update canonical tasks/testing/log/handoff/conventions and private Brain status/handoff; review explicit staging and commit. Publish under established project authorization, verify exact remote SHA/clean tree, then begin the explicitly authorized P16 startup and plan. Stop before P17.
 
 ## Resumed review repair
 
 Recovered the terminal whole-P15 source review after the previous session reached its provider turn limit. KI-043 was its only material finding: accepted Shift+punctuation/digit bindings never matched browser event.key. Main observed three model-validation and one real browser Save/reload/custom-dispatch regression fail, then added the shared validation guard; all four pass. Rejecting these bindings is the smallest complete fix and avoids layout-dependent shifted-symbol guessing. No other finding was deferred and no source worker remains active.
 
-Fresh resumed checks pass1,696tests/68files, lint225, native root/all-package typechecks, five builds and frozen install. A full browser run passed96cases but the existing playback timing assertion was0.7mslate during concurrent checks; its isolated run and full97case rerun without competing unit/build work pass unchanged. Final documentation acceptance/publication is pending. Vite reports711.78kB; hardware, other engines and maximum-document performance remain unverified.
+Fresh resumed checks pass1,696tests/68files, lint225, native root/all-package typechecks, five builds and frozen install. A full browser run passed96cases but the existing playback timing assertion was0.7mslate during concurrent checks; its isolated run and full97case rerun without competing unit/build work pass unchanged. Final documentation acceptance covers37candidate files/13changed Markdown notes; exact staged hashes match. Published code `b65257b49887e1eca56151d41b6fb9dfbecb4951` matches local/remote/GitHub SHA at a clean boundary. Vite reports711.78kB; hardware, other engines and maximum-document performance remain unverified.
 
 Related: [[HANDOFF]], [[TASKS]], [[DECISIONS]], [[TESTING]].

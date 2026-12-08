@@ -1,16 +1,18 @@
 import { z } from "zod";
 import { cloneProject } from "../model/clone.js";
 import { type Project, projectSchema } from "../model/schemas.js";
+import { expandPatch, type RetainedPatch, retainPatch } from "./compact.js";
 import { copyJson, utf8Length } from "./json.js";
 import {
   applyPatch,
   combinePatches,
+  commitPixels,
   copyPatch,
   invertPatch,
   type Patch,
   rootPatch,
 } from "./patch.js";
-import { commandData, createCommand } from "./registry.js";
+import { commandData, prepareCommand } from "./registry.js";
 import { resolveTarget, targetKey } from "./target.js";
 
 const nonnegative = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -35,7 +37,8 @@ interface Stroke {
 }
 interface Entry {
   label: string;
-  patch: Patch;
+  patch: RetainedPatch;
+  bytes: number;
   stroke?: Stroke;
 }
 
@@ -72,25 +75,43 @@ export class History {
   get transactionLabel(): string | undefined {
     return this.#pending?.label;
   }
+  /** UTF-8 retained metadata plus typed tile payload bytes, across undo/redo; excludes pending work. */
   get memoryUsageBytes(): number {
     return this.#bytes([...this.#undo, ...this.#redo]);
   }
 
   #bytes(entries: Entry[]): number {
-    return entries.reduce((sum, entry) => sum + utf8Length(JSON.stringify(entry)), 0);
+    return entries.reduce((sum, entry) => sum + entry.bytes, 0);
+  }
+
+  #entry(patch: Patch, label: string, stroke?: Stroke): Entry {
+    const entry = { label, patch: retainPatch(patch), ...(stroke ? { stroke } : {}) };
+    let payload = 0;
+    const metadata = JSON.stringify(entry, (_key, value: unknown) => {
+      if (value instanceof Uint8Array) {
+        payload += value.byteLength;
+        return { byteLength: value.byteLength };
+      }
+      return value;
+    });
+    return { ...entry, bytes: utf8Length(metadata) + payload };
   }
 
   #retain(patch: Patch, label: string, stroke?: Stroke): { undo: Entry[]; mergeOpen: boolean } {
     const undo = [...this.#undo];
     const previous = undo.at(-1);
-    let next: Entry = { label, patch: copyPatch(patch), ...(stroke ? { stroke } : {}) };
+    let next = this.#entry(patch, label, stroke);
     if (
       this.#mergeOpen &&
       stroke &&
       previous?.stroke?.key === stroke.key &&
       previous.stroke.target === stroke.target
     ) {
-      next = { ...next, label: previous.label, patch: combinePatches(previous.patch, patch) };
+      next = this.#entry(
+        combinePatches(expandPatch(previous.patch), patch),
+        previous.label,
+        stroke,
+      );
       undo.pop();
     }
     if (next.patch.changes.length === 0) return { undo, mergeOpen: false };
@@ -108,8 +129,7 @@ export class History {
   execute(input: unknown, options: ExecuteOptions = {}): Patch {
     const settings = executeOptionsSchema.parse(copyJson(options));
     const data = commandData(input);
-    const staged = cloneProject(this.#project);
-    const patch = createCommand(data).apply(staged);
+    const { working: staged, patch } = prepareCommand(this.#project, data);
     const structural =
       this.#pending?.structural === true || patch.changes.some((change) => change.kind === "value");
     let original: Project | undefined;
@@ -144,17 +164,19 @@ export class History {
       const pending = original
         ? rootPatch(original, staged)
         : combinePatches(this.#pending.patch, patch);
-      applyPatch(this.#project, patch);
+      if (patch.changes.some((change) => change.kind === "value")) applyPatch(this.#project, patch);
+      else commitPixels(this.#project, patch, staged);
       this.#pending.patch = pending;
       this.#pending.structural = structural;
     } else {
       const retained = this.#retain(patch, settings.label ?? data.type, stroke);
-      applyPatch(this.#project, patch);
+      if (patch.changes.some((change) => change.kind === "value")) applyPatch(this.#project, patch);
+      else commitPixels(this.#project, patch, staged);
       this.#undo = retained.undo;
       this.#redo = [];
       this.#mergeOpen = retained.mergeOpen;
     }
-    return copyPatch(patch);
+    return patch;
   }
 
   undo(): Patch | undefined {
@@ -164,7 +186,7 @@ export class History {
       this.#mergeOpen = false;
       return undefined;
     }
-    const inverse = invertPatch(entry.patch);
+    const inverse = invertPatch(expandPatch(entry.patch));
     applyPatch(this.#project, inverse);
     this.#undo.pop();
     this.#redo.push(entry);
@@ -179,11 +201,12 @@ export class History {
       this.#mergeOpen = false;
       return undefined;
     }
-    applyPatch(this.#project, entry.patch);
+    const patch = expandPatch(entry.patch);
+    applyPatch(this.#project, patch);
     this.#redo.pop();
     this.#undo.push(entry);
     this.#mergeOpen = false;
-    return copyPatch(entry.patch);
+    return patch;
   }
 
   begin(label: string): void {

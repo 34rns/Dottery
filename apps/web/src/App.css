@@ -119,6 +119,13 @@ h4 {
       min(var(--timeline-height, 250px), 48dvh)
     ) 26px;
 }
+.editor-shell[data-panels-hidden="true"] {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+  grid-template-rows: 36px 36px minmax(0, 1fr) 0 26px;
+}
+.editor-shell[data-panels-hidden="true"] :is(.tool-rail, .view-inspector, .timeline-area) {
+  display: none;
+}
 .menu-bar {
   grid-column: 1 / -1;
   display: flex;
@@ -286,6 +293,9 @@ h4 {
   margin: 0;
   color: #c0c6d0;
 }
+.shortcut-help dt {
+  overflow-wrap: anywhere;
+}
 .view-only {
   margin-left: auto;
   color: var(--muted);
@@ -400,6 +410,9 @@ h4 {
   background: var(--workspace);
   position: relative;
   overflow: hidden;
+}
+.editor-shell[data-panels-hidden="true"] .canvas-workspace {
+  grid-column: 1 / -1;
 }
 .canvas-view {
   position: relative;

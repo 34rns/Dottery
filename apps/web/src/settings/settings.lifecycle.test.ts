@@ -151,9 +151,7 @@ test("375px dialog scrolls settings while actions stay inside the viewport and r
   const { context, page, errors } = await open(375);
   try {
     await browserExpect(
-      page.getByText(
-        "Automatic recovery is not available yet. This interval is saved for when it is added.",
-      ),
+      page.getByText(/Save committed edits for recovery in this browser/),
     ).toBeAttached();
     const save = page.getByRole("button", { name: "Save", exact: true });
     const bounds = await save.boundingBox();

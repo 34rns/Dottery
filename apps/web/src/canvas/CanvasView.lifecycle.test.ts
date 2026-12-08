@@ -202,6 +202,31 @@ test("saved canvas colors reach the renderer after a preference-only update", ()
   }
 });
 
+test("forwards dirty uploads and leaves managed navigation keys for the parent after contextual tools", () => {
+  const drawing = tool();
+  const mounted = mount(100, 100, {
+    image: raster(),
+    initialZoom: 2,
+    tool: drawing,
+    managedShortcuts: true,
+  });
+  try {
+    const key = input(mounted.canvas, "keydown", { key: "1" });
+    expect(key.defaultPrevented).toBe(false);
+    mounted.flush();
+    expect(mounted.canvas.dataset.zoom).toBe("2");
+    drawing.onKey.mockImplementation((key) => key === "ArrowLeft");
+    expect(input(mounted.canvas, "keydown", { key: "ArrowLeft" }).defaultPrevented).toBe(true);
+    const dirty = { x: 1, y: 2, width: 1, height: 1 };
+    const next = raster();
+    mounted.update({ image: next, dirty });
+    mounted.flush();
+    expect(hooks.setImage.mock.lastCall).toEqual([next, dirty]);
+  } finally {
+    mounted.dispose();
+  }
+});
+
 function tool() {
   let drawing = false;
   let preview: CanvasViewProps["image"] = null;

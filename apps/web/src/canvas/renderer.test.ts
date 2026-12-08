@@ -1,6 +1,16 @@
+import {
+  createCel,
+  createLayer,
+  createPalette,
+  createProject,
+  createRgbaBuffer,
+  createSprite,
+} from "@dottery/core";
+import { createCommand } from "@dottery/core/commands";
 import type { RasterImage } from "@dottery/core/formats";
 import { rectangleSelection } from "@dottery/core/selection";
 import { describe, expect, test } from "vitest";
+import { EditorCompositor } from "./composite.js";
 import { createCanvasRenderer, type RenderOptions } from "./renderer.js";
 import type { View } from "./view.js";
 
@@ -161,6 +171,100 @@ function fills(context: FakeContext, style: unknown) {
 }
 
 describe("native source ownership and lifecycle", () => {
+  test("rejects malformed dirty rectangles before source or preview uploads", () => {
+    const { renderer, offscreens } = setup();
+    renderer.setImage(image());
+    renderer.setPreview(image());
+    for (const dirty of [
+      { x: 0.5, y: 0, width: 1, height: 1 },
+      { x: -1, y: 0, width: 1, height: 1 },
+      { x: 0, y: 0, width: 0, height: 1 },
+      { x: 3, y: 0, width: 2, height: 1 },
+      { x: 0, y: 0, width: 1, height: Infinity },
+    ]) {
+      expect(() => renderer.setImage(image(), dirty)).toThrow();
+      expect(() => renderer.setPreview(image(), dirty)).toThrow();
+    }
+    expect(offscreens).toHaveLength(2);
+  });
+  test("falls back to a full upload when React skipped an intermediate composite image", () => {
+    const palette = createPalette();
+    const sprite = createSprite({
+      id: "s",
+      width: 8,
+      height: 8,
+      paletteId: palette.id,
+      layers: [createLayer({ id: "ink" })],
+      cels: [createCel({ layerId: "ink", frameIndex: 0, buffer: createRgbaBuffer(8, 8) })],
+    });
+    const project = createProject({ palettes: [palette], sprites: [sprite] });
+    const compositor = new EditorCompositor();
+    const { renderer, offscreens } = setup();
+    renderer.setImage(compositor.render(project, "s", 0).image);
+    const edit = (x: number) =>
+      createCommand({
+        type: "SetPixels",
+        params: {
+          target: { spriteId: "s", layerId: "ink", frameIndex: 0 },
+          pixels: [{ x, y: 1, color: { r: 255, g: 0, b: 0, a: 255 } }],
+        },
+      }).apply(project);
+    compositor.render(project, "s", 0, edit(1));
+    const latest = compositor.render(project, "s", 0, edit(2));
+    renderer.setImage(latest.image, latest.dirty);
+    const upload = offscreens
+      .flatMap((canvas) => canvas.context?.calls ?? [])
+      .filter((call) => call.kind === "upload")
+      .at(-1);
+    expect(upload?.args).toEqual([0, 0, 8, 8]);
+    expect(upload?.data?.slice((1 * 8 + 1) * 4, (1 * 8 + 3) * 4)).toEqual(
+      new Uint8ClampedArray([255, 0, 0, 255, 255, 0, 0, 255]),
+    );
+  });
+  test("uploads only changed owned rows and repaints their physical extent at fractional DPR", () => {
+    const { renderer, context, offscreens } = setup(200, 180);
+    const source = image(16, 16);
+    renderer.setImage(source);
+    const camera = { ...view, devicePixelRatio: 1.25, panX: 30, panY: 30 };
+    renderer.paint(camera, options);
+    context.calls.length = 0;
+    const next = image(16, 16);
+    next.data.set([19, 29, 39, 0], (3 * 16 + 2) * 4);
+    renderer.setImage(next, { x: 2, y: 3, width: 1, height: 1 });
+    renderer.paint(camera, options);
+    const uploads = offscreens
+      .flatMap((canvas) => canvas.context?.calls ?? [])
+      .filter((call) => call.kind === "upload");
+    expect(uploads.map((call) => call.args)).toEqual([
+      [0, 0, 16, 16],
+      [2, 3, 1, 1],
+    ]);
+    expect(uploads[1]?.data).toEqual(new Uint8ClampedArray([19, 29, 39, 0]));
+    expect(context.calls.find((call) => call.kind === "image")?.args).toEqual([
+      2, 3, 1, 1, 46, 54, 8, 8,
+    ]);
+    expect(fills(context, "#24272d")).toHaveLength(0);
+    renderer.paint({ ...camera, panX: 31 }, options);
+    expect(fills(context, "#24272d").length).toBeGreaterThan(0);
+  });
+
+  test("unions previous and next hover cells without repainting rulers", () => {
+    const { renderer, context } = setup();
+    renderer.setImage(image(8, 8));
+    renderer.paint(view, { ...options, hover: { x: 1, y: 1 } });
+    context.calls.length = 0;
+    renderer.paint(view, { ...options, hover: { x: 2, y: 1 } });
+    expect(context.calls.find((call) => call.kind === "image")?.args).toEqual([
+      1, 1, 2, 1, 26, 26, 12, 6,
+    ]);
+    expect(fills(context, "#24272d")).toHaveLength(0);
+    context.calls.length = 0;
+    renderer.paint(view, { ...options, hover: null });
+    expect(context.calls.find((call) => call.kind === "image")?.args.slice(0, 4)).toEqual([
+      2, 1, 1, 1,
+    ]);
+  });
+
   test("replaces the displayed composite with an owned cached preview and keeps guides", () => {
     const { renderer, context, offscreens } = setup();
     const committed = image();

@@ -28,6 +28,8 @@ async function ready(page: Page, fixture = "4x4") {
 
 test("skip link moves keyboard focus directly to the canvas workspace", async ({ page }) => {
   await page.goto("/?fixture=4x4&zoom=16");
+  // Startup now checks IndexedDB before mounting the editor.
+  await expect(page.getByRole("link", { name: "Skip to canvas" })).toBeAttached();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to canvas" })).toBeFocused();
   await page.keyboard.press("Enter");

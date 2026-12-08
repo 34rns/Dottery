@@ -7,6 +7,38 @@ import {
   savePreferences,
 } from "./model.js";
 
+test("version1 settings migrate with custom bindings and colors preserved and new defaults added", () => {
+  const current = defaultPreferences();
+  const legacyActions = [
+    "undo",
+    "redo",
+    "copy",
+    "cut",
+    "paste",
+    "all",
+    "none",
+    "invert",
+    "export",
+    "save",
+    "settings",
+  ] as const;
+  const legacy = {
+    ...current,
+    version: 1,
+    checkerDark: "#123456",
+    shortcuts: Object.fromEntries(
+      legacyActions.map((action) => [action, current.shortcuts[action]]),
+    ),
+  };
+  legacy.shortcuts.undo = "Ctrl+Alt+Z";
+  const migrated = parsePreferences(legacy);
+  expect(migrated.version).toBe(2);
+  expect(migrated.checkerDark).toBe("#123456");
+  expect(migrated.shortcuts.undo).toBe("Ctrl+Alt+Z");
+  expect(migrated.shortcuts.pencil).toBe("B");
+  expect(migrated.shortcuts.palette1).toBe("1");
+});
+
 afterEach(() => vi.unstubAllGlobals());
 
 test("defaults validate without changing the existing canvas color or sharing mutable shortcuts", () => {
@@ -39,7 +71,7 @@ describe("strict preferences boundary", () => {
     ["newColorMode", "rgb"],
     ["theme", "auto"],
     ["theme", { toString: () => "dark" }],
-    ["version", 2],
+    ["version", 3],
     ["pixelGridColor", "red"],
     ["guideColor", "#fff"],
     ["checkerLight", "#1234567"],
@@ -125,7 +157,6 @@ describe("strict preferences boundary", () => {
     "F5",
     "Escape",
     "Tab",
-    "Z",
     "Ctrl+Ctrl+Z",
     "Meta+Z",
     "Ctrl++",
@@ -146,7 +177,7 @@ test("storage round trip uses versioned JSON and never persists an invalid draft
   const preferences = { ...defaultPreferences(), theme: "light" as const, newWidth: 24 };
   savePreferences(preferences, storage);
   expect(data.size).toBe(1);
-  expect(JSON.parse([...data.values()][0] ?? "null")).toMatchObject({ version: 1, newWidth: 24 });
+  expect(JSON.parse([...data.values()][0] ?? "null")).toMatchObject({ version: 2, newWidth: 24 });
   expect(loadPreferences(storage)).toEqual({ preferences, error: null });
   expect(() => savePreferences({ ...preferences, newWidth: 0 }, storage)).toThrow();
   expect(loadPreferences(storage).preferences).toEqual(preferences);

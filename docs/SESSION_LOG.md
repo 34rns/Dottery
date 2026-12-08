@@ -6,6 +6,20 @@ updated: 2026-12-07
 ---
 # Session log
 
+## 2026-12-07: P16 resumed, integrated, reviewed and verified
+
+- **Task:** resumed the named parent after its provider turn limit; P16 only, P17 gated. Preserved completed core/recovery workers and let the original canvas worker finish before owned edits. No dependency changes or paid services.
+- **Changed:** central shortcut registry/version2 preference migration, Settings/App/CanvasView navigation, RecoveryGate/main/IndexedDB codecs/dirty revision autosave, touched-owner staging/compact16×16history, cropped compositor/drawing/upload/paint and reproducible benchmark. Updated README, agent parity, architecture/conventions/shortcuts/decisions/issues/testing/tasks/P16plan and handoff. Files span corecommands/compositor, webcanvas/tools/settings/shortcuts/recovery/main/App and e2e, plus scripts/benchmark-p16.mjs.
+- **Repairs:** real App cropped-upload regression found duplicate Strict Mode memo advancement (KI-044). One whole-source reviewer covered28production files; main observed one registry/three Chromium failures for floatingMove, globalTab and stale hints before fixes (KI-045–047). Same cases pass;24reviewedproductionhashesmatch and four explicit repaired files are verified by tests. No finding deferred; no independent post-repair reacceptance claim.
+- **Verified:** final1,769tests/74files,108Chromiumcases,lint249,native root/all-package typechecks,fivebuilds,frozenignore-scriptsinstall,29document/built45factory/native/tile/PNGchecks and225ES-onlyinputs/130outputsPASS. Browser runs use exclusive private output after an initial concurrent trace collision; skip-link readiness waits for the new startup gate, with focus assertions preserved. Desktop/375pxrenders and live console inspected. Main Node benchmark512previewp951.212ms/commit2.462ms;2048startup21.012/32.760msp95is disclosed. See [[TESTING]] for all fixtures/results.
+- **Not verified:** physical devices/other browser engines, dense maximum-size/indexed latency, aggregate peak heap and forced OS-crash/browser-eviction durability. Main bundle734.48kBretains the Vite warning. Final documentation acceptance/reviewed commit/publication are next; no P16 publication claim yet.
+
+## 2026-12-07: P15 published; authorized P16 started
+
+- **Published:** reviewed P15 code `b65257b49887e1eca56151d41b6fb9dfbecb4951` committed, fast-forwarded main and pushed. LocalGit/remote main/GitHubGitref match exactly at a clean boundary. Final docaudit accepted37files/13changedMarkdown after three stale-line corrections; all37staged blobs matched the accepted candidate.
+- **P16 startup:** explicit user instruction authorizes next prompt. Clean branch `p16/shortcuts-recovery-performance`, fresh1,696tests/68filesPASS; D-045–047/[[2026-12-07-p16-shortcuts-recovery-performance]] define registry/migration, atomic browser native-file recovery and measured dirty rendering/history. P17 remains gated.
+- **Ownership:** bounded workerA owns corecommands/compositor, workerB owns drawing/canvas/benchmark, workerC owns recovery folder. Parent owns shortcuts/settings/App/main/browserintegration/docs. Do not duplicate active files. No P16 feature or performance result is claimed yet.
+
 ## 2026-12-07: P15 review repair and final checks complete
 
 - **Authorization/recovery:** resumed named P15 parent and recovered its terminal source review. User explicitly authorizes finish P15 then start P16, stopping before P17. No implementation was duplicated and all source workers are finished.

@@ -1,6 +1,7 @@
 import type { RasterImage } from "@dottery/core/formats";
 import { type JSX, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Tool, ToolSample } from "../tools/types.js";
+import type { DirtyRect } from "./composite.js";
 import {
   alignViewport,
   type CanvasLayout,
@@ -41,6 +42,8 @@ export type CanvasViewHandle = {
 
 export type CanvasViewProps = {
   image: RasterImage | null;
+  dirty?: DirtyRect | null;
+  managedShortcuts?: boolean;
   displayImage?: RasterImage | null;
   initialZoom?: number;
   pixelGrid: boolean;
@@ -70,8 +73,19 @@ function sameStatus(a: CanvasStatus | null, b: CanvasStatus): boolean {
 }
 
 export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
-  const { image, displayImage, initialZoom, pixelGrid, colors, guide, tool, overlay, onStatus } =
-    props;
+  const {
+    image,
+    dirty,
+    managedShortcuts,
+    displayImage,
+    initialZoom,
+    pixelGrid,
+    colors,
+    guide,
+    tool,
+    overlay,
+    onStatus,
+  } = props;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<Controller | null>(null);
@@ -233,7 +247,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         );
       }
       if (imageChanged) {
-        renderer.setImage(current.current.image);
+        renderer.setImage(current.current.image, current.current.dirty);
         loadedPreview = null;
         loadedImage = current.current.image;
       }
@@ -548,6 +562,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         schedule();
         return;
       }
+      if (current.current.managedShortcuts) return;
       const actions: Record<string, () => void> = {
         ArrowLeft: () => panBy(-32, 0),
         ArrowRight: () => panBy(32, 0),
@@ -700,6 +715,8 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
   useEffect(() => {
     current.current = {
       image,
+      dirty,
+      managedShortcuts,
       displayImage,
       initialZoom,
       pixelGrid,
@@ -710,7 +727,19 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       onStatus,
     };
     controllerRef.current?.refresh();
-  }, [image, displayImage, initialZoom, pixelGrid, colors, guide, tool, overlay, onStatus]);
+  }, [
+    image,
+    dirty,
+    managedShortcuts,
+    displayImage,
+    initialZoom,
+    pixelGrid,
+    colors,
+    guide,
+    tool,
+    overlay,
+    onStatus,
+  ]);
 
   return (
     <div ref={wrapperRef} className="canvas-view">
@@ -720,7 +749,11 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         height={0}
         tabIndex={0}
         aria-label="Sprite canvas"
-        aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 1 Space"
+        aria-keyshortcuts={
+          props.managedShortcuts
+            ? undefined
+            : "ArrowLeft ArrowRight ArrowUp ArrowDown + - 0 1 Space"
+        }
         data-testid="sprite-canvas"
         data-zoom={1}
         data-pixel-scale={1}
@@ -728,7 +761,8 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
         data-origin-y={0}
         data-dpr={1}
       >
-        Pixel canvas. Use the arrow keys to pan, + or - to zoom, 0 to fit, and 1 for actual size.
+        Pixel canvas. Focus the canvas to use shortcuts; change bindings in Settings. Space-drag
+        pans and Escape cancels.
       </canvas>
       {error ? (
         <div className="canvas-empty" role="alert">

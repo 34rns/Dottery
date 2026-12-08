@@ -373,12 +373,14 @@ describe("history", () => {
     expect(defaults.undoCount).toBe(100);
   });
 
-  test("memory counts UTF-8 retained entries across both stacks and evicts oldest", () => {
+  test("memory counts UTF-8 metadata and compact bytes across both stacks and evicts oldest", () => {
     const probe = new History(sample());
-    const patch = probe.execute(set(0), { label: "🌲é" });
-    // The emoji adds two UTF-8 bytes beyond its UTF-16 length; é adds one.
-    const bytes = JSON.stringify({ label: "🌲é", patch }).length + 3;
-    expect(probe.memoryUsageBytes).toBe(bytes);
+    probe.execute(set(0), { label: "🌲é" });
+    const bytes = probe.memoryUsageBytes;
+    const ascii = new History(sample());
+    ascii.execute(set(0), { label: "abc" });
+    // Six UTF-8 label bytes versus three, with otherwise identical retained data.
+    expect(bytes - ascii.memoryUsageBytes).toBe(3);
     const history = new History(sample(), { memoryBudgetBytes: bytes });
     history.execute(set(0), { label: "🌲é" });
     history.undo();

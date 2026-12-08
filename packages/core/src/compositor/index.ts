@@ -16,7 +16,6 @@ import {
 } from "../model/schemas.js";
 import { compositeUnchecked } from "../raster/blend.js";
 import { integer, roundRatio } from "../raster/internal.js";
-import { renderTilemap } from "../tilemap/index.js";
 import { getLayerVersion } from "./versions.js";
 
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -36,8 +35,15 @@ const optionsSchema = z.strictObject({
   onionSkin: onionSchema.optional(),
 });
 const layerOptionsSchema = z.strictObject({ palette: paletteSchema.optional() });
+const rectSchema = z.strictObject({
+  x: z.number().int().min(0),
+  y: z.number().int().min(0),
+  width: z.number().int().min(1).max(2048),
+  height: z.number().int().min(1).max(2048),
+});
 
 export type CompositeOptions = z.infer<typeof optionsSchema>;
+export type CompositeRect = z.infer<typeof rectSchema>;
 
 interface RenderNode {
   layer: Layer;
@@ -55,6 +61,7 @@ interface FramePlan {
 
 interface RenderPlan {
   sprite: Sprite;
+  rect: CompositeRect;
   palette: Palette | undefined;
   options: CompositeOptions;
   frames: FramePlan[];
@@ -95,7 +102,7 @@ function validateSprite(sprite: Sprite): void {
   spriteSchema.parse(sprite);
 }
 
-function image(sprite: Sprite): RgbaBuffer {
+function image(sprite: Pick<Sprite, "width" | "height">): RgbaBuffer {
   return {
     colorMode: "rgba",
     width: sprite.width,
@@ -180,6 +187,18 @@ export class Compositor {
     return this.render(plan);
   }
 
+  /** Owns exactly width*height RGBA pixels; no full canvas render or crop allocation. */
+  compositeRegion(
+    sprite: Sprite,
+    frameIndex: number,
+    rect: CompositeRect,
+    options?: CompositeOptions,
+  ): RgbaBuffer {
+    plainOptions(rect);
+    const bounds = rectSchema.parse(rect);
+    return this.render(this.prepare(sprite, frameIndex, options, undefined, bounds));
+  }
+
   private identity(value: object): number {
     let identity = this.identities.get(value);
     if (identity === undefined) {
@@ -222,11 +241,15 @@ export class Compositor {
     frameIndex: number,
     supplied: CompositeOptions | undefined,
     layerIds?: readonly string[],
+    region?: CompositeRect,
   ): RenderPlan {
     if (supplied !== undefined) plainOptions(supplied);
     if (supplied?.onionSkin !== undefined) plainOptions(supplied.onionSkin);
     const options = supplied === undefined ? {} : optionsSchema.parse(supplied);
     validateSprite(sprite);
+    const rect = region ?? { x: 0, y: 0, width: sprite.width, height: sprite.height };
+    if (rect.x + rect.width > sprite.width || rect.y + rect.height > sprite.height)
+      throw new RangeError("Composite region must lie within sprite bounds");
     integer(frameIndex, "frameIndex", 0, sprite.frames.length - 1);
     const palette = options.palette;
     let visits = 0;
@@ -274,10 +297,9 @@ export class Compositor {
     const versions = new Map(
       sprite.layers.map((layer) => [layer.id, getLayerVersion(sprite, layer.id)]),
     );
-    const pixels = sprite.width * sprite.height;
+    const pixels = rect.width * rect.height;
     const bytes = pixels * 4;
     let groupDepth = 0;
-    let tileScratch = 0;
     const node = (layer: Layer, frame: number, enabled: boolean, groups: number): RenderNode => {
       const active = enabled && layer.visible && layer.opacity !== 0;
       const nextGroups = groups + (active && layer.type === "group" ? 1 : 0);
@@ -289,18 +311,24 @@ export class Compositor {
       );
       if (active && (layer.type === "group" || cel || tilemap)) guardVisits(pixels);
       if (active && tilemap) {
-        const tilePixels = tilemap.columns * tilemap.tileWidth * tilemap.rows * tilemap.tileHeight;
-        guardVisits(tilePixels * 2);
-        tileScratch = Math.max(tileScratch, tilePixels * 4);
+        const width = Math.max(
+          0,
+          Math.min(rect.x + rect.width, tilemap.columns * tilemap.tileWidth) - rect.x,
+        );
+        const height = Math.max(
+          0,
+          Math.min(rect.y + rect.height, tilemap.rows * tilemap.tileHeight) - rect.y,
+        );
+        guardVisits(width * height);
       }
       if (active && cel) {
         const width = Math.max(
           0,
-          Math.min(sprite.width, cel.x + cel.buffer.width) - Math.max(0, cel.x),
+          Math.min(rect.x + rect.width, cel.x + cel.buffer.width) - Math.max(rect.x, cel.x),
         );
         const height = Math.max(
           0,
-          Math.min(sprite.height, cel.y + cel.buffer.height) - Math.max(0, cel.y),
+          Math.min(rect.y + rect.height, cel.y + cel.buffer.height) - Math.max(rect.y, cel.y),
         );
         guardVisits(width * height);
       }
@@ -350,17 +378,18 @@ export class Compositor {
     });
     // Explicit raster loops/copies; indexed validation scans also consume this budget.
     guardVisits(pixels * (onion ? order.length + 1 : 1));
-    // Full canvas backdrops, recursive group/leaf images, and the returned copy; cache is separate.
-    if ((groupDepth + (onion ? 4 : 3)) * bytes + tileScratch > MAX_BYTES) {
+    // Requested-region backdrops, recursive group/leaf images and output copy; cache is separate.
+    if ((groupDepth + (onion ? 4 : 3)) * bytes > MAX_BYTES) {
       throw new RangeError("Compositor render scratch exceeds 64 MiB");
     }
     return {
       sprite,
+      rect,
       palette,
       options,
       frames: plans,
       rootsKey: JSON.stringify(roots.map((layer) => layer.id)),
-      prefix: `${this.identity(sprite)}:${JSON.stringify([sprite.width, sprite.height, sprite.colorMode, palette])}:`,
+      prefix: `${this.identity(sprite)}:${JSON.stringify([sprite.width, sprite.height, rect, sprite.colorMode, palette])}:`,
     };
   }
 
@@ -377,33 +406,58 @@ export class Compositor {
     const signature = plan.prefix + node.signature;
     const cached = this.cached(key, signature);
     if (cached !== undefined) return cached;
-    const result = image(plan.sprite);
+    const result = image(plan.rect);
     if (layer.type === "group") {
       for (const child of node.children) {
         const source = this.renderNode(plan, frameIndex, child);
         if (source) blend(result, source, child.layer.blendMode, child.layer.opacity);
       }
     } else if (tilemap) {
-      const raster = renderTilemap(tilemap, plan.palette);
-      const width = Math.min(raster.width, result.width);
-      for (let y = 0; y < Math.min(raster.height, result.height); y++)
-        result.data.set(
-          raster.data.subarray(y * raster.width * 4, (y * raster.width + width) * 4),
-          y * result.width * 4,
-        );
+      // Sample only intersecting pixels, undoing output flips then clockwise rotation.
+      for (
+        let y = plan.rect.y;
+        y < Math.min(plan.rect.y + result.height, tilemap.rows * tilemap.tileHeight);
+        y++
+      )
+        for (
+          let x = plan.rect.x;
+          x < Math.min(plan.rect.x + result.width, tilemap.columns * tilemap.tileWidth);
+          x++
+        ) {
+          const ref =
+            tilemap.cells[
+              Math.floor(y / tilemap.tileHeight) * tilemap.columns +
+                Math.floor(x / tilemap.tileWidth)
+            ];
+          if (!ref) continue;
+          const tile = tilemap.tiles[ref.tileIndex];
+          if (!tile) throw new Error("Tile reference does not exist");
+          const u = ref.flipX ? tile.width - 1 - (x % tile.width) : x % tile.width;
+          const v = ref.flipY ? tile.height - 1 - (y % tile.height) : y % tile.height;
+          const sourceIndex = ref.rotate90
+            ? (tile.height - 1 - u) * tile.width + v
+            : v * tile.width + u;
+          const offset = ((y - plan.rect.y) * result.width + x - plan.rect.x) * 4;
+          if (tile.colorMode === "rgba")
+            write(result.data, offset, read(tile.data, sourceIndex * 4));
+          else {
+            const index = tile.data[sourceIndex] as number;
+            if (index !== 0) write(result.data, offset, plan.palette?.colors[index] as RGBA);
+          }
+        }
     } else if (cel) {
       for (
-        let y = Math.max(0, cel.y);
-        y < Math.min(plan.sprite.height, cel.y + cel.buffer.height);
+        let y = Math.max(plan.rect.y, cel.y);
+        y < Math.min(plan.rect.y + plan.rect.height, cel.y + cel.buffer.height);
         y++
       ) {
         for (
-          let x = Math.max(0, cel.x);
-          x < Math.min(plan.sprite.width, cel.x + cel.buffer.width);
+          let x = Math.max(plan.rect.x, cel.x);
+          x < Math.min(plan.rect.x + plan.rect.width, cel.x + cel.buffer.width);
           x++
         ) {
           const sourceIndex = (y - cel.y) * cel.buffer.width + x - cel.x;
-          const targetOffset = (y * plan.sprite.width + x) * 4;
+          const targetOffset = ((y - plan.rect.y) * plan.rect.width + x - plan.rect.x) * 4;
           if (cel.buffer.colorMode === "rgba")
             write(result.data, targetOffset, read(cel.buffer.data, sourceIndex * 4));
           else {
@@ -421,7 +475,7 @@ export class Compositor {
     const signature = plan.prefix + frame.signature;
     const cached = this.cached(key, signature);
     if (cached !== undefined) return cached;
-    const result = image(plan.sprite);
+    const result = image(plan.rect);
     for (const root of frame.roots) {
       const source = this.renderNode(plan, frame.frameIndex, root);
       if (source) blend(result, source, root.layer.blendMode, root.layer.opacity);
@@ -443,7 +497,7 @@ export class Compositor {
       plan.frames.map((frame) => `${frame.frameIndex}:${frame.signature}`).join(";");
     const cached = this.cached(key, signature);
     if (cached !== undefined) return { ...cached, data: cached.data.slice() };
-    const result = image(plan.sprite);
+    const result = image(plan.rect);
     for (const frame of plan.frames) {
       const source = this.renderFrame(plan, frame);
       if (frame === current) blend(result, source, "normal", 255);

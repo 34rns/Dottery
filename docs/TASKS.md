@@ -31,7 +31,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P13 | Timeline and animation playback | | Build cel timeline, tags, frame editing, onion skins, playback, and previews. |
 | [x] | P14 | Tilemap and sprite-sheet import | | Add tilesets/tilemaps, deduplication/export, and a slice-preview import dialog. |
 | [x] | P15 | Export dialog and settings | | Expose encoders, export previews, native save, clipboard, and persistent settings. |
-| [ ] | P16 | Shortcuts, autosave, performance | | Add remappable shortcuts, crash recovery, dirty updates, and measured benchmarks. |
+| [x] | P16 | Shortcuts, autosave, performance | | Add remappable shortcuts, crash recovery, dirty updates, and measured benchmarks. |
 | [ ] | P17 | Daemon and live sync | | Implement localhost project ownership, HTTP/WebSocket commands, revisions, and resync. |
 | [ ] | P18 | MCP server core tools | | Implement validated stdio tools, batching, SDK integration, and real client setup. |
 | [ ] | P19 | AI vision loop tools | | Add capped previews, ASCII round trips, diffs, measurements, and filmstrips. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-Current implemented/verified task: P15 on `p15/export-settings`, based on published P14 `cf0954740335c52de87dea03ca0994a448cbe309`. Final documentation acceptance and commit/publication are pending. The user explicitly authorized finishing P15 then starting P16; advance only after P15's publication boundary. P17 remains gated. See [[2026-12-07-p15-export-settings]] and [[HANDOFF]].
+P16 is implemented/reviewed/verified on `p16/shortcuts-recovery-performance`:1,769tests/74files,108Chromiumcases,lint249,nativealltypechecks,fivebuilds and measured benchmarks pass. Final documentation audit/reviewed publication are the remaining closeout steps in [[HANDOFF]]. P17 remains gated and requires explicit user advancement. [[2026-12-07-p16-shortcuts-recovery-performance]] records the bounded tasks and limitations.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

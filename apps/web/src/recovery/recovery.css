@@ -1,0 +1,57 @@
+.recovery-loading {
+  padding: 24px;
+  color: var(--text);
+}
+.recovery-dialog {
+  box-sizing: border-box;
+  width: min(480px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text);
+  background: var(--panel);
+}
+.recovery-dialog::backdrop {
+  background: #0009;
+}
+.recovery-dialog h2 {
+  font-size: 15px;
+  margin-block: 0 12px;
+}
+.recovery-dialog p {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  margin-block: 12px;
+}
+.recovery-dialog .recovery-error {
+  color: #ffb3a6;
+  max-height: 25dvh;
+  overflow: auto;
+}
+.recovery-error:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 16px;
+}
+.recovery-actions button {
+  min-height: 34px;
+  border-color: var(--border);
+  background: var(--chrome);
+}
+.recovery-actions button:first-child {
+  color: var(--workspace);
+  background: var(--accent);
+}
+@media (max-width: 400px) {
+  .recovery-dialog {
+    padding: 12px;
+  }
+}

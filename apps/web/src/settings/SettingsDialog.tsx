@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { shortcutRegistry } from "../shortcuts/registry.js";
 import {
   defaultPreferences,
   type EditorPreferences,
   parsePreferences,
-  type ShortcutAction,
   shortcutActions,
 } from "./model.js";
 import "./settings.css";
@@ -12,20 +12,6 @@ export type SettingsDialogProps = {
   preferences: EditorPreferences;
   onSave: (preferences: EditorPreferences) => void | Promise<void>;
   onClose: () => void;
-};
-
-const shortcutLabels: Record<ShortcutAction, string> = {
-  undo: "Undo",
-  redo: "Redo",
-  copy: "Copy",
-  cut: "Cut",
-  paste: "Paste",
-  all: "Select all",
-  none: "Deselect",
-  invert: "Invert selection",
-  export: "Export",
-  save: "Save project",
-  settings: "Settings",
 };
 
 function draftOf(preferences: EditorPreferences) {
@@ -248,20 +234,22 @@ export function SettingsDialog({ preferences, onSave, onClose }: SettingsDialogP
               />
             </label>
             <p id={recoveryId} className="settings-hint">
-              Automatic recovery is not available yet. This interval is saved for when it is added.
+              Save committed edits for recovery in this browser. Restarting offers Restore or
+              Discard. Use Save project to keep a native file.
             </p>
             <p className="settings-hint">Use 0 for off, or 10–3600 seconds.</p>
           </fieldset>
           <fieldset disabled={saving} aria-describedby={shortcutsId}>
             <legend>Keyboard shortcuts</legend>
             <p id={shortcutsId} className="settings-hint">
-              Type a binding such as Ctrl+Z or Ctrl+Shift+Z. Ctrl also uses Command on Mac. Alt is
-              supported; browser navigation and duplicate bindings are reserved.
+              Type a key such as B or a binding such as Ctrl+Z. Ctrl also uses Command on Mac. Shift
+              requires a letter. Tool and canvas shortcuts apply with canvas focus; browser
+              navigation and duplicate bindings are reserved.
             </p>
             <div className="settings-fields">
               {shortcutActions.map((action) => (
                 <label key={action}>
-                  {shortcutLabels[action]} shortcut
+                  {shortcutRegistry[action].label} shortcut
                   <input
                     type="text"
                     value={draft.shortcuts[action]}

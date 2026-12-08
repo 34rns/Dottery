@@ -1,6 +1,5 @@
 import {
   cloneBuffer,
-  cloneProject,
   createIndexedBuffer,
   type PixelBuffer,
   type Project,
@@ -13,6 +12,7 @@ import {
   createCommand,
   type DrawingContext,
   MAX_COMMANDS,
+  type Patch,
 } from "@dottery/core/commands";
 import { type RasterImage, renderFrames } from "@dottery/core/formats";
 import {
@@ -28,8 +28,10 @@ import {
   polyline,
   type Rect,
   rectangle,
+  setPixel,
   stamp,
 } from "@dottery/core/raster";
+import { EditorCompositor } from "../canvas/composite.js";
 import type { Tool, ToolSample, ToolSettings } from "./types.js";
 
 const MAX_SAMPLES = 65_536;
@@ -60,6 +62,12 @@ type Gesture = {
   dirty: boolean;
   command: CommandData | null;
   overlay: RasterImage | null;
+  preview: Project;
+  compositor: EditorCompositor;
+  scratch: PixelBuffer;
+  touched: Set<number>;
+  processed: number;
+  incremental: boolean;
 };
 
 function coordinate(value: number) {
@@ -204,14 +212,33 @@ function interpolatedCenters(
   });
 }
 
-function rasterize(gesture: Gesture, color: PixelColor, other: PixelColor): PixelBuffer {
+function rasterize(
+  gesture: Gesture,
+  color: PixelColor,
+  other: PixelColor,
+  incremental = false,
+): { buffer: PixelBuffer; changed: Set<number> } {
   const { settings, buffer: original, offset, samples } = gesture;
-  const buffer = cloneBuffer(original);
-  const points = samples.map((sample) => ({
-    ...sample,
-    x: sample.x - offset.x,
-    y: sample.y - offset.y,
-  }));
+  const buffer = gesture.scratch;
+  if (!incremental)
+    for (const index of gesture.touched)
+      setPixel(
+        buffer,
+        index % buffer.width,
+        Math.floor(index / buffer.width),
+        getPixel(original, index % buffer.width, Math.floor(index / buffer.width)) as PixelColor,
+      );
+  const changed = new Set<number>();
+  const add = (indices: Set<number>) => {
+    for (const index of indices) changed.add(index);
+  };
+  const points = (incremental ? samples.slice(Math.max(0, gesture.processed - 1)) : samples).map(
+    (sample) => ({
+      ...sample,
+      x: sample.x - offset.x,
+      y: sample.y - offset.y,
+    }),
+  );
   const first = points[0] as ToolSample;
   const last = points.at(-1) as ToolSample;
   const brush = { kind: settings.shape, size: settings.size };
@@ -219,7 +246,8 @@ function rasterize(gesture: Gesture, color: PixelColor, other: PixelColor): Pixe
     case "pencil":
     case "eraser": {
       const path = last.shiftKey ? [first, { ...last, ...constrain(first, last) }] : points;
-      if (!settings.pressure && !settings.pixelPerfect) polyline(buffer, path, color, { brush });
+      if (!settings.pressure && !settings.pixelPerfect)
+        add(polyline(buffer, path, color, { brush }));
       else {
         const centers = interpolatedCenters(path, settings);
         if (centers.reduce((work, center) => work + center.size ** 2, 0) > MAX_WORK)
@@ -230,50 +258,65 @@ function rasterize(gesture: Gesture, color: PixelColor, other: PixelColor): Pixe
           do {
             group.push(centers[i++] as Center);
           } while (centers[i]?.size === size);
-          polyline(buffer, group, color, { brush: { kind: settings.shape, size } });
+          add(polyline(buffer, group, color, { brush: { kind: settings.shape, size } }));
         }
       }
       break;
     }
     case "line":
-      line(buffer, first, last.shiftKey ? constrain(first, last) : last, color, {
-        brush: {
-          ...brush,
-          size: settings.pressure
-            ? 1 + Math.round(last.pressure * (settings.size - 1))
-            : settings.size,
-        },
-      });
+      add(
+        line(buffer, first, last.shiftKey ? constrain(first, last) : last, color, {
+          brush: {
+            ...brush,
+            size: settings.pressure
+              ? 1 + Math.round(last.pressure * (settings.size - 1))
+              : settings.size,
+          },
+        }),
+      );
       break;
     case "rectangle":
     case "ellipse":
-      (settings.name === "rectangle" ? rectangle : ellipse)(buffer, shapeRect(first, last), color, {
-        filled: settings.filled,
-      });
+      add(
+        (settings.name === "rectangle" ? rectangle : ellipse)(
+          buffer,
+          shapeRect(first, last),
+          color,
+          {
+            filled: settings.filled,
+          },
+        ),
+      );
       break;
     case "fill":
-      floodFill(buffer, first, color);
+      add(floodFill(buffer, first, color));
       break;
     case "gradient":
-      gradientFill(
-        buffer,
-        { x: 0, y: 0, width: buffer.width, height: buffer.height },
-        first,
-        last,
-        color,
-        other,
+      add(
+        gradientFill(
+          buffer,
+          { x: 0, y: 0, width: buffer.width, height: buffer.height },
+          first,
+          last,
+          color,
+          other,
+        ),
       );
       break;
   }
-  return buffer;
+  return { buffer, changed };
 }
 
-function diffCommand(gesture: Gesture, buffer: PixelBuffer): CommandData | null {
-  const original = gesture.buffer;
+function diffCommand(
+  gesture: Gesture,
+  buffer: PixelBuffer,
+  indices: Iterable<number>,
+  original = gesture.buffer,
+): CommandData | null {
   const channels = buffer.colorMode === "rgba" ? 4 : 1;
   const commands: SetPixels[] = [];
   let pixels: SetPixels["params"]["pixels"] = [];
-  for (let index = 0; index < buffer.width * buffer.height; index++) {
+  for (const index of [...indices].sort((a, b) => a - b)) {
     let changed = false;
     for (let channel = 0; channel < channels; channel++)
       if (buffer.data[index * channels + channel] !== original.data[index * channels + channel])
@@ -378,7 +421,7 @@ function mappedCommand(gesture: Gesture, color: PixelColor, other: PixelColor): 
   if (settings.name === "gradient") {
     const buffer = gesture.buffer;
     reserve(buffer.width * buffer.height);
-    const gradient = rasterize(gesture, color, other);
+    const gradient = rasterize(gesture, color, other).buffer;
     // Full coverage preserves dither phase and same-color sources at mapped destinations.
     for (let y = 0; y < buffer.height; y++)
       for (let x = 0; x < buffer.width; x++) add(x, y, getPixel(gradient, x, y) as PixelColor);
@@ -427,6 +470,38 @@ function mappedCommand(gesture: Gesture, color: PixelColor, other: PixelColor): 
   }
   flush();
   return batch(commands);
+}
+
+/** Only the addressed shared owner is writable in this detached pixel-only project. */
+function previewProject(project: Project, target: CelTarget): Project {
+  const sprite = project.sprites.find((entry) => entry.id === target.spriteId);
+  const cel = sprite?.cels.find(
+    (entry) => entry.layerId === target.layerId && entry.frameIndex === target.frameIndex,
+  );
+  if (!sprite || !cel) throw new Error("Drawing target no longer exists");
+  const buffer = cloneBuffer(cel.buffer);
+  const detached = {
+    ...sprite,
+    layers: sprite.layers.map((layer) => ({ ...layer })),
+    cels: sprite.cels.map((entry) => ({
+      ...entry,
+      buffer: entry.buffer.data === cel.buffer.data ? buffer : entry.buffer,
+    })),
+  };
+  return {
+    ...project,
+    sprites: project.sprites.map((entry) => (entry === sprite ? detached : entry)),
+  };
+}
+
+function previewBuffer(active: Gesture): PixelBuffer {
+  const cel = active.preview.sprites
+    .find((sprite) => sprite.id === active.target.spriteId)
+    ?.cels.find(
+      (cel) => cel.layerId === active.target.layerId && cel.frameIndex === active.target.frameIndex,
+    );
+  if (!cel) throw new Error("Drawing preview target no longer exists");
+  return cel.buffer;
 }
 
 export function createDrawingTool(options: {
@@ -576,18 +651,73 @@ export function createDrawingTool(options: {
           : CLEAR
         : colorFor(active, primary);
     const other = settings.name === "gradient" ? colorFor(active, secondary) : color;
-    const command = active.context
-      ? mappedCommand(active, color, other)
-      : diffCommand(active, rasterize(active, color, other));
-    const preview = cloneProject(options.project);
-    const patch = createCommand(
-      command ?? { type: "SetPixels", params: { target: active.target, pixels: [] } },
-    ).apply(preview);
-    active.command = patch.changes.length ? command : null;
-    active.overlay = active.command
-      ? (renderFrames(preview, active.target.spriteId, { frames: [active.target.frameIndex] })[0]
-          ?.image ?? null)
-      : null;
+    const last = active.samples.at(-1) as ToolSample;
+    const pendingSamples = settings.pressure
+      ? active.samples.slice(Math.max(0, active.processed - 1))
+      : [];
+    const pressureAtSamePoint = pendingSamples.some((point, index) => {
+      const previous = pendingSamples[index - 1];
+      return (
+        previous &&
+        previous.x === point.x &&
+        previous.y === point.y &&
+        previous.pressure !== point.pressure
+      );
+    });
+    const extending =
+      (settings.name === "pencil" || settings.name === "eraser") &&
+      !settings.pixelPerfect &&
+      !last.shiftKey &&
+      !pressureAtSamePoint;
+    const incremental = extending && active.incremental;
+    const changes: Patch["changes"] = [];
+    if (!incremental && active.touched.size) {
+      const reset = diffCommand(active, active.buffer, active.touched, previewBuffer(active));
+      if (reset) changes.push(...createCommand(reset).apply(active.preview).changes);
+    }
+    let command: CommandData | null;
+    if (active.context) {
+      command = mappedCommand(
+        incremental
+          ? { ...active, samples: active.samples.slice(Math.max(0, active.processed - 1)) }
+          : active,
+        color,
+        other,
+      );
+    } else {
+      const raster = rasterize(active, color, other, incremental);
+      command = diffCommand(active, raster.buffer, raster.changed, previewBuffer(active));
+    }
+    if (command) changes.push(...createCommand(command).apply(active.preview).changes);
+    if (!incremental) active.touched.clear();
+    for (const change of changes)
+      if (change.kind === "pixels")
+        for (const pixel of change.pixels) active.touched.add(pixel.index);
+    const buffer = previewBuffer(active);
+    // Remove reverted pixels without scanning unchanged cel storage.
+    for (const change of changes)
+      if (change.kind === "pixels")
+        for (const pixel of change.pixels) {
+          const x = pixel.index % buffer.width,
+            y = Math.floor(pixel.index / buffer.width);
+          const a = getPixel(buffer, x, y),
+            b = getPixel(active.buffer, x, y);
+          if (typeof a === "number" ? a === b : typeof b !== "number" && a && b && sameColor(a, b))
+            active.touched.delete(pixel.index);
+        }
+    active.command = active.touched.size ? (command ?? active.command) : null;
+    if (changes.length) {
+      const patch: Patch = { version: 1, projectId: active.preview.id, changes };
+      const rendered = active.compositor.render(
+        active.preview,
+        active.target.spriteId,
+        active.target.frameIndex,
+        patch,
+      );
+      active.overlay = active.touched.size ? rendered.image : null;
+    }
+    active.incremental = extending;
+    active.processed = active.samples.length;
     active.dirty = false;
   };
   return {
@@ -622,6 +752,9 @@ export function createDrawingTool(options: {
         coordinate(sample.x - cel.x);
         coordinate(sample.y - cel.y);
         const context = captureContext(target);
+        const preview = previewProject(options.project, target);
+        const compositor = new EditorCompositor();
+        compositor.render(preview, target.spriteId, target.frameIndex);
         gesture = {
           settings,
           context,
@@ -634,6 +767,12 @@ export function createDrawingTool(options: {
           dirty: true,
           command: null,
           overlay: null,
+          preview,
+          compositor,
+          scratch: cloneBuffer(cel.buffer),
+          touched: new Set(),
+          processed: 0,
+          incremental: false,
         };
         return true;
       } catch (error) {
@@ -667,6 +806,27 @@ export function createDrawingTool(options: {
             : sample,
         );
         prepare(active);
+        if (active.command || active.incremental) {
+          const { settings } = active;
+          const primary = active.secondary ? settings.secondary : settings.primary;
+          const secondary = active.secondary ? settings.primary : settings.secondary;
+          const color =
+            settings.name === "eraser"
+              ? active.buffer.colorMode === "indexed"
+                ? 0
+                : CLEAR
+              : colorFor(active, primary);
+          // Recheck the complete raster work guard once at release, never per preview sample.
+          if (!active.context && active.incremental) rasterize(active, color, color);
+          const command = active.context
+            ? mappedCommand(
+                active,
+                color,
+                settings.name === "gradient" ? colorFor(active, secondary) : color,
+              )
+            : diffCommand(active, previewBuffer(active), active.touched);
+          active.command = active.touched.size ? command : null;
+        }
         cancel();
         if (active.command)
           options.commit(

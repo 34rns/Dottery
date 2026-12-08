@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { getLayerVersion, touchLayer } from "../compositor/versions.js";
-import { cloneProject } from "../model/clone.js";
 import {
   type Cel,
   celKey,
@@ -13,6 +12,7 @@ import { deserializeProject, serializeProject } from "../model/serialization.js"
 import { equal, type PixelColor, read, write } from "../raster/internal.js";
 import { copyJson, equalJson, isUnsafeKey, type JsonValue } from "./json.js";
 import { type CelTarget, colorSchema, targetSchema } from "./schemas.js";
+import { detachTarget } from "./staging.js";
 import { isLocked, resolveTarget, targetKey } from "./target.js";
 
 export interface PixelChange {
@@ -265,7 +265,7 @@ function checkStructuralLocks(before: Project, after: Project): void {
 export function applyPatch(project: Project, input: unknown): void {
   const patch = copyPatch(input);
   if (patch.projectId !== project.id) throw new Error("Patch project ID does not match");
-  let working = cloneProject(project);
+  let working = projectSchema.parse(project);
   const structural = patch.changes.some((change) => change.kind === "value");
   if (structural) {
     let snapshot = copyJson(JSON.parse(serializeProject(working)));
@@ -289,39 +289,48 @@ export function applyPatch(project: Project, input: unknown): void {
     }
     Object.assign(project, working);
   } else {
-    for (const change of patch.changes) if (change.kind === "pixels") stagePixels(working, change);
-    projectSchema.parse(working);
-    const writes = patch.changes.map((change) => {
-      if (change.kind !== "pixels") throw new Error("Expected pixel change");
-      const resolved = resolveTarget(project, change.target);
-      return {
-        change,
-        sprite: resolved.sprite,
-        live: resolved.buffer,
-        staged: resolveTarget(working, change.target).buffer,
-      };
-    });
-    const revisions = new Map<Sprite, Set<string>>();
-    for (const { sprite, live } of writes) {
-      let layers = revisions.get(sprite);
-      if (!layers) {
-        layers = new Set();
-        revisions.set(sprite, layers);
+    const copied = new Set<Uint8Array | Uint8ClampedArray>();
+    for (const change of patch.changes)
+      if (change.kind === "pixels") {
+        detachTarget(working, change.target, copied);
+        stagePixels(working, change);
       }
-      for (const cel of sprite.cels) if (cel.buffer.data === live.data) layers.add(cel.layerId);
-    }
-    // Revision overflow must reject before any live byte changes.
-    for (const [sprite, layers] of revisions)
-      for (const layerId of layers)
-        if (getLayerVersion(sprite, layerId) === Number.MAX_SAFE_INTEGER)
-          throw new RangeError("Layer revision exceeds safe integer");
-    const ignored = new Set<number>();
-    for (const { change, live, staged } of writes)
-      for (const pixel of change.pixels)
-        write(live, pixel.index, read(staged, pixel.index), ignored);
-    for (const [sprite, layers] of revisions)
-      for (const layerId of layers) touchLayer(sprite, layerId);
+    projectSchema.parse(working);
+    commitPixels(project, patch, working);
   }
+}
+
+/** Internal only: both endpoints and sequential conflicts were validated by the staging boundary. */
+export function commitPixels(project: Project, patch: Patch, working: Project): void {
+  const writes = patch.changes.map((change) => {
+    if (change.kind !== "pixels") throw new Error("Expected pixel change");
+    const resolved = resolveTarget(project, change.target);
+    return {
+      change,
+      sprite: resolved.sprite,
+      live: resolved.buffer,
+      staged: resolveTarget(working, change.target).buffer,
+    };
+  });
+  const revisions = new Map<Sprite, Set<string>>();
+  for (const { sprite, live } of writes) {
+    let layers = revisions.get(sprite);
+    if (!layers) {
+      layers = new Set();
+      revisions.set(sprite, layers);
+    }
+    for (const cel of sprite.cels) if (cel.buffer.data === live.data) layers.add(cel.layerId);
+  }
+  // Revision overflow must reject before any live byte changes.
+  for (const [sprite, layers] of revisions)
+    for (const layerId of layers)
+      if (getLayerVersion(sprite, layerId) === Number.MAX_SAFE_INTEGER)
+        throw new RangeError("Layer revision exceeds safe integer");
+  const ignored = new Set<number>();
+  for (const { change, live, staged } of writes)
+    for (const pixel of change.pixels) write(live, pixel.index, read(staged, pixel.index), ignored);
+  for (const [sprite, layers] of revisions)
+    for (const layerId of layers) touchLayer(sprite, layerId);
 }
 
 /** Coalesce pixel-only command patches, retaining earliest-before and latest-after. */
