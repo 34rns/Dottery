@@ -76,6 +76,15 @@ export {
   serializeProject,
 } from "./model/serialization.js";
 export {
+  createReferenceDraft,
+  createReferenceLayerCommand,
+  type ReferenceAssistMode,
+  type ReferenceDraftOptions,
+  type ReferenceLayerKind,
+  referenceAssistOverlay,
+  referenceAssistPalette,
+} from "./references/assist.js";
+export {
   extractReferencePalette,
   fitReferenceToCanvas,
   type PixelateReferenceOptions,

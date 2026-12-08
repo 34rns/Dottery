@@ -1,3 +1,5 @@
+import { createProject } from "@dottery/core";
+import { History } from "@dottery/core/commands";
 import { encodePng } from "@dottery/core/formats";
 import { expect, test } from "vitest";
 import { appendReferenceColors, decodeReferenceRaster, prepareReference } from "./intake.js";
@@ -48,7 +50,7 @@ test("reference swatches append with identity remapping for every existing index
   const existing = { r: 1, g: 2, b: 3, a: 255 };
   const swatch = { r: 4, g: 5, b: 6, a: 255 };
   const palette = { id: "palette", name: "Shared", colors: [transparent, existing, existing] };
-  expect(appendReferenceColors(palette, [transparent, existing, swatch, swatch])).toEqual({
+  expect(appendReferenceColors(palette, [transparent, existing, swatch, swatch], true)).toEqual({
     type: "SetPalette",
     params: {
       paletteId: "palette",
@@ -57,4 +59,15 @@ test("reference swatches append with identity remapping for every existing index
     },
   });
   expect(palette.colors).toEqual([transparent, existing, existing]);
+});
+
+test("an RGBA project can append reference colors to an opaque-first palette", () => {
+  const first = { r: 1, g: 2, b: 3, a: 255 };
+  const added = { r: 30, g: 40, b: 60, a: 255 };
+  const palette = { id: "opaque", name: "Opaque palette", colors: [first] };
+  const project = createProject({ palettes: [palette] });
+  const command = appendReferenceColors(palette, [added]);
+  if (!command) throw new Error("Expected a palette append command");
+  new History(project).execute(command);
+  expect(project.palettes[0]?.colors).toEqual([first, added]);
 });

@@ -1,15 +1,18 @@
 .references-panel,
+.reference-assist-panel,
 .reference-preview {
   --reference-accent: #8ba8a2;
 }
 
-.references-panel {
+.references-panel,
+.reference-assist-panel {
   display: grid;
   gap: 9px;
   min-width: 0;
 }
 
 .references-panel h3,
+.reference-assist-panel h3,
 .reference-preview h4 {
   margin: 0;
   color: var(--text);
@@ -28,7 +31,8 @@
   justify-content: space-between;
 }
 
-.references-panel button {
+.references-panel button,
+.reference-assist-panel button {
   border-color: var(--border);
 }
 
@@ -37,7 +41,8 @@
   border-color: var(--reference-accent);
 }
 
-.references-panel button[aria-pressed="true"] {
+.references-panel button[aria-pressed="true"],
+.reference-assist-panel button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--reference-accent) 15%, var(--chrome));
   border-color: var(--reference-accent);
 }
@@ -144,6 +149,90 @@
   min-height: 24px;
   margin: 0;
   accent-color: var(--reference-accent);
+}
+
+.reference-assist-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reference-assist-options > label:first-child {
+  flex: 1 1 86px;
+}
+
+.reference-assist-options > label:last-child {
+  flex: 1 1 106px;
+}
+
+.reference-assist-panel .reference-actions button {
+  padding-inline: 5px;
+}
+
+.reference-assist-panel .reference-assist-disclosure {
+  justify-content: flex-start;
+  text-align: left;
+  background: var(--chrome);
+}
+
+.reference-assist-disclosure::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.reference-assist-disclosure[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+
+.reference-assist-details:not([hidden]) {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.reference-assist-grid-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.reference-assist-grid-preview svg {
+  width: 72px;
+  height: 52px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--chrome);
+}
+
+.reference-assist-grid-preview strong {
+  display: block;
+  color: var(--text);
+}
+
+.reference-assist-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 122px;
+  overflow: auto;
+}
+
+.reference-assist-swatches span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
 }
 
 .canvas-workspace:has(> .reference-preview) {

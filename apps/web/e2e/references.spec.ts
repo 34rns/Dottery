@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { decodePng, encodePng } from "@dottery/core/formats";
+import { decodeNative, decodePng, encodePng } from "@dottery/core/formats";
 import { expect, type Page, test } from "@playwright/test";
 
 const rgba = [255, 0, 220, 255];
@@ -10,6 +10,15 @@ const data = Buffer.from(
     data: new Uint8ClampedArray([...rgba, ...rgba, ...rgba, ...rgba]),
   }),
 ).toString("base64");
+
+async function saveNativeStudy(page: Page) {
+  await page.getByText("File", { exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /^Save as \.dottery/ }).click();
+  const path = await (await download).path();
+  if (!path) throw new Error("Missing native file");
+  return decodeNative(await readFile(path));
+}
 
 async function sendImage(page: Page, event: "drop" | "paste", name: string) {
   await page.getByTestId("sprite-canvas").evaluate(
@@ -34,7 +43,7 @@ async function sendImage(page: Page, event: "drop" | "paste", name: string) {
   );
 }
 
-async function referencePixel(page: Page, x = 8.5, y = 8.5) {
+async function referencePixel(page: Page, x = 8.5, y = 8.5, channel = 0) {
   return page.getByTestId("sprite-canvas").evaluate(
     (canvas: HTMLCanvasElement, point) => {
       const { originX, originY, pixelScale } = canvas.dataset;
@@ -45,9 +54,9 @@ async function referencePixel(page: Page, x = 8.5, y = 8.5) {
         Number(originY) + Math.floor(point.y * Number(pixelScale)),
         1,
         1,
-      ).data[0];
+      ).data[point.channel];
     },
-    { x, y },
+    { x, y, channel },
   );
 }
 
@@ -275,4 +284,99 @@ test("Side stays beside artwork with its dock closed and remains available in Co
   await panel.getByRole("button", { name: "Compare", exact: true }).click();
   await expect.poll(() => referencePixel(page, 12.5)).toBeGreaterThan(100);
   expect(await referencePixel(page, 3.5)).toBeLessThan(100);
+});
+
+test("Reference assist retains draft pixels and a non-exporting trace guide in native Save", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/?fixture=drawing&zoom=16");
+  await expect(page.getByTestId("sprite-canvas")).toHaveAttribute("data-zoom", "16");
+  await sendImage(page, "drop", "Draft study.png");
+  await expect(page.getByText("Draft study", { exact: true })).toBeVisible();
+  const create = page.getByRole("button", { name: /create draft layer/i });
+  await create.click();
+  await page.getByRole("button", { name: "Trace guide", exact: true }).click();
+  await page.screenshot({ path: testInfo.outputPath("reference-assist.png") });
+  const sprite = (await saveNativeStudy(page)).sprites[0];
+  const draft = sprite?.layers.find((layer) => layer.name === "Draft (from ref)");
+  const trace = sprite?.layers.find((layer) => layer.name === "Trace guide");
+  expect(draft).toBeDefined();
+  expect(trace?.isGuide).toBe(true);
+  expect(
+    sprite?.cels.find((cel) => cel.layerId === draft?.id)?.buffer.data.some((byte) => byte > 0),
+  ).toBe(true);
+});
+
+test("reference assist preview is visible with source references hidden and stays out of the PNG", async ({
+  page,
+}) => {
+  await page.goto("/?fixture=drawing&zoom=16");
+  const canvas = page.getByTestId("sprite-canvas");
+  await expect(canvas).toHaveAttribute("data-zoom", "16");
+  await page.getByLabel("Pixel grid", { exact: true }).uncheck();
+  await sendImage(page, "drop", "Live study.png");
+  await expect(page.getByText("Live study", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Trace guide", exact: true }).click();
+  await canvas.focus();
+  await page.keyboard.press("r");
+  await expect.poll(() => referencePixel(page)).toBeLessThan(100);
+  await page.getByText("Pixelate preview", { exact: true }).click();
+  await expect.poll(() => referencePixel(page)).toBeGreaterThan(100);
+  await expect.poll(() => referencePixel(page, 8.5, 8.5, 2)).toBeGreaterThan(100);
+  await page.getByText("Check my work", { exact: true }).click();
+  await expect.poll(() => referencePixel(page, 8.5, 8.5, 2)).toBeLessThan(100);
+  await expect.poll(() => referencePixel(page, 0.5, 0.5, 2)).toBeLessThan(100);
+  await page.getByText("File", { exact: true }).click();
+  await page.getByRole("button", { name: /^Export artwork/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Export artwork", exact: true });
+  const pending = page.waitForEvent("download");
+  await dialog
+    .getByRole("button", { name: /Download/ })
+    .first()
+    .click();
+  const path = await (await pending).path();
+  if (!path) throw new Error("Missing PNG file");
+  expect(decodePng(await readFile(path)).data.every((byte) => byte === 0)).toBe(true);
+});
+
+test("the reference grid suggestion creates an undoable separate sprite", async ({ page }) => {
+  await page.goto("/?fixture=drawing&zoom=16");
+  await expect(page.getByTestId("sprite-canvas")).toHaveAttribute("data-zoom", "16");
+  await sendImage(page, "drop", "Grid study.png");
+  await expect(page.getByText("Grid study", { exact: true })).toBeVisible();
+  const assist = page.getByRole("region", { name: "Reference assist dock", exact: true });
+  await assist.getByRole("button", { name: "Match grid", exact: true }).click();
+  await assist.getByRole("button", { name: /create.*sprite/i }).click();
+  await expect(page.locator(".document-meta")).toHaveText("16 × 16 px");
+  const saved = await saveNativeStudy(page);
+  expect(saved.sprites.map(({ width, height }) => [width, height])).toEqual([
+    [16, 16],
+    [2, 2],
+  ]);
+  expect(saved.sprites[1]?.gridSettings).toEqual({ w: 2, h: 2, offsetX: 0, offsetY: 0 });
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator(".document-meta")).toHaveText("16 × 16 px");
+  expect((await saveNativeStudy(page)).sprites.map(({ id }) => id)).toEqual([saved.sprites[0]?.id]);
+});
+
+test("applying reference swatches appends exact colors without replacing the project palette", async ({
+  page,
+}) => {
+  await page.goto("/?fixture=drawing&zoom=16");
+  await expect(page.getByTestId("sprite-canvas")).toHaveAttribute("data-zoom", "16");
+  await sendImage(page, "drop", "Swatch study.png");
+  await expect(page.getByText("Swatch study", { exact: true })).toBeVisible();
+  const palette = async () => {
+    const project = await saveNativeStudy(page);
+    const paletteId = project.sprites[0]?.paletteId;
+    return project.palettes.find((item) => item.id === paletteId)?.colors;
+  };
+  const before = await palette();
+  if (!before) throw new Error("Missing source palette");
+  const assist = page.getByRole("region", { name: "Reference assist dock", exact: true });
+  await assist.getByRole("button", { name: "Palette from reference", exact: true }).click();
+  await assist.getByRole("button", { name: "Apply colors", exact: true }).click();
+  expect(await palette()).toEqual([...before, { r: 255, g: 0, b: 220, a: 255 }]);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect(await palette()).toEqual(before);
 });

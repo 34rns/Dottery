@@ -53,7 +53,7 @@ The user supplied and authorized E0–E26 in order, with verification at each bo
 | [x] | E1 | Reference data model | |
 | [x] | E2 | Reference commands and compositor rules | |
 | [x] | E3 | Reference UI | |
-| [ ] | E4 | Reference assist tools | |
+| [x] | E4 | Reference assist tools | |
 | [ ] | E5 | MCP reference tools and inbox | |
 | [ ] | E6 | Make-from-reference workflows | |
 | [ ] | E7 | Watch mode (live AI drawing) | |

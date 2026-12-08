@@ -81,3 +81,9 @@ P14 tilemaps and sprite-sheet import are implemented and verified. Tilemaps use 
 - Remappable shortcuts, autosave/crash recovery, local settings, accessible controls, responsive panels, and performance benchmarks.
 - Localhost-bound daemon, client authentication, origin checks, command size caps, and recovery after missed revisions.
 - Final evidence-based audit against this brief; unfinished features stay visibly marked. See [[TESTING]], [[KNOWN_ISSUES]], and [[ARCHITECTURE]].
+
+## Reference studies (extension)
+
+The editor accepts a PNG as an independent reference from file selection, drop, or paste. Move, scale, rotate, flip, lock or hide it; place it below or above the art or in the side viewer. Use `R` to hide all references, Compare for a split view, and Alt+Shift to pick a displayed reference color. Native projects retain references; PNG, sprite sheet, GIF, and APNG artwork exports exclude them.
+
+E4 adds a reference-assist workflow: a live resampled preview, a separate editable draft or non-exporting trace guide, grid suggestions, palette swatches, and a visual difference tint. Previews are not artwork edits. Applying a tool uses commands and can be undone. [[HANDOFF]] records its verification boundary; [[EXTENSION_PROMPT_PACK]] owns the remaining extension scope.

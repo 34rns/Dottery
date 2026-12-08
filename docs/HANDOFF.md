@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E3 verified; E4 reference assist next
+description: E4 verified; E5 MCP reference tools and inbox next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
@@ -12,7 +12,7 @@ E1 is verified at `2d8c8ad`: version-2 model/snapshot/ZIP, deduplicated SHA-256 
 
 E2 is verified at `99ec3c1` (2,304 coverage tests, 98.37% core lines, lint, native typecheck, five builds, exact MCP schemas and built raw-AddReference/PNG/Undo). MCP has 61 tools and 52 raw leaf descriptors.
 
-E3 is reviewed and verified: PNG intake and reference editing/presentation, safe clipboard routing, opt-in move/scale, independent Side/Compare, picker/palette support, renderer failure isolation and shortcut migration. Final fixed source: 2,319 tests in 108 files (98.37% core lines), 125 Chromium cases, lint, native typecheck, five builds, exact 61-tool MCP schema check and actual desktop captures. E4 is next. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
+E3 is verified at `3aefc8d` (2,319 coverage tests, 125 Chromium, all root gates). E4 reference assist is reviewed and verified: 2,346 tests in 110 files (98.35% core lines), four focused Chromium assist flows, 31 focused unit/panel cases, lint, native typecheck, five builds and exact MCP schemas. Desktop capture inspected. E4 repairs cover safe large-project Undo, bounded high-color previews, RGBA palette appends, guide-free comparison and preserving the painting target. E5 MCP reference tools and inbox is next. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
 
 ## Published product baseline
 

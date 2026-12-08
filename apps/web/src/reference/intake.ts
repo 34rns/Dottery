@@ -81,6 +81,7 @@ export function sameClipboardArtwork(copy: RasterImage, incoming: RasterImage): 
 export function appendReferenceColors(
   palette: Palette,
   swatches: readonly RGBA[],
+  indexed = false,
 ): CommandData | null {
   const colors = [...palette.colors];
   for (const color of swatches)
@@ -98,6 +99,10 @@ export function appendReferenceColors(
     ? null
     : {
         type: "SetPalette",
-        params: { paletteId: palette.id, colors, remap: palette.colors.map((_, index) => index) },
+        params: {
+          paletteId: palette.id,
+          colors,
+          ...(indexed ? { remap: palette.colors.map((_, index) => index) } : {}),
+        },
       };
 }

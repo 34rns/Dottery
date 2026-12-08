@@ -6,6 +6,11 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: E4 reference assist
+
+- Added deterministic pixelation, OKLab swatches, guide-free difference tint, undoable draft/trace layers and Match Grid in the editor. Reviewed and repaired Undo and high-color sampling limits, untouched editing targets, color preservation and guide exclusion.
+- Final: 2,346 coverage tests (98.35% core lines), four focused Chromium cases, 31 focused unit/panel cases, lint, typecheck, five builds and exact MCP schemas. Real desktop panel inspected. E5 is next.
+
 ## 2026-12-08: E3 reference UI
 
 - Added bounded PNG chooser/drop/clipboard intake, command-backed reference controls and explicit move/scale handles, independent Side, split Compare, reference picking and palette swatches. `R` uses the shortcut registry and migrates older customized preferences.

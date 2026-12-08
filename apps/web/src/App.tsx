@@ -1,6 +1,11 @@
-import { extractReferencePalette, type Project, type RGBA } from "@dottery/core";
+import {
+  extractReferencePalette,
+  type Project,
+  type RGBA,
+  type referenceGridSuggestion,
+} from "@dottery/core";
 import type { CelTarget, CommandData } from "@dottery/core/commands";
-import { decodePng, type RasterImage } from "@dottery/core/formats";
+import { decodePng, type RasterImage, renderFrames } from "@dottery/core/formats";
 import { findNearestColor } from "@dottery/core/palette";
 import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
 import type { TileMode } from "@dottery/core/symmetry";
@@ -33,7 +38,7 @@ import { Icon } from "./Icon.js";
 import { IntegerField } from "./IntegerField.js";
 import { SpriteSheetImport } from "./import/SpriteSheetImport.js";
 import { ColorPanel, PalettePanel } from "./panels/ColorPalettePanels.js";
-import { plainRgba, recentColors } from "./panels/color-palette.js";
+import { paletteHasIndexedUsers, plainRgba, recentColors } from "./panels/color-palette.js";
 import { LayersPanel } from "./panels/LayersPanel.js";
 import { PanelDock } from "./panels/PanelDock.js";
 import { PropertiesPanel } from "./panels/PropertiesPanel.js";
@@ -44,6 +49,7 @@ import {
   prepareReference,
   sameClipboardArtwork,
 } from "./reference/intake.js";
+import { ReferenceAssistPanel } from "./reference/ReferenceAssistPanel.js";
 import { ReferencesPanel, SideReferenceViewer } from "./reference/ReferencesPanel.js";
 import { readClipboardPng, writeClipboardPng } from "./selection/clipboard.js";
 import { type EditAction, EditActions } from "./selection/EditActions.js";
@@ -126,6 +132,10 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
   const [referenceId, setReferenceId] = useState<string | null>(null);
   const [referenceEditingId, setReferenceEditingId] = useState<string | null>(null);
   const [referenceCompare, setReferenceCompare] = useState<number | null>(null);
+  const [referencePreview, setReferencePreview] = useState<{
+    key: string;
+    image: RasterImage;
+  } | null>(null);
   const [stampMode, setStampMode] = useState(false);
   const [tileSelection, setTileSelection] = useState<TileRef>({
     tileIndex: 0,
@@ -253,6 +263,22 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     });
   }, [spriteReferences, referenceImages, referencesHidden]);
   const frameIndex = Math.max(0, Math.min(selectedFrame, (sprite?.frames.length ?? 1) - 1));
+  const referencePreviewKey = JSON.stringify([
+    sprite?.id,
+    selectedReferenceId,
+    frameIndex,
+    revision,
+  ]);
+  const previewReferenceStudy = useCallback(
+    (image: RasterImage | null) => {
+      setReferencePreview((previous) => {
+        if (image === null) return previous?.key === referencePreviewKey ? null : previous;
+        if (previous?.key === referencePreviewKey && previous.image === image) return previous;
+        return { key: referencePreviewKey, image };
+      });
+    },
+    [referencePreviewKey],
+  );
   const activeLayer = activeTarget?.layerId
     ? activeTarget.spriteId === sprite?.id
       ? sprite?.layers.find((layer) => layer.id === activeTarget.layerId)
@@ -417,13 +443,42 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
     if (!sprite || !palette || !editable) return;
     try {
       const colors = extractReferencePalette(project, sprite.id, id, 16, decodePng);
-      const command = appendReferenceColors(palette, colors);
+      const command = appendReferenceColors(
+        palette,
+        colors,
+        paletteHasIndexedUsers(project, palette.id),
+      );
       if (command) panelCommand(command, "Add reference colors");
     } catch (cause) {
       setEditError(
         cause instanceof Error ? cause.message : "Could not extract the reference palette.",
       );
     }
+  };
+  const createReferenceGrid = (suggestion: ReturnType<typeof referenceGridSuggestion>) => {
+    if (!sprite || !palette || !editable) return;
+    const { width, height, gridSettings } = suggestion;
+    const created = newSpriteAction(project, palette.id, {
+      name: "Reference grid study",
+      width,
+      height,
+      colorMode: sprite.colorMode,
+    });
+    panelCommand(
+      {
+        type: "Batch",
+        params: {
+          commands: [
+            created.command,
+            {
+              type: "SetSpriteProperties",
+              params: { spriteId: created.target.spriteId, gridSettings },
+            },
+          ],
+        },
+      },
+      "Create sprite from reference grid",
+    );
   };
   const drawingTool = useMemo(
     () =>
@@ -698,6 +753,15 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
       };
     }
   }, [project, revision, sprite, frameIndex, compositor, lastPatch]);
+  const referenceAssistArt = useMemo(() => {
+    if (!sprite || !selectedReferenceId || !sprite.layers.some((layer) => layer.isGuide))
+      return rendered.image;
+    try {
+      return renderFrames(project, sprite.id, { frames: [frameIndex] })[0]?.image ?? null;
+    } catch {
+      return null;
+    }
+  }, [project, sprite, selectedReferenceId, frameIndex, rendered.image]);
   const onionImage = useMemo(() => {
     void revision;
     if (!onion.enabled || playback.playing || !sprite || !palette)
@@ -1544,7 +1608,11 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
           image={rendered.image}
           dirty={rendered.dirty}
           managedShortcuts
-          displayImage={onionImage.image}
+          displayImage={
+            !playback.playing && referencePreview?.key === referencePreviewKey
+              ? referencePreview.image
+              : onionImage.image
+          }
           pixelGrid={pixelGrid}
           guide={guide}
           onStatus={onStatus}
@@ -1945,6 +2013,34 @@ export function App({ project: initialProject, initialZoom, store: suppliedStore
                   onToggleHidden={() => setReferencesHidden((value) => !value)}
                   onCompare={setReferenceCompare}
                   onMakePalette={referencePalette}
+                />
+              ) : null,
+            },
+            {
+              id: "reference-assist",
+              title: "Reference assist",
+              content: sprite ? (
+                <ReferenceAssistPanel
+                  project={project}
+                  sprite={sprite}
+                  reference={spriteReferences?.find(({ id }) => id === selectedReferenceId) ?? null}
+                  frameIndex={frameIndex}
+                  art={referenceAssistArt}
+                  disabled={!editable}
+                  onPreview={previewReferenceStudy}
+                  onCommand={(command, label) => perform(() => panelCommand(command, label))}
+                  onGrid={(suggestion) => perform(() => createReferenceGrid(suggestion))}
+                  onPalette={(colors) =>
+                    perform(() => {
+                      if (!palette || !editable) return;
+                      const command = appendReferenceColors(
+                        palette,
+                        colors,
+                        paletteHasIndexedUsers(project, palette.id),
+                      );
+                      if (command) panelCommand(command, "Add reference colors");
+                    })
+                  }
                 />
               ) : null,
             },
