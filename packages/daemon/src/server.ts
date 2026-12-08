@@ -43,6 +43,9 @@ const commandBody = z.strictObject({
   expectedRevision: z.number().int().min(0).optional(),
 });
 const historyBody = z.strictObject({ origin: z.unknown() });
+const changesBody = z.strictObject({
+  revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+});
 const saveBody = z.strictObject({ path: pathSchema.optional() });
 const exportBody = z.strictObject({
   format: z.enum(["native", "png", "sheet", "gif", "apng"]),
@@ -300,7 +303,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       }
       // Reserve a project's queue position when headers arrive, before awaiting its body.
       const route = requestUrl.pathname.match(
-        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export))?$/,
+        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes))?$/,
       );
       let queuedSession: ProjectSession | undefined;
       try {
@@ -377,6 +380,15 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             const initialSnapshot = session.snapshot();
             projects.set(session.projectId, session);
             send(response, 200, initialSnapshot);
+            return;
+          }
+          const changesProject = sessionId(pathname, "/changes");
+          if (request.method === "POST" && changesProject !== undefined) {
+            const session = projects.get(changesProject);
+            if (!session)
+              throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
+            const parsed = changesBody.parse(await parsedBody());
+            send(response, 200, session.changesSince(parsed.revision));
             return;
           }
           const id = sessionId(pathname, "");

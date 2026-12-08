@@ -9,7 +9,7 @@ import {
   createSprite,
 } from "../model/factories.js";
 import { blendModeSchema, type RgbaBuffer } from "../model/schemas.js";
-import { Compositor } from "./index.js";
+import { Compositor, compositeLayers } from "./index.js";
 
 function fixture() {
   const owner = createCel({
@@ -60,6 +60,26 @@ function crop(full: RgbaBuffer, x: number, y: number, width: number, height: num
   return result;
 }
 describe("bounded exact region compositing", () => {
+  test("isolates selected group regions before allocation and preserves exact opacity", () => {
+    const sprite = fixture();
+    sprite.width = sprite.height = 2048;
+    const region = { x: 1, y: 1, width: 1, height: 1 };
+    const output = compositeLayers(sprite, 0, ["group"], { region });
+    expect([output.width, output.height, output.data.byteLength]).toEqual([1, 1, 4]);
+    expect(Array.from(output.data)).toEqual([208, 63, 117, 124]);
+    output.data.fill(0);
+    expect(Array.from(compositeLayers(sprite, 0, ["group"], { region }).data)).toEqual([
+      208, 63, 117, 124,
+    ]);
+    for (const invalid of [
+      { ...region, x: 0.5 },
+      { ...region, x: 2048 },
+      { ...region, width: 0 },
+      { ...region, extra: true },
+    ])
+      expect(() => compositeLayers(sprite, 0, ["group"], { region: invalid })).toThrow();
+  });
+
   test.each(blendModeSchema.options)(
     "matches full isolated groups, offsets and onion skins with %s",
     (mode) => {

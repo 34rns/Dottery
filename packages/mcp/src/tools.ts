@@ -7,6 +7,7 @@ import {
   createRgbaBuffer,
   createSprite,
   deserializeProject,
+  type PixelBuffer,
   type Project,
   type RGBA,
   type Sprite,
@@ -20,6 +21,21 @@ import {
   registry,
   serializeBuffer,
 } from "@dottery/core/commands";
+import { Compositor, composite, compositeLayers } from "@dottery/core/compositor";
+import { encodePng } from "@dottery/core/formats";
+import { copyRegion, getPixel, type Rect } from "@dottery/core/raster";
+import {
+  boundingBox,
+  colorCounts,
+  diffBuffers,
+  findColor,
+  regionText,
+  renderFilmstrip,
+  renderPreview,
+  symmetryMismatches,
+  textBuffer,
+  toRgba,
+} from "@dottery/core/vision";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -155,6 +171,49 @@ function target(args: { sprite_id: string; layer: string; frame: number }) {
   return { spriteId: args.sprite_id, layerId: args.layer, frameIndex: args.frame };
 }
 
+const visionRegion = z.strictObject({
+  x: z.number().int().min(0).max(2047),
+  y: z.number().int().min(0).max(2047),
+  width: z.number().int().min(1).max(2048),
+  height: z.number().int().min(1).max(2048),
+});
+type VisionTarget = { sprite_id: string; layer?: string; frame: number; region?: Rect };
+function visionBuffer(project: Project, args: VisionTarget): PixelBuffer {
+  const sprite = spriteIn(project, args.sprite_id);
+  if (!sprite.frames[args.frame]) throw new Error("Frame does not exist");
+  const palette = paletteIn(project, sprite.paletteId);
+  const layer =
+    args.layer === undefined ? undefined : sprite.layers.find((layer) => layer.id === args.layer);
+  if (args.layer !== undefined && !layer)
+    throw new Error("Layer does not exist; inspect get_sprite_info");
+  let buffer: PixelBuffer;
+  if (layer?.type === "image") {
+    buffer =
+      sprite.cels.find((cel) => cel.layerId === layer.id && cel.frameIndex === args.frame)
+        ?.buffer ??
+      (sprite.colorMode === "indexed"
+        ? createIndexedBuffer(sprite.width, sprite.height)
+        : createRgbaBuffer(sprite.width, sprite.height));
+  } else if (args.region && !layer) {
+    return new Compositor().compositeRegion(sprite, args.frame, args.region, { palette });
+  } else if (layer) {
+    return compositeLayers(sprite, args.frame, [layer.id], {
+      palette,
+      ...(args.region === undefined ? {} : { region: args.region }),
+    });
+  } else {
+    buffer = composite(sprite, args.frame, { palette });
+  }
+  if (!args.region) return buffer;
+  const rect = args.region;
+  if (rect.x + rect.width > buffer.width || rect.y + rect.height > buffer.height)
+    throw new Error("Vision region must lie inside the addressed canvas");
+  const cropped = copyRegion(buffer, rect);
+  if (!cropped) throw new Error("Vision region must not be empty");
+  return cropped;
+}
+const wireColor = (value: RGBA | number) => (typeof value === "number" ? value : rgbaToHex(value));
+
 export function registerTools(
   server: McpServer,
   client: DaemonClient,
@@ -262,7 +321,7 @@ export function registerTools(
       `dottery_${toolName}`,
       {
         title: toolName.replaceAll("_", " "),
-        description: `${description} Coordinates are integer cel-local pixels: top-left origin, x right, y down. Returns compact JSON with ai origin and committed revision; pending means no daemon edit yet.`,
+        description: `${description} Pixel edits use integer cel-local coordinates: top-left origin, x right, y down. Vision reads use the coordinate space specified above. Returns compact JSON with ai origin and committed revision; pending means no daemon edit yet.`,
         inputSchema: schema,
         annotations: {
           readOnlyHint: readOnly,
@@ -903,6 +962,246 @@ export function registerTools(
       edit(args.project_id, args.label, () => ({
         command: validated({ type: "Batch", params: { commands: args.operations } }),
       })),
+  );
+  const readFields = { ...spriteFields, layer: id.optional(), frame: index.default(0) };
+  const regionFields = { ...readFields, region: visionRegion.optional() };
+  const readResult = async (args: z.infer<z.ZodObject<typeof regionFields>>) => {
+    const current = await view(args.project_id);
+    return { current, buffer: visionBuffer(current.project, args) };
+  };
+  const readMeta = (args: { project_id: string }, current: View) => ({
+    project_id: args.project_id,
+    revision: current.revision,
+    pending: current.pending,
+    changed: false,
+  });
+  register(
+    "get_region_text",
+    "Read an exact region as rows and a reversible legend. Explicit image layers use raw cel-local bytes; omitted layer uses sprite-space composite. At most 4096 pixels.",
+    { ...readFields, ...visionRegion.shape },
+    async (args) => {
+      const current = await view(args.project_id);
+      const region = { x: args.x, y: args.y, width: args.width, height: args.height };
+      if (region.width * region.height > 4096)
+        throw new Error("Text region exceeds 4096 pixels; request a smaller region");
+      const buffer = visionBuffer(current.project, { ...args, region });
+      const text = regionText(buffer, { x: 0, y: 0, width: buffer.width, height: buffer.height });
+      return result({
+        ...readMeta(args, current),
+        ...text,
+        legend: Object.fromEntries(
+          Object.entries(text.legend).map(([symbol, color]) => [symbol, wireColor(color)]),
+        ),
+        color_mode: buffer.colorMode,
+        region,
+      });
+    },
+    true,
+  );
+  register(
+    "draw_from_text",
+    "Write a rectangular text block exactly, including transparent clearing, as one undo step. Legend keys are single Unicode code points. At most 4096 pixels.",
+    {
+      ...targetFields,
+      x: coordinate,
+      y: coordinate,
+      rows: z.array(z.string().min(1).max(8192)).min(1).max(2048),
+      legend: z.record(z.string(), color),
+    },
+    async (args) =>
+      edit(args.project_id, "Draw from text", (project) =>
+        drawing(project, args, (sprite) => {
+          if (Object.keys(args.legend).length > 257)
+            throw new Error("Text legend exceeds 257 entries");
+          const legend = Object.fromEntries(
+            Object.entries(args.legend).map(([symbol, value]) => [
+              symbol,
+              pixelColor(project, sprite, value),
+            ]),
+          );
+          const buffer = textBuffer(args.rows, legend, sprite.colorMode);
+          const pixels = [];
+          for (let y = 0; y < buffer.height; y++)
+            for (let x = 0; x < buffer.width; x++) {
+              const color = getPixel(buffer, x, y);
+              if (color === undefined) throw new Error("Text pixel is missing");
+              pixels.push({ x: args.x + x, y: args.y + y, color });
+            }
+          return { type: "SetPixels", params: { target: target(args), pixels } };
+        }),
+      ),
+  );
+  register(
+    "render_preview",
+    "Return an integer-scaled PNG with optional grid gutters and numeric coordinate labels. Both sides cap at 1024 pixels; scale reduces to fit, never fractional sampling.",
+    {
+      ...regionFields,
+      scale: z.number().int().min(1).max(2048).optional(),
+      grid: z.boolean().default(false),
+      labels: z.boolean().default(false),
+      label_every: z.number().int().min(1).max(2048).default(8),
+    },
+    async (args) => {
+      const { current, buffer } = await readResult(args);
+      const sprite = spriteIn(current.project, args.sprite_id);
+      const output = renderPreview(toRgba(buffer, paletteIn(current.project, sprite.paletteId)), {
+        ...(args.scale === undefined ? {} : { scale: args.scale }),
+        grid: args.grid,
+        labels: args.labels,
+        labelEvery: args.label_every,
+        originX: args.region?.x ?? 0,
+        originY: args.region?.y ?? 0,
+      });
+      const bytes = encodePng(output.image);
+      if (bytes.length > MAX_EXPORT_BYTES)
+        throw new Error("Preview exceeds 256 KiB; use a smaller region or scale");
+      return result(
+        {
+          ...readMeta(args, current),
+          width: output.image.width,
+          height: output.image.height,
+          scale: output.scale,
+          content_rect: output.contentRect,
+        },
+        [{ type: "image", mimeType: "image/png", data: Buffer.from(bytes).toString("base64") }],
+      );
+    },
+    true,
+  );
+  register(
+    "get_bounding_box",
+    "Return positive-alpha/nonzero-index bounds, or null for an empty canvas.",
+    regionFields,
+    async (args) => {
+      const { current, buffer } = await readResult(args);
+      return result({ ...readMeta(args, current), bounds: boundingBox(buffer) });
+    },
+    true,
+  );
+  register(
+    "count_colors",
+    "Count exact stored colors/indices, including transparent values; at most 4096 distinct colors.",
+    regionFields,
+    async (args) => {
+      const { current, buffer } = await readResult(args);
+      return result({
+        ...readMeta(args, current),
+        colors: colorCounts(buffer).map((entry) => ({ ...entry, color: wireColor(entry.color) })),
+      });
+    },
+    true,
+  );
+  const limit = z.number().int().min(1).max(4096).default(4096);
+  register(
+    "find_color",
+    "Count exact matching pixels and list up to limit coordinates, relative to the requested region.",
+    { ...regionFields, color, limit },
+    async (args) => {
+      const { current, buffer } = await readResult(args);
+      const sprite = spriteIn(current.project, args.sprite_id);
+      const converted = pixelColor(
+        current.project,
+        { ...sprite, colorMode: buffer.colorMode },
+        args.color,
+      );
+      return result({ ...readMeta(args, current), ...findColor(buffer, converted, args.limit) });
+    },
+    true,
+  );
+  register(
+    "check_symmetry",
+    "Count pixels differing from their reflected partners; x reflects x, y reflects y. Both sides count; locations are relative to the requested region.",
+    { ...regionFields, axis: z.enum(["x", "y"]), limit },
+    async (args) => {
+      const { current, buffer } = await readResult(args);
+      return result({
+        ...readMeta(args, current),
+        ...symmetryMismatches(buffer, args.axis, args.limit),
+      });
+    },
+    true,
+  );
+  const comparison = z.strictObject({
+    layer: id.optional(),
+    frame: index.default(0),
+    region: visionRegion.optional(),
+  });
+  register(
+    "diff_regions",
+    "Compare exact bytes in two current frame/layer regions. Modes and dimensions must match; locations are relative to the compared regions.",
+    { ...spriteFields, before: comparison, after: comparison, limit },
+    async (args) => {
+      const current = await view(args.project_id);
+      const before = visionBuffer(current.project, { ...args.before, sprite_id: args.sprite_id });
+      const after = visionBuffer(current.project, { ...args.after, sprite_id: args.sprite_id });
+      return result({ ...readMeta(args, current), ...diffBuffers(before, after, args.limit) });
+    },
+    true,
+  );
+  register(
+    "get_changes_since",
+    "Read committed user/AI/Undo/Redo revision summaries from the newest 128 revisions. Expired/future revisions require resync. Structural changes require full inspection; staged edits are excluded.",
+    { ...projectFields, revision: index },
+    async (args) => {
+      const output = await client.json(`${projectPath(args.project_id)}/changes`, {
+        revision: args.revision,
+      });
+      const parsed = z
+        .object({
+          projectId: id,
+          fromRevision: index,
+          revision: index,
+          changes: z.array(z.unknown()).max(128),
+        })
+        .parse(output);
+      return result({
+        project_id: args.project_id,
+        from_revision: parsed.fromRevision,
+        revision: parsed.revision,
+        changes: parsed.changes,
+        changed: false,
+        pending: false,
+      });
+    },
+    true,
+  );
+  register(
+    "render_filmstrip",
+    "Return a labeled horizontal PNG filmstrip, using integer scale and a 1024-pixel side cap. Up to 32 frames; reduce frames or request smaller artwork when scale one cannot fit.",
+    {
+      ...spriteFields,
+      frames: z.array(index).min(1).max(32),
+      scale: z.number().int().min(1).max(2048).optional(),
+    },
+    async (args) => {
+      const current = await view(args.project_id);
+      const sprite = spriteIn(current.project, args.sprite_id);
+      if (args.frames.length * (sprite.width + 1) - 1 > 1024 || sprite.height + 12 > 1024)
+        throw new Error(
+          "Filmstrip exceeds 1024 pixels at scale one; request fewer frames or smaller artwork",
+        );
+      const output = renderFilmstrip(
+        args.frames.map((frame) => ({
+          frame,
+          image: toRgba(visionBuffer(current.project, { sprite_id: args.sprite_id, frame })),
+        })),
+        args.scale === undefined ? undefined : { scale: args.scale },
+      );
+      const bytes = encodePng(output.image);
+      if (bytes.length > MAX_EXPORT_BYTES)
+        throw new Error("Filmstrip exceeds 256 KiB; reduce frames or scale");
+      return result(
+        {
+          ...readMeta(args, current),
+          width: output.image.width,
+          height: output.image.height,
+          scale: output.scale,
+          frames: output.frames,
+        },
+        [{ type: "image", mimeType: "image/png", data: Buffer.from(bytes).toString("base64") }],
+      );
+    },
+    true,
   );
   const exportFields = {
     scale: z.number().int().min(1).max(2048).optional(),

@@ -8,7 +8,7 @@ updated: 2026-12-08
 
 ## Scope and source of truth
 
-Follow root `AGENTS.md`, [[HANDOFF]], [[TASKS]], and the active section of [[PROMPT_PACK]]. One prompt is authorized at a time; the user must explicitly advance to the next. Document a new decision before replacing an accepted one in [[DECISIONS]].
+Follow root `AGENTS.md`, [[HANDOFF]], [[TASKS]], and the active section of [[PROMPT_PACK]]. Complete one prompt before advancing within the user's authorization; D-054 authorizes P19–P24 in order, with verification, review and publication after each. Outside that authorization, the user must explicitly advance. Document a new decision before replacing an accepted one in [[DECISIONS]].
 
 The current name is Dottery and packages use `@dottery/*`. The preserved prompt pack and historical records use PixelForge; apply D-019's naming map when executing later prompts, including planned `.dottery` files and the `dottery` CLI.
 
@@ -46,6 +46,8 @@ P3 raster functions are organized behind `packages/core/src/raster/index.ts`; th
 P4 commands/history use `packages/core/src/commands/index.ts`, also without changing package-root exports. Use plain `{type,params}` JSON descriptors or the frozen runtime objects returned by `createCommand`/registry factories; nested Batch children are descriptors. Omit optional JSON members rather than passing `undefined`. Existing image-cel targets use cel-local coordinates; source buffers use `serializeBuffer`. All layers sharing edited bytes and their ancestors must be unlocked. History callers supply explicit stroke merge keys and transaction labels, and must not mutate project state behind history. Generic structural patch paths refer to serialized snapshot JSON, not runtime typed arrays. See D-020/D-021 and [[ARCHITECTURE]] for locks, conflicts, identity guarantees, transactions, and retained-byte accounting.
 
 ## Documentation and commits
+
+P19 headless vision owns text/measurement/rendering math under `@dottery/core/vision`. Explicit image-layer vision reads are raw cel-local; omitted-layer and group/tilemap reads are sprite-space composites. Preserve hidden transparent RGB and duplicate indexed entries in text; transparent text writes clear through SetPixels. Read tools may inspect pending batch state; revision journal reads only committed state. Maintain1024side/4096textpixel/location caps and deterministic bitmap labels, never fractional resampling. Daemon `/changes` shares the existing authenticated project queue and retains128bounded summaries, not snapshots.
 
 P18 MCP uses strict Zod input objects and the official SDK stdio server. Keep stdout protocol-only, diagnostics on stderr, local auth outside the repository, and daemon URLs loopback with redirects disabled. All mutations become core descriptors; begin/end previews use detached core History. Match [[MCP_TOOLS]] names/defaults/caps/examples to registration. Use the SDK client against a temporary real daemon, including the built subprocess; tests compile core/MCP before launching it. Never run competing production builds during those tests. Client configs are examples, not automatic global settings changes.
 

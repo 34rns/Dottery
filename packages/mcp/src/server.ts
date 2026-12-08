@@ -15,7 +15,7 @@ class DotteryMcpServer extends McpServer {
       { name: "dottery-mcp-server", version: "0.0.0" },
       {
         instructions:
-          "Use explicit project/sprite/layer IDs from Dottery tools. Integer cel-local coordinates only. Edits use shared daemon history; apply_operations batches atomically. Inspect current state before retrying an uncertain edit. Pixel vision tools are not available in P18.",
+          "Use explicit project/sprite/layer IDs from Dottery tools. Integer cel-local edit coordinates only. Inspect get_sprite_info first; verify artwork with render_preview and get_region_text after each major edit. Edits use shared daemon history; apply_operations batches atomically. Inspect current state before retrying an uncertain edit.",
       },
     );
   }

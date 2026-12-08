@@ -1,12 +1,12 @@
 ---
 name: dottery-mcp-tools
-description: P18 stdio MCP tool contract, batching, errors and local client setup
+description: MCP tool contract, exact vision, batching, errors and local client setup
 tags: [dottery, mcp, contract]
 updated: 2026-12-08
 ---
 # MCP tools
 
-P18 exposes32tools through the official SDK1.32.2 and strict Zod4schemas. The stdio process bridges to the P17 daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25, not the2026-07-28protocol. P19vision tools and P21registered prompts/resources remain planned.
+P18 provides32tools; P19 adds10vision tools through the official SDK1.32.2 and strict Zod4schemas for42total. Recorded P19 checks pass; publication is pending and [[HANDOFF]] owns acceptance/publication status. The stdio process bridges to the daemon, which owns committed projects/history. SDK1.x uses classic MCP through2025-11-25. P21registered prompts/resources remain planned.
 
 ## README: build and connect
 
@@ -88,13 +88,15 @@ Project `opencode.jsonc`:
 
 V2 uses `mcp.servers`. `protocol: legacy` avoids probing SDK1.x for the newer protocol. Check `opencode mcp list` or `/mcps`; use the client's tool search for actual Code Mode call paths. See [OpenCode configuration](https://opencode.ai/docs/mcp-servers).
 
-The SDK subprocess test exercises this built entry point. Actual Claude Desktop/Claude Code/OpenCode UI connections were not tested; no client-wide configuration is changed by this repository.
+The SDK subprocess test exercises this built entry point. Isolated installed-client checks against published P18 verify Codex0.172.0handshake,32-tool discovery, exact4×4drawing/PNG, invalid-input recovery and Undo/Redo through its native app-server API. OpenCode2.4.3runtime MCP API and CLI verify connection and32-tool discovery; direct calls and automatic project-config startup remain unverified. Actual desktop GUI connections were not tested. No client-wide configuration was changed; no model generation was required. See [[TESTING]].
+
+The repaired P19 candidate also passes installed Codex42-tool discovery and all10new vision calls, including text replacement with one-step Undo. Installed OpenCode runtime registration and CLI verify connection and42-tool discovery; direct calls and automatic project-config startup remain unverified. These checks use temporary isolated clients and no model generation or global configuration changes. See [[TESTING]].
 
 ## Shared contract
 
 All input objects reject extra fields. `P` means required `project_id`; `S` adds `sprite_id`; `L` adds exact layer ID `layer` (not its name); `F` adds zero-based integer `frame`. IDs are nonblank1–128characters; names/labels are nonblank1–256characters. `?` means optional. Examples below are arguments to `Client.callTool({name:"dottery_<tool>",arguments:...})`; substitute actual discovery IDs.
 
-Coordinates are **cel-local integers**, top-left origin, x right/y down, bounded±1,000,000. Cel offsets map into sprite coordinates. Positive rectangle extents count pixels (1..8192) and clip at the addressed cel. Lines use Bresenham; ellipses use core midpoint rasterization. No antialiasing is introduced. Core work bounds still apply.
+Edit coordinates are **cel-local integers**, top-left origin, x right/y down, bounded±1,000,000. Cel offsets map into sprite coordinates; vision read coordinates follow the separate contract below. Drawing rectangle extents count pixels (1..8192) and clip at the addressed cel. Lines use Bresenham; ellipses use core midpoint rasterization. No antialiasing is introduced. Core work bounds still apply.
 
 `C` means hex (3/4/6/8digits, optional `#`, omitted alpha255) or integer palette index0..255. RGBA indexes expand exact palette channels, including entry zero. Indexed hex must match an existing exact positive-alpha entry; transparent hex maps to zero. No approximate color matching or implicit palette edit. All shared-cel/ancestor locks retain core semantics.
 
@@ -144,10 +146,30 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 | `dottery_export_png` | P,S; `options?:ExportOptions` | `{"project_id":"p","sprite_id":"s","options":{"frames":[0],"scale":2}}` | Multiple frames, size/work/open batch/concurrent revision; MCP PNG image. |
 | `dottery_export_spritesheet` | P,S; `options?:SheetOptions` | `{"project_id":"p","sprite_id":"s","options":{"layout":"grid","columns":2}}` | Grid without columns, invalid selection/size; PNG image and actual Aseprite JSON metadata. |
 | `dottery_export_gif` | P,S; `options?:GifOptions` | `{"project_id":"p","sprite_id":"s","options":{"repeat":1}}` | Invalid selection/repeat/size; embedded `image/gif` resource blob. Binary alpha/quantization/centisecond timing apply. |
+| `dottery_get_region_text` | P,S; `layer?,frame?:integer>=0=0,x,y:integer0..2047,width,height:integer1..2048` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"x":0,"y":0,"width":8,"height":8}` | At most4096pixels; returns rows, legend, color_mode, region and pending state. Region must be inside the addressed canvas. |
+| `dottery_draw_from_text` | P,S,L,F; `x,y`, `rows:string[]` (1..2048; each1..8192UTF-16units), `legend:record<string,C>` (at most257entries) | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"x":0,"y":0,"rows":["RR",".R"],"legend":{"R":"#f00",".":"#0000"}}` | Nonrectangular/unknown/unsafe/multiple-code-point symbols, invalid color, decoded width>2048or total>4096pixels reject. Transparent symbols clear. One undo step. |
+| `dottery_render_preview` | P,S; `layer?,frame?:integer>=0=0,region?:VisionRegion,scale?:integer1..2048,grid?,labels?:boolean=false,label_every?:integer1..2048=8` | `{"project_id":"p","sprite_id":"s","scale":8,"grid":true,"labels":true}` | PNG image plus actual width,height,scale,content_rect;1024side/256KiBbinary caps. Explicit scale reduces to fit; omitted scale chooses up to16. |
+| `dottery_get_bounding_box` | P,S; `layer?,frame?:integer>=0=0,region?:VisionRegion` | `{"project_id":"p","sprite_id":"s","layer":"l"}` | Positive-alpha/nonzero-index bounds, or null. Coordinates relative to region. |
+| `dottery_count_colors` | Same read parameters | `{"project_id":"p","sprite_id":"s","layer":"l"}` | Exact first-seen `{color,count}` entries including transparent values; at most4096distinct values. |
+| `dottery_find_color` | Read parameters; `color:C,limit?:integer1..4096=4096` | `{"project_id":"p","sprite_id":"s","layer":"l","color":"#f00","limit":32}` | Exact count, points and truncated; point coordinates relative to region. Composite index input expands palette RGBA. |
+| `dottery_check_symmetry` | Read parameters; `axis:"x"\|"y",limit?:integer1..4096=4096` | `{"project_id":"p","sprite_id":"s","axis":"x"}` | Reflect x or y about the requested region's center (whole addressed canvas when omitted). Counts every mismatched pixel, including both sides. Exact byte equality. |
+| `dottery_diff_regions` | P,S; `before,after:{layer?,frame?:integer>=0=0,region?:VisionRegion}`, `limit?:integer1..4096=4096` | `{"project_id":"p","sprite_id":"s","before":{"frame":0},"after":{"frame":1}}` | Compare current regions; modes/dimensions must match. Returns exact count, region-relative bounded points and truncated. |
+| `dottery_get_changes_since` | P; `revision:integer>=0` | `{"project_id":"p","revision":4}` | Committed journal summaries from the newest128revisions, excluding staging. Expired/future cursors reject409with resync hint. |
+| `dottery_render_filmstrip` | P,S; `frames:integer>=0[]` (1..32), `scale?:integer1..2048` | `{"project_id":"p","sprite_id":"s","frames":[0,1,2],"scale":4}` | PNG with numeric frame labels and frame placements. Horizontal1pxgaps,12pxtop margin;1024side/256KiBbinary caps. |
 
 `ExportOptions` is strict with optional `scale:integer1..2048`, `frames:integer>=0[]` (1..512), `layerIds:ID[]` (0..4096), `tag:name`, `trim:boolean`, `padding:integer0..4096`, `extrusion:integer0..4096`. Defaults: scale1, all frames or tag cycle, visible layers, no trim/padding/extrusion. Frames/tag are mutually exclusive. Animated sprites therefore need `frames:[F]` for PNG.
 
 `SheetOptions` adds `layout?:horizontal/vertical/grid/packed/by-tag=horizontal`, `columns?:integer1..16384`, `spacing?:integer0..16384=0`, `metadata?:array/hash=array`. `GifOptions` adds `repeat?:integer>=0` (core maximum65536; default tag repeat or0), `alphaThreshold?:integer0..255=127`. Unsupported keys reject.
+
+## Exact vision coordinates and limits
+
+`VisionRegion` is strict `{x,y,width,height}` with x/y0..2047and width/height1..2048; it must fit inside its addressed canvas. Read tools default to frame0. An explicit **image** layer returns raw cel-local storage, including hidden layers, cel offsets outside the sprite, hidden transparent RGB and duplicate palette indices. A missing image cel reads as transparent sprite-sized storage. Omitted layer reads the visible sprite-space composite; explicit group/tilemap reads its isolated sprite-space composite. Missing explicit layers/frames reject. Text writes remain cel-local and preserve existing clipping/locks/shared-buffer semantics.
+
+Text contains one Unicode code point per pixel. `.` represents canonical transparent zero; hidden nonzero RGB with alpha0uses another symbol so raw reads/writes preserve all bytes. Indexed legends contain exact indices; RGBA legends contain exact8digit hex. Read legends allow up to256distinct nonzero values plus zero; reduce a highly varied region rather than silently quantizing. Reuse returned rows and legend directly in draw_from_text on a matching color-mode target.
+
+Preview grid gutters and numeric bitmap labels sit outside art pixel blocks; no document pixel is overwritten or antialiased. Output uses integer replication. Actual geometry is in content_rect/scale; source coordinates label the requested region's origin. Crowded preview axis labels are skipped. A source that cannot fit at scale1rejects with smaller-region guidance rather than downsampling. Filmstrip slots reserve numeric label width independently of artwork, with1pxbetween slots; every frame remains labeled and returned rectangles describe exact artwork placement. If aggregate labels cannot fit, request fewer frames. All reads retain revision/history. Text, image and measurement reads show staged writes when a batch is open; get_changes_since always reads committed state with pending:false.
+
+Journal entries are `{revision,origin,structural,targets,truncated}`. Pixel targets contain core camelCase spriteId/layerId/frameIndex and cel-local bounds, including every linked placement up to64targets. Structural changes require complete reinspection; truncated targets also require broader inspection. No old pixel payloads or snapshots are retained in the journal. It resets when the daemon reopens a project. Large replies still use the1MiBcomplete-result cap; use a newer revision to narrow a long interval.
 
 ## Batching and concurrency
 
@@ -172,6 +194,6 @@ Every MCP command submission, including committed batches, submits the snapshot'
 
 `pnpm test packages/mcp/src --maxWorkers=4` covers strict schemas, literal RGBA/indexed drawing goldens, tool families, batching/undo/stale revisions, and the official SDK client with a real temporary daemon. The subprocess test builds the actual entry point, opens a native file, draws/batches/undoes, decodes literal PNG pixels, checks token absence and closes cleanly. Tests use temporary auth/native files, not live user credentials.
 
-P19adds capped previews/ASCII/diffs/measurements/filmstrips; P20higher-level helpers; P21playbooks/prompts/resources. They are not P18capabilities.
+P19adds capped previews/text/diffs/measurements/filmstrips; its verification is recorded separately from P18. P20higher-level helpers and P21playbooks/prompts/resources remain planned.
 
-Related: [[AI_PLAYBOOK]], [[ARCHITECTURE]], [[DECISIONS]], [[TESTING]], [[HANDOFF]].
+Related: [[AI_PLAYBOOK]], [[ARCHITECTURE]], [[DECISIONS]], [[TESTING]], [[HANDOFF]], [[2026-12-08-p18-mcp-core-tools]], [[2026-12-08-p19-vision-tools]].

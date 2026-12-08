@@ -6,6 +6,25 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: P19 review repairs and installed-client acceptance verified
+
+- One whole-source review found two material P19 gaps; main reproduced both failing before repairing cropped isolated group reads and mandatory narrow-filmstrip labels. D-055/KI-052/KI-053 record behavior. No source finding deferred; no independent postrepair reacceptance claimed.
+- Final1953unit/89files,lint288,nativealltypechecks,fivebuilds,32doc/34path/42tool/44leaf/10visionexport checks PASS. Two repaired-source Chromium live-sync cases PASS. Main748.67kBwarning remains.
+- Actual installed Codex0.172.0discovers42tools and verifies all10new vision calls, exact PNG/text/measurements/journal and one-step text Undo; OpenCode2.4.3connects and discovers42tools. Hosts exit0and test daemons close. Initial Codex test-home startup error repaired before successful rerun. No model generation/global configuration changes; direct OpenCode calls/desktopGUIs/hardware/heap/deadline expiry remain unverified.
+- Final bounded documentation audit, reviewed staging/commit/publication and exactSHA/clean-boundary check are next, then authorized P20.
+
+## 2026-12-08: P19 resumed and integrated verification passes
+
+- Resumed the named P19 parent and recovered the prior user's explicit P19–P24 authorization. The older parent was still writing; interrupted it and recovered both completed bounded implementers without duplicating their changes. Installed P18 Codex calls and OpenCode catalog results were recovered and documented.
+- Startup tests correctly failed9suites on the then-missing vision module. After workers finished,97focused core/daemon/MCP cases pass. Added actual built-stdio text, exact PNG grid/label pixels and journal assertions; final1951tests/89files,lint288,nativefulltypecheck,fivebuilds and built42tool/44leaf/10visionexports/32doc/31path scans PASS.
+- One whole-source review and isolated installed P19 clients/two live-sync browser cases are active. No P19 publication or completion claimed yet. Bundle748.59kBwarning and disclosed GUI/direct OpenCode execution/hardware/heap limits remain.
+
+## 2026-12-08: Resumed remaining-prompt authorization; P19 active
+
+- Recovered the referenced session's later instruction to test actual installed OpenCode/Codex clients and finish P19–P24, verifying/reviewing/publishing each before advancement. Older P19 stop notes are superseded by this explicit instruction.
+- Reverified P18 receipt028b812 exact local/remote/GitHub SHA and clean tree; startup1870tests/84files PASS. Created p19/vision-tools and recorded D-054/P19 plan, agent parity, handoff and task status.
+- Four new MCP vision cases observed expected missing-tool failures before implementation. Core vision and daemon revision summaries are delegated with disjoint ownership; parent integrates MCP and verification. P19 is not yet verified or published.
+
 ## 2026-12-08: P18 publication verified; P19 awaits advancement
 
 - Reviewed30filecandidate committed `716b6728202566e64d2bb56b917041686de56f83`, fast-forwarded main and pushed. Exact local/remote/GitHub Git-ref equality and clean publication boundary verified. All30staged hashes matched the reviewed candidate.

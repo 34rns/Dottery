@@ -264,4 +264,12 @@ Accepted on2026-12-08 after P18 review, superseding D-052's baseline-check-only 
 
 SDK validation precedes tool callbacks and can emit megabyte-scale errors. A small McpServer subclass bounds outgoing tool errors through the public Transport send method, preserving SDK registration/validation/framing/lifecycle. Errors include AI origin, a512character message and recovery hint. No private SDK state or custom dispatcher is used. Main reproduced both concurrency interleavings and oversized validation output before repair; focused cases pass afterward. [[TESTING]] owns final evidence.
 
+## D-054: P19 exact vision and recovered multi-prompt authorization
+
+Accepted on2026-12-08. The resumed user's later instruction authorizes completing P19–P24 in order, verifying/reviewing/publishing each before advancing; it supersedes the older P19 gate in D-052 and the handoff. P19 uses owned headless pixel helpers, existing compositor/SetPixels/History, capped integer previews and exact text legends. Explicit image-layer reads are cel-local/raw; omitted-layer reads are sprite-space composites. Preserve duplicate indexed entries and hidden transparent RGBA in text round trips. The daemon retains128bounded change summaries; expired requests require resync. [[2026-12-08-p19-vision-tools]] defines implementation and verification.
+
+## D-055: P19 cropped isolated reads and mandatory filmstrip labels
+
+Accepted on2026-12-08 after the P19 source review. Extend existing compositeLayers options with an optional validated region, applying it to the isolated render plan before work/allocation guards. This preserves full-canvas callers and avoids rejecting tiny group reads on sparse2048sprites. Filmstrip slots reserve the larger of integer-scaled art width and bitmap frame-label width; returned frame rectangles still describe artwork exactly. Every filmstrip frame has a readable numeric label, including at scale1. Aggregate slot width and12pxheader remain within1024sides; reject when even scale1cannot fit. Main reproduced both gaps before repairs; [[TESTING]] records verification.
+
 Related: [[ARCHITECTURE]], [[CONVENTIONS]], [[TASKS]], [[HANDOFF]].

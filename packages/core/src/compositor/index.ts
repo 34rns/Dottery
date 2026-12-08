@@ -34,12 +34,15 @@ const optionsSchema = z.strictObject({
   palette: paletteSchema.optional(),
   onionSkin: onionSchema.optional(),
 });
-const layerOptionsSchema = z.strictObject({ palette: paletteSchema.optional() });
 const rectSchema = z.strictObject({
   x: z.number().int().min(0),
   y: z.number().int().min(0),
   width: z.number().int().min(1).max(2048),
   height: z.number().int().min(1).max(2048),
+});
+const layerOptionsSchema = z.strictObject({
+  palette: paletteSchema.optional(),
+  region: rectSchema.optional(),
 });
 
 export type CompositeOptions = z.infer<typeof optionsSchema>;
@@ -520,7 +523,7 @@ export class Compositor {
     sprite: Sprite,
     frameIndex: number,
     layerIds: readonly string[],
-    options?: { palette?: Palette },
+    options?: { palette?: Palette; region?: CompositeRect },
   ): RgbaBuffer {
     if (options !== undefined) {
       plainOptions(options);
@@ -528,7 +531,15 @@ export class Compositor {
     }
     z.array(idSchema).parse(layerIds);
     const compositor = new Compositor();
-    return compositor.render(compositor.prepare(sprite, frameIndex, options, layerIds));
+    return compositor.render(
+      compositor.prepare(
+        sprite,
+        frameIndex,
+        options?.palette === undefined ? undefined : { palette: options.palette },
+        layerIds,
+        options?.region,
+      ),
+    );
   }
 }
 
@@ -544,7 +555,7 @@ export function compositeLayers(
   sprite: Sprite,
   frameIndex: number,
   layerIds: readonly string[],
-  options?: { palette?: Palette },
+  options?: { palette?: Palette; region?: CompositeRect },
 ): RgbaBuffer {
   return Compositor.compositeLayers(sprite, frameIndex, layerIds, options);
 }

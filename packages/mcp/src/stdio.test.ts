@@ -125,6 +125,45 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
       origin: "ai:stdio-test",
       history: { undoCount: 1 },
     });
+    const text = await client.callTool({
+      name: "dottery_get_region_text",
+      arguments: { ...target, x: 0, y: 0, width: 3, height: 3 },
+    });
+    expect(text.structuredContent).toMatchObject({
+      revision: 1,
+      rows: ["A..", ".A.", "..A"],
+      legend: { ".": "#00000000", A: "#ff0000ff" },
+    });
+    const preview = await client.callTool({
+      name: "dottery_render_preview",
+      arguments: { ...target, scale: 2, grid: true, labels: true },
+    });
+    expect(preview.structuredContent).toMatchObject({
+      revision: 1,
+      width: 32,
+      height: 20,
+      scale: 2,
+      content_rect: { x: 24, y: 12, width: 8, height: 8 },
+    });
+    const previewImage = (preview.content as { type: string; data?: string }[]).find(
+      (item) => item.type === "image",
+    );
+    if (!previewImage?.data) throw new Error("Preview did not return PNG data");
+    const previewPixels = decodePng(Buffer.from(previewImage.data, "base64"));
+    const at = (x: number, y: number) =>
+      Array.from(previewPixels.data.slice((y * 32 + x) * 4, (y * 32 + x + 1) * 4));
+    expect(at(24, 12)).toEqual([255, 0, 0, 255]);
+    expect(at(26, 12)).toEqual([128, 128, 128, 255]);
+    expect(at(27, 15)).toEqual([255, 0, 0, 255]);
+    expect(at(24, 3)).toEqual([0, 0, 0, 255]);
+    const changes = await client.callTool({
+      name: "dottery_get_changes_since",
+      arguments: { project_id: "project", revision: 0 },
+    });
+    expect(changes.structuredContent).toMatchObject({
+      revision: 1,
+      changes: [{ revision: 1, origin: "ai:stdio-test", structural: false }],
+    });
     const exported = await client.callTool({
       name: "dottery_export_png",
       arguments: { project_id: "project", sprite_id: "sprite", options: { frames: [0] } },
@@ -147,7 +186,9 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
     const restored = deserializeProject(state.snapshot).sprites[0]?.cels[0]?.buffer;
     if (!restored) throw new Error("Missing restored cel");
     expect(Array.from(restored.data)).toEqual(Array(36).fill(0));
-    expect(JSON.stringify([opened, edited, exported, stderr])).not.toContain(daemon.token);
+    expect(
+      JSON.stringify([opened, edited, text, preview, changes, exported, stderr]),
+    ).not.toContain(daemon.token);
     expect(errors).toEqual([]);
   } finally {
     await client.close();

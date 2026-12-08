@@ -1,12 +1,12 @@
 ---
 name: dottery-ai-playbook
-description: Planned AI drawing workflow and verification principles
+description: Draft AI drawing workflow and verification principles
 tags: [dottery, ai, pixel-art]
-updated: 2026-12-06
+updated: 2026-12-08
 ---
 # AI playbook
 
-This is the initial workflow design. Tool names below are **planned for P18-P21**, not callable at P0. [[MCP_TOOLS]] tracks the implementation contract; P21 expands and exposes this playbook through the server.
+This remains a draft workflow. P18 drawing/batching tools and P19 vision tools are implemented; [[MCP_TOOLS]] owns their current contract and [[HANDOFF]] owns verification/publication status. P20 higher-level helpers and P21 playbook expansion and registered MCP prompts/resources remain planned.
 
 ## Before drawing
 

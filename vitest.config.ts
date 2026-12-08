@@ -4,6 +4,9 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "@dottery/core/vision": fileURLToPath(
+        new URL("./packages/core/src/vision/index.ts", import.meta.url),
+      ),
       "@dottery/daemon/protocol": fileURLToPath(
         new URL("./packages/daemon/src/protocol.ts", import.meta.url),
       ),

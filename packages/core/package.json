@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./vision": {
+      "types": "./dist/vision/index.d.ts",
+      "import": "./dist/vision/index.js"
+    },
     "./tilemap": {
       "types": "./dist/tilemap/index.d.ts",
       "import": "./dist/tilemap/index.js"

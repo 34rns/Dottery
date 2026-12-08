@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # Tasks
 
-P0 is the documentation bootstrap. Complete and verify one task before moving on; **wait for the user's explicit instruction before starting the next prompt**. Full acceptance requirements live in [[PROMPT_PACK]]. Empty owner cells mean unassigned.
+P0 is the documentation bootstrap. Complete and verify one task before moving on within the user's explicit authorization. D-054 authorizes P19–P24 in order, with verification, review and publication after each; outside that authorization, wait for the user to advance. Full acceptance requirements live in [[PROMPT_PACK]]. Empty owner cells mean unassigned.
 
 ## Bootstrap
 
@@ -34,7 +34,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 | [x] | P16 | Shortcuts, autosave, performance | | Add remappable shortcuts, crash recovery, dirty updates, and measured benchmarks. |
 | [x] | P17 | Daemon and live sync | | Implement localhost project ownership, HTTP/WebSocket commands, revisions, and resync. |
 | [x] | P18 | MCP server core tools | | Implement validated stdio tools, batching, SDK integration, and real client setup. |
-| [ ] | P19 | AI vision loop tools | | Add capped previews, ASCII round trips, diffs, measurements, and filmstrips. |
+| [ ] | P19 | AI vision loop tools | | Active: capped previews, exact text round trips, diffs, measurements, filmstrips and revision summaries. |
 | [ ] | P20 | AI high-level helpers | | Compose deterministic drawing/animation/import/template helpers as single undo steps. |
 | [ ] | P21 | AI playbook and MCP prompts | | Finalize the drawing guide and expose MCP prompts/resources and instructions. |
 | [ ] | P22 | Test hardening and e2e | | Add properties/fuzzing, complete manual/AI flows, coverage, and GitHub Actions CI. |
@@ -43,6 +43,6 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-P18code `716b6728202566e64d2bb56b917041686de56f83` is reviewed/verified/published with exact local/remote/GitHub SHA equality and a clean publication boundary. All30staged blobs matched the reviewed candidate. Final1870unit/84files,lint278,native typechecks/fivebuilds/frozeninstall and built probes pass. [[HANDOFF]] owns this status-only follow-up. P19 is unstarted and awaits explicit advancement. No package release or hosted deployment.
+P18 code `716b6728202566e64d2bb56b917041686de56f83` and receipt `028b812` are reviewed/verified/published with exact local/remote/GitHub SHA equality. Startup1870tests/84files pass. The resumed session's later user instruction explicitly authorizes P19–P24 sequentially, with testing/review/publication after each. P19 is active; [[HANDOFF]] owns current state. No package release or hosted deployment is claimed.
 
 Related: [[HANDOFF]], [[SESSION_LOG]], [[KNOWN_ISSUES]].

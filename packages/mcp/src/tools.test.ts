@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   createCel,
   createIndexedBuffer,
+  createLayer,
   createPalette,
   createProject,
   createRgbaBuffer,
@@ -11,6 +12,7 @@ import {
   deserializeProject,
   serializeProject,
 } from "@dottery/core";
+import { decodePng } from "@dottery/core/formats";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -98,7 +100,7 @@ async function rows() {
 }
 test("discovers strict tools, reports sprite structure and compact AI origin", async () => {
   const { tools } = await client.listTools();
-  expect(tools.length).toBe(32);
+  expect(tools.length).toBe(42);
   expect(tools.every((tool) => tool.inputSchema.additionalProperties === false)).toBe(true);
   const info = await call("get_sprite_info", scope);
   expect(info).toMatchObject({
@@ -427,4 +429,248 @@ test("end_batch rejects an edit arriving after its final snapshot check", async 
   expect((await snapshot()).revision).toBe(1);
   expect(await rows()).toEqual(Array(6).fill("......"));
   await expect(call("end_batch", { project_id: "p" })).rejects.toThrow(/batch/i);
+});
+
+test("vision text writes preserve exact alpha, transparent clearing, staged reads and one Undo", async () => {
+  await call("begin_batch", { project_id: "p", label: "Text pass" });
+  await call("draw_from_text", {
+    ...target,
+    x: 1,
+    y: 2,
+    rows: ["RR.", ".G."],
+    legend: { R: "#ff000080", G: "#00ff00ff", ".": "#00000000" },
+  });
+  const read = await call("get_region_text", { ...target, x: 1, y: 2, width: 3, height: 2 });
+  expect(read).toMatchObject({ pending: true, revision: 0, changed: false });
+  const legend = read.legend as Record<string, string>;
+  expect((read.rows as string[]).map((row) => Array.from(row, (symbol) => legend[symbol]))).toEqual(
+    [
+      ["#ff000080", "#ff000080", "#00000000"],
+      ["#00000000", "#00ff00ff", "#00000000"],
+    ],
+  );
+  expect((await snapshot()).revision).toBe(0);
+  await call("end_batch", { project_id: "p" });
+  expect(await rows()).toEqual(["......", "......", ".##...", "..#...", "......", "......"]);
+  expect((await snapshot()).history.undoCount).toBe(1);
+  await call("undo", { project_id: "p" });
+  expect(await rows()).toEqual(Array(6).fill("......"));
+});
+
+test("indexed text preserves duplicate palette indices and rejects invalid text without edits", async () => {
+  await call("add_color", { project_id: "p", palette_id: "pal", color: "#f00" });
+  const indexed = { ...scope, sprite_id: "i", layer: "il", frame: 0 };
+  await call("draw_from_text", {
+    ...indexed,
+    x: 0,
+    y: 0,
+    rows: ["AB."],
+    legend: { A: 1, B: 3, ".": 0 },
+  });
+  const read = await call("get_region_text", { ...indexed, x: 0, y: 0, width: 3, height: 1 });
+  const legend = read.legend as Record<string, number>;
+  expect(Array.from((read.rows as string[])[0] ?? "", (symbol) => legend[symbol])).toEqual([
+    1, 3, 0,
+  ]);
+  const before = await snapshot();
+  for (const args of [
+    { rows: ["AB", "A"], legend: { A: 1, B: 3 } },
+    { rows: ["?"], legend: { A: 1 } },
+    { rows: ["A"], legend: { A: 99 } },
+    { rows: ["A"], legend: { AA: 1, A: 1 } },
+  ])
+    await expect(call("draw_from_text", { ...indexed, x: 0, y: 0, ...args })).rejects.toThrow();
+  expect((await snapshot()).snapshot).toBe(before.snapshot);
+  expect((await snapshot()).revision).toBe(before.revision);
+});
+
+test("vision measurements, exact frame diffs and revision journal include shared undo", async () => {
+  await call("draw_from_text", {
+    ...target,
+    x: 1,
+    y: 2,
+    rows: ["XX", "X."],
+    legend: { X: "#f00", ".": "#0000" },
+  });
+  expect(await call("get_bounding_box", target)).toMatchObject({
+    bounds: { x: 1, y: 2, width: 2, height: 2 },
+  });
+  expect(await call("find_color", { ...target, color: "#f00", limit: 2 })).toMatchObject({
+    count: 3,
+    points: [
+      { x: 1, y: 2 },
+      { x: 2, y: 2 },
+    ],
+    truncated: true,
+  });
+  expect(await call("count_colors", target)).toMatchObject({
+    colors: [
+      { color: "#00000000", count: 33 },
+      { color: "#ff0000ff", count: 3 },
+    ],
+  });
+  expect(await call("check_symmetry", { ...target, axis: "x" })).toMatchObject({
+    count: 6,
+    truncated: false,
+  });
+  await call("add_frame", scope);
+  expect(
+    await call("diff_regions", {
+      ...scope,
+      before: { layer: "l", frame: 0 },
+      after: { layer: "l", frame: 1 },
+    }),
+  ).toMatchObject({ count: 3 });
+  const changes = await call("get_changes_since", { project_id: "p", revision: 0 });
+  expect(changes).toMatchObject({
+    revision: 2,
+    changes: [
+      { revision: 1, origin: "ai:test" },
+      { revision: 2, structural: true },
+    ],
+  });
+  await call("undo", { project_id: "p" });
+  expect(await call("get_changes_since", { project_id: "p", revision: 2 })).toMatchObject({
+    revision: 3,
+    changes: [{ revision: 3, origin: "ai:test" }],
+  });
+});
+
+test("vision previews return exact capped PNG pixels and labeled filmstrip placement", async () => {
+  await call("draw_from_text", {
+    ...target,
+    x: 0,
+    y: 0,
+    rows: ["R.", ".G"],
+    legend: { R: "#f00", G: "#0f0", ".": "#0000" },
+  });
+  const preview = await client.callTool({
+    name: "dottery_render_preview",
+    arguments: {
+      ...target,
+      region: { x: 0, y: 0, width: 2, height: 2 },
+      scale: 2,
+      grid: false,
+      labels: false,
+    },
+  });
+  expect(preview.isError).not.toBe(true);
+  const image = (preview.content as { type: string; data?: string }[]).find(
+    (item) => item.type === "image",
+  );
+  expect(image?.data).toBeDefined();
+  const png = decodePng(Buffer.from(image?.data ?? "", "base64"));
+  expect([png.width, png.height]).toEqual([4, 4]);
+  expect(Array.from(png.data.slice(0, 8))).toEqual([255, 0, 0, 255, 255, 0, 0, 255]);
+  expect(Array.from(png.data.slice(-8))).toEqual([0, 255, 0, 255, 0, 255, 0, 255]);
+  const strip = await call("render_filmstrip", { ...scope, frames: [0], scale: 2 });
+  expect(strip).toMatchObject({ scale: 2, frames: [{ frame: 0, y: 12, width: 12, height: 12 }] });
+  const before = await snapshot();
+  await expect(
+    call("get_region_text", { ...target, x: 0, y: 0, width: 128, height: 128 }),
+  ).rejects.toThrow();
+  await expect(call("render_preview", { ...target, scale: 1.5 })).rejects.toThrow();
+  expect((await snapshot()).snapshot).toBe(before.snapshot);
+  expect((await snapshot()).revision).toBe(before.revision);
+});
+
+test("vision reads distinguish raw cel-local hidden bytes from sprite-space composites", async () => {
+  await call("apply_operations", {
+    project_id: "p",
+    operations: [
+      {
+        type: "SetCel",
+        params: {
+          target: { spriteId: "s", layerId: "l", frameIndex: 0 },
+          x: 2,
+          y: 3,
+          buffer: {
+            colorMode: "rgba",
+            width: 2,
+            height: 1,
+            encoding: "base64",
+            data: Buffer.from([1, 2, 3, 0, 0, 255, 0, 255]).toString("base64"),
+          },
+        },
+      },
+    ],
+  });
+  const raw = await call("get_region_text", { ...target, x: 0, y: 0, width: 2, height: 1 });
+  const decode = (read: Record<string, unknown>) =>
+    (read.rows as string[]).map((row) =>
+      Array.from(row, (symbol) => (read.legend as Record<string, string>)[symbol]),
+    );
+  expect(decode(raw)).toEqual([["#01020300", "#00ff00ff"]]);
+  const visible = await call("get_region_text", {
+    ...scope,
+    frame: 0,
+    x: 2,
+    y: 3,
+    width: 2,
+    height: 1,
+  });
+  expect(decode(visible)).toEqual([["#00000000", "#00ff00ff"]]);
+  await call("draw_from_text", { ...target, x: 0, y: 0, rows: [".."], legend: { ".": "#0000" } });
+  await call("draw_from_text", { ...target, x: 0, y: 0, rows: raw.rows, legend: raw.legend });
+  expect(
+    decode(await call("get_region_text", { ...target, x: 0, y: 0, width: 2, height: 1 })),
+  ).toEqual([["#01020300", "#00ff00ff"]]);
+  const before = await snapshot();
+  await expect(
+    call("get_region_text", { ...target, layer: "gone", x: 0, y: 0, width: 1, height: 1 }),
+  ).rejects.toThrow(/layer/i);
+  await expect(call("get_bounding_box", { ...target, frame: 99 })).rejects.toThrow(/frame/i);
+  await expect(
+    call("diff_regions", {
+      ...scope,
+      before: { layer: "l", region: { x: 0, y: 0, width: 1, height: 1 } },
+      after: { layer: "l" },
+    }),
+  ).rejects.toThrow();
+  expect((await snapshot()).snapshot).toBe(before.snapshot);
+});
+
+test("small isolated group regions do not require rendering a maximum-size canvas", async () => {
+  const project = createProject({
+    id: "large",
+    palettes: [createPalette({ id: "large-pal" })],
+    sprites: [
+      createSprite({
+        id: "large-sprite",
+        width: 2048,
+        height: 2048,
+        paletteId: "large-pal",
+        layers: [
+          createLayer({ id: "group", type: "group" }),
+          createLayer({ id: "a", parentId: "group" }),
+          createLayer({ id: "b", parentId: "group" }),
+        ],
+        cels: ["a", "b"].map((layerId) =>
+          createCel({
+            layerId,
+            frameIndex: 0,
+            buffer: createRgbaBuffer(1, 1, new Uint8ClampedArray([255, 0, 0, 255])),
+          }),
+        ),
+      }),
+    ],
+  });
+  const response = await fetch(`${daemon.url}/api/projects`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${daemon.token}`, "content-type": "application/json" },
+    body: JSON.stringify({ snapshot: serializeProject(project) }),
+  });
+  expect(response.status).toBe(200);
+  expect(
+    await call("get_region_text", {
+      project_id: "large",
+      sprite_id: "large-sprite",
+      layer: "group",
+      frame: 0,
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    }),
+  ).toMatchObject({ revision: 0, rows: ["A"], legend: { A: "#ff0000ff" } });
 });
