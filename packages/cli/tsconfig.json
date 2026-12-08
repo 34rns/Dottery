@@ -5,7 +5,10 @@
     "types": ["node"],
     "paths": {
       "@dottery/core": ["../core/src/index.ts"],
-      "@dottery/core/formats": ["../core/src/formats/index.ts"]
+      "@dottery/core/commands": ["../core/src/commands/index.ts"],
+      "@dottery/core/formats": ["../core/src/formats/index.ts"],
+      "@dottery/daemon/client": ["../daemon/src/client.ts"],
+      "@dottery/daemon": ["../daemon/src/index.ts"]
     }
   },
   "include": ["src", "../core/src/formats/*.d.ts"]

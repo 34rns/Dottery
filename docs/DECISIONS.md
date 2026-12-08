@@ -360,3 +360,9 @@ Sheet discovery runs against the original decoded raster. It returns exact sourc
 ## D-070: Transient Watch playback and shared takeover
 
 Accepted on 2026-12-08 for E7. Preserve one committed patch and Undo label for every AI edit group. Watch metadata travels outside Patch1; the web editor replays a bounded visible composite and can discard it any time in favor of the confirmed pixels. Browser Watch preferences are separate from the project. Takeover pauses AI writes in the live daemon's project queue until an approved editor explicitly resumes; it does not change the project revision or save a persistent lock. See [[ARCHITECTURE]] and [[MCP_TOOLS]].
+
+## D-071: One daemon for headless and Watch
+
+Accepted on 2026-12-08 for E8. The launcher starts the same loopback daemon in either mode. Headless needs no web assets or default browser; Watch serves production assets on a separately authorized loopback origin. Desktop availability or CI chooses the omitted mode. CLI references and Inbox use the same authenticated client and daemon limits as MCP.
+
+`run` expands bounded JSON values and loops into one validated core Batch and uses the existing codecs and exclusive CLI outputs. TypeScript default exports use Node's local module runtime with a five-second loading deadline. Detached mode preserves the input project file, while live mode stages results at the confirmed revision and submits a single conditional command. Live artwork and filesystem outputs cannot share a transaction; after an acknowledged commit, a failed output is reported as a post-commit failure instead of silently retrying the edit.

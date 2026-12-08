@@ -1,0 +1,21 @@
+name: Generate pixel assets
+on: [workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.12.1
+      - run: npm install --global pnpm@12.26.0 --allow-scripts=pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm pack:local
+      - run: npm install --prefix "$RUNNER_TEMP/dottery" --ignore-scripts ./dottery-0.1.0.tgz
+      - run: node "$RUNNER_TEMP/dottery/node_modules/dottery/dist/bin/dottery.mjs" run docs/examples/make-assets.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: dottery-assets
+          path: docs/examples/generated/

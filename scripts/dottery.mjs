@@ -11,6 +11,22 @@ import { runMcp } from "../packages/mcp/dist/stdio.js";
 
 const HOST = "127.0.0.1";
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" };
+const CLI_COMMANDS = ["run", "render", "sheet", "gif", "refs", "inbox", "export", "import"];
+const SERVE_HELP = `Usage: dottery serve [--headless | --watch] [--sample | --project PATH]
+                     [--no-open] [--daemon-port PORT] [--config PATH]
+
+--headless  Start the daemon only.
+--watch     Serve the editor and open the default browser.
+--no-open   Suppress opening the browser in Watch mode.
+
+The serve command is optional. Without a mode flag, CI defaults to headless.
+Elsewhere, Windows and macOS default to Watch; other hosts use Watch when
+DISPLAY or WAYLAND_DISPLAY is set.
+`;
+
+class ServeUsageError extends Error {
+  exitCode = 2;
+}
 
 async function serveWeb() {
   const root = new URL("../web/", import.meta.url);
@@ -44,7 +60,21 @@ async function serveWeb() {
     server.listen(0, HOST, ready);
   });
   host = `${HOST}:${server.address().port}`;
-  return { origin: `http://${host}`, close: () => new Promise((done) => server.close(done)) };
+  return {
+    origin: `http://${host}`,
+    close: () =>
+      new Promise((done) => {
+        server.close(done);
+        server.closeAllConnections();
+      }),
+  };
+}
+
+function hasGui() {
+  const { CI, DISPLAY, WAYLAND_DISPLAY } = process.env;
+  if (CI && CI !== "0" && CI.toLowerCase() !== "false") return false;
+  const desktop = process.platform === "win32" || process.platform === "darwin";
+  return desktop || Boolean(DISPLAY || WAYLAND_DISPLAY);
 }
 
 function openBrowser(url) {
@@ -64,6 +94,9 @@ async function launch(args) {
   const { values } = parseArgs({
     args,
     options: {
+      headless: { type: "boolean" },
+      watch: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
       "no-open": { type: "boolean" },
       "daemon-port": { type: "string", default: "7433" },
       config: { type: "string" },
@@ -71,62 +104,91 @@ async function launch(args) {
       sample: { type: "boolean" },
     },
   });
+  if (values.help) {
+    process.stdout.write(SERVE_HELP);
+    return;
+  }
+  if (values.headless && values.watch)
+    throw new ServeUsageError("Use either --headless or --watch");
   if (values.project !== undefined && values.sample)
-    throw new Error("Use either --project or --sample");
+    throw new ServeUsageError("Use either --project or --sample");
   if (!/^\d{1,5}$/.test(values["daemon-port"]) || Number(values["daemon-port"]) > 65535)
-    throw new Error("--daemon-port must be an integer from 0 to 65535");
-  const web = await serveWeb();
+    throw new ServeUsageError("--daemon-port must be an integer from 0 to 65535");
+
+  const watch = !values.headless && (values.watch || hasGui());
+  const shutdown = new AbortController();
+  const stop = () => shutdown.abort();
+  const stopped = new Promise((done) => {
+    shutdown.signal.addEventListener("abort", done, { once: true });
+  });
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  let web;
   let daemon;
   try {
+    if (watch) web = await serveWeb();
+    if (shutdown.signal.aborted) return;
     daemon = await startDaemon({
       host: HOST,
       port: Number(values["daemon-port"]),
       configPath: values.config,
-      allowedOrigins: [web.origin],
+      allowedOrigins: web ? [web.origin] : [],
       watchInbox: true,
     });
-    const url = new URL(web.origin);
-    url.searchParams.set("daemon", daemon.url);
+    if (shutdown.signal.aborted) return;
     const path = values.sample
       ? fileURLToPath(new URL("../../samples/courier.dottery", import.meta.url))
       : values.project === undefined
         ? undefined
         : resolve(values.project);
+    let projectId;
     if (path !== undefined) {
       const response = await fetch(`${daemon.url}/api/projects/open`, {
         method: "POST",
         redirect: "error",
         headers: { authorization: `Bearer ${daemon.token}`, "content-type": "application/json" },
         body: JSON.stringify({ path }),
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.any([shutdown.signal, AbortSignal.timeout(15000)]),
       });
       const result = await response.json();
       if (!response.ok)
         throw new Error(`Could not open project: ${result.error ?? `HTTP ${response.status}`}`);
-      url.searchParams.set("project", result.projectId);
+      projectId = result.projectId;
     }
-    const stop = () => void Promise.allSettled([web.close(), daemon.close()]);
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
-    process.stdout.write(`Dottery: ${url.href}\n`);
-    if (!values["no-open"]) openBrowser(url.href);
+    if (shutdown.signal.aborted) return;
+    if (web) {
+      const url = new URL(web.origin);
+      url.searchParams.set("daemon", daemon.url);
+      if (projectId !== undefined) url.searchParams.set("project", projectId);
+      process.stdout.write(`Dottery: ${url.href}\n`);
+      if (!values["no-open"]) openBrowser(url.href);
+    } else {
+      process.stdout.write(`Dottery daemon: ${daemon.url}\n`);
+      if (projectId !== undefined) process.stdout.write(`Dottery project: ${projectId}\n`);
+    }
+    await stopped;
   } catch (error) {
-    await Promise.allSettled([web.close(), daemon?.close()]);
-    throw error;
+    if (!shutdown.signal.aborted) throw error;
+  } finally {
+    await Promise.allSettled([web?.close(), daemon?.close()]);
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
   }
 }
 
 const args = process.argv.slice(2);
+const command = args[0];
 try {
-  if (args[0] === "mcp") await runMcp(args.slice(1));
-  else if (args[0] === "--help") {
+  if (command === "mcp") await runMcp(args.slice(1));
+  else if (args.length === 1 && (command === "--help" || command === "-h")) {
     process.stdout.write(
-      "Usage: dottery [--sample | --project PATH] [--no-open] [--daemon-port PORT] [--config PATH]\n       dottery mcp [--config PATH] [--daemon-url URL] [--name NAME]\n",
+      `${SERVE_HELP}\nUsage: dottery mcp [--config PATH] [--daemon-url URL] [--name NAME]\n\n${await runCli(["--help"])}`,
     );
-    process.stdout.write(await runCli(args));
-  } else if (args[0] === "export" || args[0] === "import") process.stdout.write(await runCli(args));
-  else await launch(args);
+  } else if (CLI_COMMANDS.includes(command)) process.stdout.write(await runCli(args));
+  else await launch(command === "serve" ? args.slice(1) : args);
 } catch (error) {
   process.stderr.write(`Dottery: ${error instanceof Error ? error.message : String(error)}\n`);
-  process.exitCode = 1;
+  const parseError = typeof error?.code === "string" && error.code.startsWith("ERR_PARSE_ARGS_");
+  if (Number.isInteger(error?.exitCode) && error.exitCode > 0) process.exitCode = error.exitCode;
+  else process.exitCode = parseError ? 2 : 1;
 }

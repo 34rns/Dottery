@@ -87,21 +87,23 @@ async function writeConfig(path: string, config: DaemonConfig): Promise<void> {
   }
 }
 
+export async function readDaemonConfig(path: string): Promise<DaemonConfig> {
+  const file = await open(path, "r");
+  try {
+    const bytes = Buffer.alloc(MAX_CONFIG_BYTES + 1);
+    const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
+    if (bytesRead > MAX_CONFIG_BYTES) throw new Error("Config exceeds 64 KiB");
+    return configSchema.parse(JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")));
+  } finally {
+    await file.close();
+  }
+}
+
 export async function loadOrCreateConfig(
   path = defaultConfigPath(),
 ): Promise<{ path: string; config: DaemonConfig }> {
   try {
-    const file = await open(path, "r");
-    let config: DaemonConfig;
-    try {
-      const bytes = Buffer.alloc(MAX_CONFIG_BYTES + 1);
-      const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
-      if (bytesRead > MAX_CONFIG_BYTES) throw new Error("Config exceeds 64 KiB");
-      config = configSchema.parse(JSON.parse(bytes.subarray(0, bytesRead).toString("utf8")));
-    } finally {
-      await file.close();
-    }
-    return { path, config };
+    return { path, config: await readDaemonConfig(path) };
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException)?.code !== "ENOENT")
       throw new Error("Invalid daemon config");

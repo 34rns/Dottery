@@ -1,0 +1,32 @@
+{
+  "project": "../../samples/courier.dottery",
+  "vars": { "gold": { "r": 255, "g": 214, "b": 145, "a": 255 } },
+  "operations": [
+    {
+      "repeat": {
+        "as": "x",
+        "count": 3,
+        "operations": [
+          {
+            "type": "SetPixels",
+            "params": {
+              "target": { "spriteId": "courier", "layerId": "courier-art", "frameIndex": 0 },
+              "pixels": [{ "x": { "$var": "x" }, "y": 0, "color": { "$var": "gold" } }]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "exports": [
+    {
+      "format": "png",
+      "spriteId": "courier",
+      "frames": [0],
+      "scale": 4,
+      "out": "generated/portrait.png"
+    },
+    { "format": "sheet", "spriteId": "courier", "tag": "Walk", "out": "generated/walk.png" },
+    { "format": "gif", "spriteId": "courier", "tag": "Walk", "out": "generated/walk.gif" }
+  ]
+}

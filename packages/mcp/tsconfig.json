@@ -12,6 +12,7 @@
       "@dottery/core/commands": ["../core/src/commands/index.ts"],
       "@dottery/core/color": ["../core/src/color/index.ts"],
       "@dottery/core/formats": ["../core/src/formats/index.ts"],
+      "@dottery/daemon/client": ["../daemon/src/client.ts"],
       "@dottery/daemon": ["../daemon/src/index.ts"]
     }
   },

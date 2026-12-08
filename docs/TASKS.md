@@ -43,7 +43,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-The user supplied and authorized E0–E26 in order, with verification at each boundary. The P24 backlog is historical follow-up scope unless an extension prompt covers it. [[HANDOFF]] records the current boundary.
+The user supplied and authorized E0–E26 in order, with verification at each boundary. The user's latest instruction ends the current run after E8. The P24 backlog is historical follow-up scope unless an extension prompt covers it. [[HANDOFF]] records the current boundary.
 
 ## Extension pack
 
@@ -57,7 +57,7 @@ The user supplied and authorized E0–E26 in order, with verification at each bo
 | [x] | E5 | MCP reference tools and inbox | |
 | [x] | E6 | Make-from-reference workflows | |
 | [x] | E7 | Watch mode (live AI drawing) | |
-| [ ] | E8 | Headless mode | |
+| [x] | E8 | Headless mode | |
 | [ ] | E9 | Beginner mode | |
 | [ ] | E10 | Easy animation and sheet maker | |
 | [ ] | E11 | Full AI control parity | |

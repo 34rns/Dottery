@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E7 verified; E8 headless mode next
+description: E8 verified; paused before E9 at the user's request
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
@@ -20,7 +20,7 @@ E6 `52e2625` is verified: 2,419 tests in 115 files, 98.34% core line coverage, l
 
 E7 live Watch mode is reviewed and verified: 2,461 tests in 117 files, 98.34% core lines, 132 Chromium cases, lint/typecheck/five builds and 74 exact MCP schemas. The Chromium/stdio flow proves intermediate drawing, Take over, history/Undo, Follow AI and final RGBA equality with the native PNG export. The rendered panel was inspected. Legacy sockets keep their original envelopes; no Patch1 or saved-document change.
 
-Next is E8 alone, the headless prompt in [[EXTENSION_PROMPT_PACK]]. Start from the verified E7 commit. Add the packaged `serve --headless` / `serve --watch` entry, bounded `run` scripts with leaf commands, CLI render/sheet/GIF/refs/inbox access and the headless/Watch comparison. Reuse the existing loopback daemon and command boundaries. Test true headless versus an open UI on the same script and compare output bytes; check pure Node imports, the installed package entry and root gates before E9. End this long context at the verified E7 boundary; E8 implementation has not started.
+E8 headless mode is reviewed and verified. All 2,485 tests in 119 files passed (98.34% core lines), plus frozen install, lint, typecheck, all five builds via local packaging, and 74 exact MCP schemas/examples. The installed Windows tarball test matched PNG, sprite sheet, metadata and GIF bytes with and without the production Chromium editor, checked the same MCP export, and exercised TypeScript, Inbox and reference intake. The CI example ran locally. E8 is the last authorized prompt for this run; E9 Beginner mode has not started and awaits the user's authorization. When authorized, read the exact E9 section in [[EXTENSION_PROMPT_PACK]], preserve normal Pro paths and verify the fresh-profile tour and PNG download before E10.
 
 ## Published product baseline
 

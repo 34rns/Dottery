@@ -26,6 +26,29 @@ node packages/mcp/dist/main.js --daemon-url http://127.0.0.1:7433 --name pixel-a
 
 The installed tarball exposes the same server as `dottery mcp`. For client configuration, use Node with the absolute installed path ending in `node_modules/dottery/dist/bin/dottery.mjs` and add `mcp` before the flags. See the [packaged client examples](../README.md#use-with-ai-mcp).
 
+### Headless vs Watch
+
+| Mode | Start the installed launcher | Connect MCP |
+| --- | --- | --- |
+| Headless | `dottery serve --headless --project art.dottery` | Use `dottery mcp` with the same `--daemon-url` and `--config`. No browser is needed. |
+| Watch | `dottery serve --watch --project art.dottery` | Use the same MCP command. The browser can watch the shared edits. |
+
+The daemon toolkit and raw commands are identical in both modes. `serve --headless` prints the daemon URL; `serve --watch --no-open` prints the editor URL with its daemon connection. Both accept `--daemon-port` and `--config`.
+
+```sh
+dottery run docs/examples/make-assets.json
+dottery run draw.ts --live my-project --daemon-url http://127.0.0.1:7433
+dottery render art.dottery --sprite courier --frame 0 --scale 4 --out preview.png
+dottery sheet art.dottery --tag Walk --out walk.png
+dottery gif art.dottery --tag Walk --out walk.gif
+dottery refs add study.png --project my-project --sprite courier
+dottery inbox list
+```
+
+The script object has `project` (native file path for detached runs), optional `label` and `vars`, `operations`, and `exports`. Operations use the same core `{type,params}` descriptors as `dottery_apply_operations`. Use an exact `{"$var":"name"}` value to substitute a JSON value in an operation. A loop is `{"repeat":{"as":"x","count":4,"operations":[...]}}`; `as` binds a zero-based integer for that loop. The expansion is bounded to 512 leaf commands, submitted as one Batch. A TypeScript file is executed as a local module and must default-export the same schema within five seconds; use TypeScript files you trust. JSON scripts interpret only data and the declared loop form.
+
+Each export specifies `format` (`png`, `sheet`, `gif`, `apng` or `native`) and `out`, plus optional `spriteId`, `scale`, `frames` or `tag` for artwork. Input and output paths are relative to the script. Existing outputs and the source native file are preserved. Detached mode runs in memory; add a native export to persist the edited project. Live mode prepares the results from a detached copy and commits the same Batch with the daemon's expected revision before writing outputs. If an output write fails after that commit, the error calls out the committed edit; inspect shared state before retrying. In live mode, `--config` and `--daemon-url` have the same defaults as MCP. The [example GitHub Actions job](examples/dottery-assets.yml) installs a local tarball and uploads the generated files as job artifacts.
+
 `--config PATH` optionally selects the daemon's existing auth file. Default: platform config's `dottery/daemon.json` (`APPDATA` when set, otherwise `~/.config`). MCP reads at most 64 KiB and never creates or changes it. Start the daemon first. Never put its token in arguments, URLs, tool inputs or client config. `--name` defaults to `mcp`:1–96ASCII letters/digits/dot/underscore/hyphen. Duplicate/unknown/missing flags reject. `--help` and startup errors use stderr; stdout is protocol-only.
 
 Replace `/path/to/Dottery` below with the checkout's absolute path; Windows JSON paths can use forward slashes. If Node is absent from the client's PATH, use its absolute executable path. Nondefault listeners/configs need matching `--daemon-url`/`--config` arguments.

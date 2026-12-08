@@ -249,6 +249,9 @@ importers:
       '@dottery/core':
         specifier: workspace:*
         version: link:../core
+      '@dottery/daemon':
+        specifier: workspace:*
+        version: link:../daemon
     devDependencies:
       '@types/node':
         specifier: 26.6.11

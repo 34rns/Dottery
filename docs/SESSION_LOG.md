@@ -6,6 +6,12 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: E8 headless and Watch launcher
+
+- Added `serve --headless` and `serve --watch`, bounded JSON/TypeScript scripts, native export aliases, and authenticated CLI Inbox/reference access. Main paths: `scripts/dottery.mjs`, `packages/cli/src/{export,run-script,daemon-actions}.ts`, `packages/daemon/src/client.ts`, and the MCP client compatibility export. The example workflow lives in `docs/examples/`.
+- A real temporary installed package ran the same live script with and without Chromium, observed the Watch editor update, and matched PNG, sheet, metadata and GIF hashes. The expanded smoke also checks installed MCP export, typed scripts and CLI Inbox/reference access. Review reproduced a planned file/directory output collision and unbounded TypeScript loading. CLI preflight rejects conflicting outputs before any live commit; the loader terminates after five seconds. Both focused regressions passed. The user's latest instruction stops the run after E8.
+- Final: `pnpm install --frozen-lockfile --ignore-scripts`, `pnpm lint` (367 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,485 tests in 119 files, 98.34% core lines), `pnpm pack:local` (all five builds) and `node scripts/check-mcp-contract.mjs` (74 exact schemas/examples) passed. `node scripts/check-headless.mjs <installed launcher>` passed on Windows/Node 26.12.1. The CI example ran locally from a copied fixture and produced `portrait.png`, `walk.png`, `walk.json` and `walk.gif`. The hosted CI example and other Node/OS versions were not executed. The editor source and emitted web assets match E7.
+
 ## 2026-12-08: E7 live Watch mode
 
 - Added optional Watch metadata and negotiated sockets, a daemon-queued takeover control, and browser-only playback, cursor/trail, activity review, speed/step/skip, canvas lock and Follow AI. Key changes are `packages/daemon/src/{protocol,server,session}.ts`, `packages/mcp/src/tools.ts`, `apps/web/src/watch/`, and the App/CanvasView integration. Patch1 and ordinary saved projects retain their format.

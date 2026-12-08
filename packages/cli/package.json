@@ -21,7 +21,8 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@dottery/core": "workspace:*"
+    "@dottery/core": "workspace:*",
+    "@dottery/daemon": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "26.6.11"

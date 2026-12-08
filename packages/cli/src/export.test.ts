@@ -14,7 +14,7 @@ import {
   createRgbaBuffer,
   createSprite,
 } from "../../core/src/model/factories.js";
-import { parseExportArgs, runCli } from "./export.js";
+import { checkOutputPaths, parseExportArgs, runCli } from "./export.js";
 
 vi.mock("node:fs/promises", async (original) => ({
   ...(await original<typeof import("node:fs/promises")>()),
@@ -138,6 +138,42 @@ describe("export CLI", () => {
   it("shows help without reading files", async () => {
     expect(await runCli(["--help"])).toContain("dottery export");
     expect(await runCli(["export", "--help"])).toContain("--format");
+  });
+
+  it("renders a zero-based frame and keeps original bytes", async () => {
+    const { dir, input } = await fixture();
+    const original = await readFile(input);
+    const out = join(dir, "frame.png");
+    await runCli(["render", input, "--frame", "1", "--out", out]);
+    expect([...decodePng(await readFile(out)).data]).toEqual([0, 255, 0, 255, 0, 0, 255, 255]);
+    expect(await readFile(input)).toEqual(original);
+    await expect(
+      runCli(["render", input, "--frame", "1", "--tag", "last", "--out", out]),
+    ).rejects.toThrow(/frame.*tag/i);
+  });
+
+  it("sheet and gif aliases share the established export codecs", async () => {
+    const { dir, input } = await fixture();
+    const sheet = join(dir, "sheet.png");
+    const gif = join(dir, "motion.gif");
+    await runCli(["sheet", input, "--out", sheet]);
+    await runCli(["gif", input, "--out", gif]);
+    expect(decodePng(await readFile(sheet))).toMatchObject({ width: 4, height: 1 });
+    expect(JSON.parse(await readFile(join(dir, "sheet.json"), "utf8")).frames).toHaveLength(2);
+    expect((await readFile(gif)).subarray(0, 6).toString()).toBe("GIF89a");
+  });
+
+  it("rejects a planned file that is also a parent of another output", async () => {
+    const { dir } = await fixture();
+    const parent = join(dir, "new-output");
+    const data = new Uint8Array([1]);
+    await expect(
+      checkOutputPaths([
+        { path: join(parent, "nested", "art.png"), data },
+        { path: parent, data },
+      ]),
+    ).rejects.toThrow(/output.*parent/i);
+    expect(await readdir(dir)).toEqual(["input.dottery"]);
   });
 
   it("exports the requested tag with exact integer scaling", async () => {

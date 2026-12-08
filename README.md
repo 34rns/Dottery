@@ -22,9 +22,18 @@ Run directly from the tarball:
 npx --yes --package=./dottery-0.1.0.tgz -- dottery
 ```
 
-This starts the daemon on `127.0.0.1:7433`, serves the built editor on another loopback port and opens your browser. Add `--sample` to open Courier Crossing, `--project PATH` to open a saved `.dottery` project, or `--no-open` to print the URL only. Keep the terminal running; Ctrl+C stops both listeners. `--daemon-port` and `--config` override the daemon port and auth-file path. The tarball works without pnpm at runtime. Dottery is not currently published on the npm registry, so bare `npx dottery` cannot resolve the package.
+On a desktop, this starts the daemon on `127.0.0.1:7433`, serves the built editor on another loopback port and opens your browser. Add `--sample` to open Courier Crossing, `--project PATH` to open a saved `.dottery` project, or `--no-open` to print the URL only. Keep the terminal running; Ctrl+C stops the listeners. `--daemon-port` and `--config` override the daemon port and auth-file path. The tarball works without pnpm at runtime. Dottery is not currently published on the npm registry, so bare `npx dottery` cannot resolve the package.
 
 For development, use `pnpm dev` and, for shared editing, `pnpm daemon` in a separate terminal. The development editor runs on `127.0.0.1:5173`.
+
+## Headless vs Watch
+
+| Mode | Installed command | What runs |
+| --- | --- | --- |
+| Headless | `dottery serve --headless` | Loopback daemon and Inbox, without the web editor. Use it for CI, scripting and MCP. |
+| Watch | `dottery serve --watch` | The same daemon and MCP features plus the browser editor and live AI playback. Use `--no-open` to print the editor URL without opening it. |
+
+`dottery run script.json` runs an atomic batch on a local project and writes explicit exports. A `.ts` script can default-export the same schema. Use `--live PROJECT_ID` to edit a project loaded in either mode. `dottery render`, `dottery sheet` and `dottery gif` export an existing project on disk. See the [script example](docs/examples/make-assets.json), [CI workflow example](docs/examples/dottery-assets.yml), and [CLI syntax](docs/MCP_TOOLS.md#headless-vs-watch).
 
 ## Use manually
 
@@ -92,7 +101,7 @@ claude mcp add --transport stdio --scope project dottery -- node /absolute/path/
 }
 ```
 
-Ask your assistant to list projects, inspect an explicit sprite, draw into a named layer and verify using region text and a grid preview. The [MCP contract](https://github.com/34rns/Dottery/blob/main/docs/MCP_TOOLS.md) covers all 61 tools, four prompts, playbook and current-palette resources. The [packaged skill](https://github.com/34rns/Dottery/blob/main/packages/mcp/SKILL.md) provides the drawing workflow.
+Ask your assistant to list projects, inspect an explicit sprite, draw into a named layer and verify using region text and a grid preview. The [MCP contract](https://github.com/34rns/Dottery/blob/main/docs/MCP_TOOLS.md) covers all tools, prompts, and resources. The [packaged skill](https://github.com/34rns/Dottery/blob/main/packages/mcp/SKILL.md) provides the drawing workflow.
 
 ## Project
 
