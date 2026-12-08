@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { access, open, rename, unlink } from "node:fs/promises";
+import { access, link, open, rename, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { Project } from "@dottery/core";
 import { decodeNative, encodeNative } from "@dottery/core/formats";
@@ -25,7 +25,11 @@ export async function readNativeProject(path: string): Promise<Project> {
   }
 }
 
-export async function writeNativeProject(path: string, project: Project): Promise<void> {
+export async function writeNativeProject(
+  path: string,
+  project: Project,
+  replace = true,
+): Promise<void> {
   const bytes = encodeNative(project);
   if (bytes.byteLength > MAX_NATIVE_BYTES) throw new Error("Native file exceeds 128 MiB");
   await access(dirname(path));
@@ -38,7 +42,22 @@ export async function writeNativeProject(path: string, project: Project): Promis
     } finally {
       await file.close();
     }
-    await rename(temporary, path);
+    if (replace) await rename(temporary, path);
+    else {
+      try {
+        await link(temporary, path);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "EEXIST")
+          throw Object.assign(
+            new Error("The migrated .dottery file already exists; choose a different Save As path"),
+            { statusCode: 409 },
+          );
+        throw new Error(
+          "Could not create the .dottery sibling safely; choose an explicit Save As path",
+          { cause: error },
+        );
+      }
+    }
   } finally {
     await unlink(temporary).catch(() => undefined);
   }

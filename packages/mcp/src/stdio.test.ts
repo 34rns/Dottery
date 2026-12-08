@@ -68,6 +68,7 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
   client.onerror = (error) => errors.push(error);
   try {
     await client.connect(transport);
+    expect(client.getServerVersion()?.name).toBe("dottery");
     expect((await client.listTools()).tools.map((tool) => tool.name)).toContain(
       "dottery_apply_operations",
     );

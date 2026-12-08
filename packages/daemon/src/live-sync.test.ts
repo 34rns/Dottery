@@ -607,6 +607,49 @@ test("open/save preserves hidden RGBA, index bytes, cel links and tiles and fail
   expect((await readdir(directory)).filter((name) => name.endsWith(".tmp"))).toEqual([]);
 });
 
+test.each([false, true])(
+  "legacy .pforge opens and migrates on Save without replacing files (collision: %s)",
+  async (collision) => {
+    const handle = await daemon();
+    const directory = await mkdtemp(join(tmpdir(), "dottery-legacy-"));
+    directories.push(directory);
+    const legacy = join(directory, "character.PFORGE");
+    const modern = join(directory, "character.dottery");
+    const original = encodeNative(deserializeProject(projectSnapshot()));
+    await writeFile(legacy, original);
+    if (collision) await writeFile(modern, "existing");
+    const post = (path: string, body: unknown) =>
+      request(handle.url, path, {
+        method: "POST",
+        headers: headers(handle),
+        body: JSON.stringify(body),
+      });
+    const opened = await post("/api/projects/open", { path: legacy });
+    expect(opened.status).toBe(200);
+    const before = (await opened.json()) as { snapshot: string };
+    expect(await readFile(legacy)).toEqual(Buffer.from(original));
+    const first = await post("/api/projects/project/save", {});
+    if (collision) {
+      expect(first.status).toBe(409);
+      expect(await readFile(modern, "utf8")).toBe("existing");
+      const alternative = join(directory, "migrated.dottery");
+      expect((await post("/api/projects/project/save", { path: alternative })).status).toBe(200);
+      expect(serializeProject(decodeNative(await readFile(alternative)))).toBe(before.snapshot);
+    } else {
+      expect(first.status).toBe(200);
+      expect(await first.json()).toMatchObject({ path: modern });
+      expect(serializeProject(decodeNative(await readFile(modern)))).toBe(before.snapshot);
+      expect(
+        (await post("/api/projects/project/commands", { origin: "user", command: paint(80) }))
+          .status,
+      ).toBe(200);
+      const saved = await post("/api/projects/project/save", {});
+      expect(await saved.json()).toMatchObject({ path: modern, revision: 1 });
+    }
+    expect(await readFile(legacy)).toEqual(Buffer.from(original));
+  },
+);
+
 test("concurrent config creation converges on one atomically published random token", async () => {
   const directory = await mkdtemp(join(tmpdir(), "dottery-daemon-"));
   directories.push(directory);

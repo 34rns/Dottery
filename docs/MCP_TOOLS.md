@@ -119,9 +119,9 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 | Wire name | Parameters | Example arguments | Main errors / result |
 | --- | --- | --- | --- |
 | `dottery_list_projects` | none | `{}` | Daemon connection/auth; loaded projects plus sprite/palette IDs. |
-| `dottery_open_project` | `path:string(1..4096)` | `{"path":"art.dottery"}` | Missing/invalid native file, loaded ID, open batch. Relative paths use daemon cwd. Returns `project_id` and sprites. |
+| `dottery_open_project` | `path:string(1..4096)` | `{"path":"art.dottery"}` | Accepts a valid native archive, including a compatible `.pforge` filename. Relative paths use daemon cwd. Missing/invalid file, loaded ID or open batch reject; returns `project_id` and sprites. |
 | `dottery_create_sprite` | P; `width,height:1..2048`, `colorMode:"rgba"\|"indexed"`, `palette_id`, `name?` | `{"project_id":"p","width":16,"height":16,"colorMode":"rgba","palette_id":"pal"}` | Missing palette, invalid indexed zero, command cap. Returns generated `sprite_id,layer,frame:0`. |
-| `dottery_save_project` | P; `path?:string(1..4096)` | `{"project_id":"p","path":"art.dottery"}` | No remembered path, write failure, open batch. Atomic native save can replace existing file. |
+| `dottery_save_project` | P; `path?:string(1..4096)` | `{"project_id":"p","path":"art.dottery"}` | No remembered path, write failure, open batch. The first implicit Save for a `.pforge` filename creates a `.dottery` sibling exclusively; choose an explicit destination on collision. Other saves can replace existing files. |
 | `dottery_get_sprite_info` | P,S | `{"project_id":"p","sprite_id":"s"}` | Missing sprite/project, result cap. Size/mode/layers/frames/tags/palette/cel offsets and tilemap layout. |
 | `dottery_set_pixels` | P,S,L,F; `pixels:{x,y,color:C}[]` (1..65536) | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"pixels":[{"x":1,"y":2,"color":"#ff000080"}]}` | Fractional coordinates, absent color/index, target/lock/size. |
 | `dottery_draw_line` | P,S,L,F; `x1,y1,x2,y2,color:C` | `{"project_id":"p","sprite_id":"s","layer":"l","frame":0,"x1":0,"y1":0,"x2":7,"y2":7,"color":"#f00"}` | Invalid target/color/work; inclusive endpoints. |

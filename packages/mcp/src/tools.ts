@@ -386,7 +386,7 @@ export function registerTools(
   );
   register(
     "open_project",
-    "Open a local .dottery native file in the daemon; returns its explicit project ID. Existing loaded IDs reject.",
+    "Open a local .dottery or compatible .pforge project in the daemon; returns its explicit project ID. Existing loaded IDs reject.",
     { path: z.string().min(1).max(4096) },
     async (args) => {
       if (batch) throw new Error("End the current batch before opening a project");

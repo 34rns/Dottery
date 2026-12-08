@@ -450,9 +450,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             if (!session)
               throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
             const parsed = saveBody.parse(await parsedBody());
-            const path = parsed.path ?? session.path;
-            if (!path) throw new Error("Save path is required");
-            await writeNativeProject(path, session.project);
+            const requestedPath = parsed.path ?? session.path;
+            if (!requestedPath) throw new Error("Save path is required");
+            const migrate = parsed.path === undefined && /\.pforge$/i.test(requestedPath);
+            const path = migrate ? `${requestedPath.slice(0, -7)}.dottery` : requestedPath;
+            await writeNativeProject(path, session.project, !migrate);
             session.path = path;
             send(response, 200, { path, revision: session.revision });
             return;

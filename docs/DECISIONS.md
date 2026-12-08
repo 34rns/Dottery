@@ -316,3 +316,9 @@ Keep the browser launcher for this release. If a desktop wrapper becomes a goal,
 ## D-062: Aseprite import into a new RGBA project
 
 Accepted on 2026-12-08 for P23. Keep the parser headless and reuse strict bounded zlib inflation. Translate each indexed cel using its frame palette and transparent-index semantics. Preserve linked byte sharing when conversion inputs agree, materialize when they differ, and keep offsets as integers. Bake per-cel opacity into alpha; retain supported per-layer modes as editable metadata. CLI converts to a fresh native file using the existing no-overwrite output path. Unsupported pixel/layout features are documented in [[ASEPRITE]]. Binary export is deferred because the model does not retain the full Aseprite format, including tilemap animation, per-frame palettes and z-order metadata.
+
+## D-063: Dottery identity and legacy filename migration
+
+Accepted on 2026-12-08 for E0. The Dottery package names, executable, config directory, UI and `.dottery` extension from D-019 remain canonical; the MCP handshake now identifies the server as `dottery`. P3 was renamed before P8 shipped the native codec, so `.pforge` compatibility covers filenames containing a supported native ZIP rather than an undocumented archive format. Open validates contents without changing the source. The first implicit daemon Save from that extension atomically creates the `.dottery` sibling and adopts it only on success. A collision leaves both files intact and requires an explicit Save As destination. Existing tool IDs and explicit Save paths retain their behavior.
+
+[[EXTENSION_PROMPT_PACK]] is the source for E0–E26; [[TASKS]] tracks their order. Review and verify each prompt before advancing. E24 prepares distribution for user review, without publishing or submitting packages/posts.

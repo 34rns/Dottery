@@ -8,9 +8,9 @@ updated: 2026-12-08
 
 ## Scope and source of truth
 
-Follow root `AGENTS.md`, [[HANDOFF]], [[TASKS]], and the active section of [[PROMPT_PACK]]. Complete one prompt before advancing within the user's authorization; D-054 authorizes P19–P24 in order, with verification, review and publication after each. Outside that authorization, the user must explicitly advance. Document a new decision before replacing an accepted one in [[DECISIONS]].
+Follow root `AGENTS.md`, [[HANDOFF]], [[TASKS]], and the active section of [[PROMPT_PACK]] or [[EXTENSION_PROMPT_PACK]]. The user authorized E0–E26 in order, with verification and review before each advance. Document a new decision before replacing an accepted one in [[DECISIONS]].
 
-The current name is Dottery and packages use `@dottery/*`. The preserved prompt pack and historical records use PixelForge; apply D-019's naming map when executing later prompts, including planned `.dottery` files and the `dottery` CLI.
+Use Dottery, `@dottery/*`, the `dottery` executable and `.dottery` projects. The original pack and historical records retain their original names. See D-019 and D-063 for the naming and compatible `.pforge` transition.
 
 ## Code conventions
 

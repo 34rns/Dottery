@@ -42,6 +42,8 @@ dottery export character.dottery --format sheet --out sheet.png
 
 The import preserves supported layers, groups, cels, placements, palettes, timing and tags. Indexed and grayscale images become editable RGBA. See [import compatibility and limits](https://github.com/34rns/Dottery/blob/main/docs/ASEPRITE.md), including unsupported Aseprite tilemaps and `.aseprite` export. The current CLI exports the first sprite and refuses to overwrite existing files.
 
+Compatible native ZIPs named `.pforge` also open with `dottery --project`. The first pathless daemon Save creates a `.dottery` sibling without overwriting either file. If the sibling exists or the filesystem does not support hard links, choose an explicit Save As path.
+
 ## Use with AI (MCP)
 
 Start the launcher and open/create a **shared** project. For a stable path that clients can launch, install the same tarball into a local directory:

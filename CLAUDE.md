@@ -18,11 +18,11 @@ Claude Code: read this entire file before working. `CLAUDE.md` is a copy of this
 
 ## Current authorization and prompt order
 
-- Follow `docs/PROMPT_PACK.md` in order. The user explicitly controls advancement.
+- Follow `docs/PROMPT_PACK.md` and then `docs/EXTENSION_PROMPT_PACK.md` in order. The user explicitly controls advancement.
 - The original prompt pack retains the working name PixelForge. D-019 in `docs/DECISIONS.md` maps it to Dottery, `@dottery/*`, `.dottery` files, and the local `dottery` CLI. `pnpm pack:local` builds the local install tarball.
 - Finish exactly one task per session unless the user explicitly authorizes more.
 - P0 creates the memory system only. Do not scaffold packages, install dependencies, or write application code during P0.
-- After completing a prompt, follow the advancement authorization in `docs/HANDOFF.md`. The supplied pack ends at P24; backlog or registry-publication work requires explicit authorization. A new chat or resume request grants no additional scope.
+- The user authorized E0–E26 in order, verifying each before advancing. Follow `docs/HANDOFF.md` for the active task. Backlog and registry submissions require their own authorization. A new chat or resume request grants no additional scope.
 - The user authorized publishing this project to a public GitHub repository. Publish only reviewed project files; never publish local Brain notes, machine paths, credentials, or authentication output.
 - Use relevant installed skills and agents when they help the active task. Keep delegated work bounded by the same one-prompt limit. Prefer free tools and local processing.
 
@@ -50,13 +50,13 @@ Bootstrap exception: before P1 there is no package manifest or test runner, and 
 
 ## WORK RULES
 
-- Do exactly ONE task from `docs/TASKS.md` per session unless told otherwise. Use `docs/PROMPT_PACK.md` for that task's complete requirements.
+- Complete and verify exactly one task from `docs/TASKS.md` at a time. Use the corresponding prompt pack for its requirements.
 - Never silently change a decision. Add a new numbered entry to `docs/DECISIONS.md` identifying the decision it supersedes and why.
 - No fake or placeholder implementations. Planned contracts must be labeled as planned and cannot be reported as implemented.
 - No TODO without an entry in `docs/KNOWN_ISSUES.md`. Planned P1-P24 scope belongs in `docs/TASKS.md`, not an invented bug list.
 - ALL document edits must pass through core commands. UI, CLI, daemon, and MCP must not introduce direct mutation paths.
 - Keep the core free of DOM APIs. MCP is a thin validated bridge, not an alternative implementation of drawing logic.
-- Use small commits with subject format `P<number>: <what>`; the bootstrap commit is exactly `P0: memory system`.
+- Use small commits with subject format `P<number>: <what>` or `E<number>: <what>`; the original bootstrap commit is exactly `P0: memory system`.
 - If context gets long or the same error occurs three times, STOP, record the exact problem and attempts, and write `docs/HANDOFF.md` before more changes.
 - Never discard changes made by others or expose credentials. Keep authentication outside the repository.
 

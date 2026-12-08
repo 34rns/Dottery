@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # Tasks
 
-P0 is the documentation bootstrap. Complete and verify one task before moving on within the user's explicit authorization. D-054 authorizes P19–P24 in order, with verification, review and publication after each; outside that authorization, wait for the user to advance. Full acceptance requirements live in [[PROMPT_PACK]]. Empty owner cells mean unassigned.
+P0 is the documentation bootstrap. Complete and verify one task before moving on. [[PROMPT_PACK]] records P0–P24, and [[EXTENSION_PROMPT_PACK]] records E0–E26. Empty owner cells mean unassigned.
 
 ## Bootstrap
 
@@ -43,7 +43,39 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-P24 closes the supplied prompt pack. The backlog records follow-up scope; it does not authorize implementation. [[HANDOFF]] records verification and publication status.
+The user supplied and authorized E0–E26 in order, with verification at each boundary. The P24 backlog is historical follow-up scope unless an extension prompt covers it. [[HANDOFF]] records the current boundary.
+
+## Extension pack
+
+| Status | Task | Title | Owner |
+| --- | --- | --- | --- |
+| [x] | E0 | Rename compatibility and extension registration | |
+| [ ] | E1 | Reference data model | |
+| [ ] | E2 | Reference commands and compositor rules | |
+| [ ] | E3 | Reference UI | |
+| [ ] | E4 | Reference assist tools | |
+| [ ] | E5 | MCP reference tools and inbox | |
+| [ ] | E6 | Make-from-reference workflows | |
+| [ ] | E7 | Watch mode (live AI drawing) | |
+| [ ] | E8 | Headless mode | |
+| [ ] | E9 | Beginner mode | |
+| [ ] | E10 | Easy animation and sheet maker | |
+| [ ] | E11 | Full AI control parity | |
+| [ ] | E12 | Art brief and style bible | |
+| [ ] | E13 | AI perception upgrade (better eyes) | |
+| [ ] | E14 | Art quality engine | |
+| [ ] | E15 | Pro art process library and style presets | |
+| [ ] | E16 | AI status panel (read-only), checkpoints, variants, scope locks | |
+| [ ] | E17 | Canvas pins and change proposals | |
+| [ ] | E18 | Making-of replay and audit trail | |
+| [ ] | E19 | Brand and icon | |
+| [ ] | E20 | Demo project and automated screenshots | |
+| [ ] | E21 | Professional README | |
+| [ ] | E22 | GitHub repo polish | |
+| [ ] | E23 | Docs site, SEO, live demo | |
+| [ ] | E24 | npm, MCP registries, distribution | |
+| [ ] | E25 | Release engineering | |
+| [ ] | E26 | Final audit | |
 
 ## Backlog
 

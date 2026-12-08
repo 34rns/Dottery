@@ -6,6 +6,12 @@ updated: 2026-12-08
 ---
 # Session log
 
+## 2026-12-08: E0 extension registration and rename compatibility
+
+- Baseline P24: 2,203 tests pass. Registered E0–E26 from [[EXTENSION_PROMPT_PACK]], kept both agent instruction files identical, and recorded identity and filename behavior in D-063.
+- Confirmed by read-only review that the project was renamed before the native archive format shipped. The daemon now opens compatible `.pforge` files without changes and creates the canonical `.dottery` sibling exclusively on first implicit Save. Existing siblings reject safely. Built MCP reports the `dottery` server name. The two legacy regressions and SDK handshake failed before the fix.
+- Review follow-up adds a deterministic competing writer and a simulated filesystem without hard links. Both preserve existing files and remove temporary output; the latter now suggests explicit Save As. Final `pnpm test --maxWorkers=4`: 2,207 pass; lint, typecheck, five builds and the 61-tool wire contract pass. Prior E0 coverage run: 2,205 pass, 98.39% core lines. Built CLI exports identical PNG bytes from both filename extensions. No browser code changed; no npm or public release action ran.
+
 ## 2026-12-08: P24 final audit and prompt-pack closeout
 
 - Compared all 41 brief items to source/test evidence, checked the six grid rules and architecture boundaries, and recorded 29 done and 12 partial items. Missing subfeatures and unverified workflows are listed by priority in [[TASKS]]. No application code changed.

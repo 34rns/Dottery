@@ -1,12 +1,12 @@
 ---
 name: dottery-handoff
-description: Prompt pack complete; final audit and follow-up backlog
+description: Extension pack E0 verified; E1 reference data model next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-08
 ---
 # Handoff
 
-All implementation prompts P0–P23 are complete. P24 closes the prompt pack with [[AUDIT]], the [prioritized backlog](TASKS.md#backlog), the exact MCP wire schema reference, and corrected architecture/tool documentation. No application feature changes in P24. The backlog is not authorized work; await an explicit new request.
+P0–P24 are published at `a69a309b66dede359f5095f335dd0ed0d82ec3d6`. The user authorized [[EXTENSION_PROMPT_PACK]] E0–E26 in order, with verification before each advance. Extension work is on `dottery-extension`. E0 is complete: safe legacy filename migration, canonical MCP identity, and pack registration. Source review identified the need for race coverage and Save As guidance on filesystems without hard links; both are addressed. Final checks: 2,207 tests, lint, native typechecks, five builds, 61-tool wire contract, and identical built CLI PNG bytes from compatible `.pforge` and `.dottery` names. Next: E1 headless reference model, native migration, and injected image decoding. E24 prohibits publishing distribution or posting announcements; do not trigger a release tag.
 
 ## Published product baseline
 
