@@ -23,6 +23,15 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:coverage --maxWorkers=4
       - run: pnpm --filter @dottery/web test:e2e
+      - name: Regenerate and verify demo media
+        run: pnpm screenshots
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: editor-media
+          path: |
+            docs/media/*.png
+            docs/media/*.gif
+          if-no-files-found: error
       - name: Build the local install tarball
         run: |
           node scripts/build-distribution.mjs

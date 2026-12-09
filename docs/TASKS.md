@@ -69,7 +69,7 @@ The user authorized E17–E25 in order, with separate verification before each a
 | [x] | E17 | Canvas pins and change proposals | |
 | [x] | E18 | Making-of replay and audit trail | |
 | [x] | E19 | Brand and icon | |
-| [ ] | E20 | Demo project and automated screenshots | |
+| [x] | E20 | Demo project and automated screenshots | |
 | [ ] | E21 | Professional README | |
 | [ ] | E22 | GitHub repo polish | |
 | [ ] | E23 | Docs site, SEO, live demo | |

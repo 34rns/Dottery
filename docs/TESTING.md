@@ -8,6 +8,8 @@ updated: 2026-12-09
 
 ## Extension checks
 
+E20: `pnpm screenshots` builds the editor, regenerates the original hero sample, and captures both themes in real Chromium. The generator checks the 2880×1800 PNG dimensions, pixel variation, and all four animated GIF size limits before writing the 22 files. CI regenerates and uploads them for review.
+
 E18: core audit tests verify deterministic committed delta reconstruction and the exact final image. CLI tests check exported files, timing and overwrite protection. `apps/web/e2e/replay.spec.ts` checks actual revisions, playback, downloads and undoable restore on the real daemon.
 
 E17: core canvas-pin tests cover metadata-only guides, native saves, frame edits, guide exclusion, and Undo. The daemon proposal and MCP suites exercise scoped detached previews, browser-only decisions, stale outcomes, and exact committed pixels. `apps/web/e2e/ai-review.spec.ts` covers creating point and drag pins and reviewing proposal ghosts before acceptance or rejection.

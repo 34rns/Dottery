@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E20 original demo and regenerated media
+
+- Drew Lantern Trail through the real CLI; its editable native file contains the original Tern sprite with ten distinct poses, four 16×16 terrain tiles, a scene, and a CC0 color study. Two regenerations matched the fixture bytes. Added `scripts/screenshots.mjs`, `pnpm screenshots`, and the CI media artifact step.
+- Regenerated 18 lossless PNGs (2880×1800) and four animated GIFs (under 131 KB each) from production Chromium with fixed viewport, theme, locale, and seed. Reviewed all subjects and corrected the atlas framing; real stdio MCP drove the Watch cursor. Lint, typecheck, build, and 140 MCP schemas passed; the startup suite passed 2,955 tests. No hosted CI execution. E21 is next.
+
 ## 2026-12-09: E19 original brand and icons
 
 - Drew the canonical 16×16 mark through the Dottery CLI and generated the pixel wordmark, icon sizes, favicons, manifest, and social cards from checked-in grids. Wired the header and packaged launcher and verified the exact pixels at 16, 32, and 128 px. `pnpm brand:build`, lint, typecheck, local packaging, MCP contract check, and fresh installed Watch/CLI smoke passed. E20 is next.

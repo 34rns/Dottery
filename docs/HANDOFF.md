@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E17 verified locally; E18 audit and replay in progress
+description: E20 verified locally; E21 README next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -57,7 +57,9 @@ E17 `4b259d3` is reviewed and verified: 2,928 coverage tests at two workers, lin
 
 E18 `490b45a` is reviewed and verified: 2,955 tests, three focused Chromium replay cases, lint, typecheck, local build and all 140 MCP schemas. The final audit-retention reader also passed 11 targeted tests. Native save/replay reconstitutes exact PNG pixels, standalone edits continue audited files, and restore checks the displayed revision. Earlier entries can become metadata-only as the bounded replay window advances.
 
-E19 brand assets are verified: `pnpm brand:build` draws the source mark with the local Dottery CLI; the generated SVG matches the raster grid at 16, 32, and 128 px. The final lint, typecheck, local pack, 140 MCP schemas, and installed Watch smoke passed. The packaged browser served the header SVG and manifest icons, and CLI help displayed the mark. E20 is next.
+E19 `b6d372c` brand assets are verified: `pnpm brand:build` draws the source mark with the local Dottery CLI; the generated SVG matches the raster grid at 16, 32, and 128 px. The final lint, typecheck, local pack, 140 MCP schemas, and installed Watch smoke passed. The packaged browser served the header SVG and manifest icons, and CLI help displayed the mark.
+
+E20 passed `pnpm screenshots`, lint, typecheck, 140 MCP schema checks, and the 2,955-test startup suite. The local CLI rebuilds Lantern Trail byte-for-byte. All 18 PNGs and four GIFs were inspected; atlas, tileset and wizard shots were recaptured after visual review. CI regenerates and uploads the media without committing; hosted CI has not run on this local branch. E21 is next.
 
 The user authorized E17–E25 in order and asked to stop before E26. Extension commits stay local; prepare distribution without publishing.
 
