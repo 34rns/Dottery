@@ -72,6 +72,9 @@ In `dottery_render_filmstrip`, use `onion` to compare spacing, `motion_path` wit
 
 ## Verification before reporting done
 
+- **Quality gate:** Before presenting final artwork, run `dottery_critique_sprite` on the intended sprite and frames. Inspect high-severity findings and correct confirmed problems, then run it again. Stop when there are no high-severity findings or after five passes. Report remaining findings, rules that were not evaluated, and intentional exceptions honestly. The scores measure pixel patterns and declared rules; use your own and the user's judgment for taste.
+- Use a cel-local critique (`scope.layer`) to obtain `safe_repairs`. Verify the coordinates and apply only confirmed repairs through `dottery_auto_fix`, using the revision returned by the critique. Reinspect on a stale revision. Uncertain contour, shading, palette, reference or pose findings are prompts to look closer, not permission to rewrite pixels.
+
 - Inspect final artwork at native size and integer zoom. Use a grid preview and exact region text after the final major edit.
 - Check dimensions, explicit target IDs, layer/frame/tag names, palette/index zero, transparency, bounds, contours, light direction, unintended orphans and requested symmetry/tile seams.
 - For animation, inspect filmstrip/onion images, pose order, durations, anchors, loop transition, direction and repeat. Say if live playback was not inspected.

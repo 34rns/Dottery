@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-The MCP server exposes 120 tools and eight prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
+The MCP server exposes 122 tools and eight prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
 
 ## README: build and connect
 
@@ -261,6 +261,8 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 | `dottery_layer_breakdown` | P,S; `frame?`, `layers?`, `region?`, `scale?` | `{"project_id":"p","sprite_id":"s","layers":["ink","shading"]}` | Sheet of up to 24 isolated layers. Select a subset or crop a region when the visible canvases cannot fit. |
 | `dottery_before_after_strip` | P,S; `snapshot_id`, `frame?`, `region?`, `scale?`, `layout?:side-by-side/flicker-strip` | `{"project_id":"p","sprite_id":"s","snapshot_id":"baseline","layout":"flicker-strip"}` | Compares the saved baseline frame and current art. Flicker strips alternate the two views twice in one image. |
 | `dottery_color_report` | P,S; `layer?`, `frame?`, `region?` | `{"project_id":"p","sprite_id":"s","layer":"ink","frame":0}` | Exact color counts with a ramp swatch PNG and near-duplicate candidates. An image layer can report native palette indices. |
+| `dottery_critique_sprite` | P; `scope:{sprite_id,layer?,frames?,reference_id?}`, `rubric?` | `{"project_id":"p","scope":{"sprite_id":"s","frames":[0]},"rubric":{"categories":["readability","palette","style"],"colorLimit":8}}` | Coordinate findings with severities, scores, and suggested inspection calls. Explicit image-layer reads can suggest exact repairs. Read only. |
+| `dottery_auto_fix` | P; `scope:{sprite_id,layer,frames?}`, `expected_revision`, `issues:[{kind,frame,x,y}]` | `{"project_id":"p","scope":{"sprite_id":"s","layer":"ink"},"expected_revision":0,"issues":[{"kind":"orphan","frame":0,"x":0,"y":0}]}` | Revalidates explicit `orphan`, `duplicate_color` or `jaggy` candidates at the stated revision. Applies all in one Undo or rejects the request without changes. |
 
 `ExportOptions` is strict with optional `scale:integer1..2048`, `frames:integer>=0[]` (1..512), `layerIds:ID[]` (0..4096), `tag:name`, `trim:boolean`, `padding:integer0..4096`, `extrusion:integer0..4096`. Defaults: scale1, all frames or tag cycle, visible layers, no trim/padding/extrusion. Frames/tag are mutually exclusive. Animated sprites therefore need `frames:[F]` for PNG.
 
@@ -273,6 +275,14 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 `StyleBible` requires `id`, `name`, and a palette of 1–256 unique RGBA values. Optional fields are `ramps` (ordered dark to light, using palette colors once each), `outlineRule`, `outlineColors` (required for `colored`), `lightDirection`, `shadingLevels` (maximum distinct used colors in a ramp per frame), `maxClustersPer100Pixels`, and `clusterRules:{minPixels?,connectivity?:4/8}`. Lighting and shading rules require declared ramps. Lighting compares adjacent colors in the same ramp. Palette and cluster checks use exact visible RGBA. The report excludes hidden layers, guides and references. It counts every matching violation and returns up to 128 locations. `unevaluated` explains where a selected rule lacks a usable sample. Set `rule` to `palette`, `outline`, `lightDirection`, `shadingLevels`, `clusterSize`, or `detailDensity` to focus on one rule. Check at most 256 frames and 4,194,304 source pixels at a time; aggregate compositing and indexed scanning have separate work caps. Use `frame` for larger animations.
 
 ## Exact vision coordinates and limits
+
+### E14 art quality
+
+`critique_sprite` defaults to sprite-space export artwork in timeline order. Pass `frames` in the intended playback order for a subset, or add an explicit image `layer` for cel-local findings. The limit is 32 frames and 1,048,576 source pixels per call; analysis can also reject excessive compositor work. `rubric.categories` selects `readability`, `palette`, `line`, `shading`, `clusters`, `anti_aliasing`, `geometry`, `animation`, `reference`, or `style`. Optional rubric settings are `colorLimit`, `lightDirection`, `symmetry`, `expectedProportions:{width,height}`, `tileable` (`x`, `y`, `both`), and `loop`. Attached style and brief settings inform relevant checks. Raw-layer reads do not evaluate reference alignment or composite style. A single attached reference is selected automatically; choose one by ID when several are attached.
+
+Scores start at 100 and subtract fixed severity weights (high 20, medium 8, low 3), with a floor of zero. A score is `null` when the category has no applicable input. The result retains up to 64 findings and includes complete severity totals for the findings measured. Heuristics flag patterns for inspection; they cannot judge pose, intention, or taste. The playbook's quality gate requires a recheck before final delivery, stopping once no high-severity findings remain or five passes have been done.
+
+`safe_repairs` supplies complete `dottery_auto_fix` calls for an explicit, unlocked, unlinked image cel at a confirmed revision. The tool removes narrowly defined isolated pixels, reroutes exact duplicate indexed colors to their canonical index without changing appearance, and repairs only simple supported contour patterns. Appearance-changing repairs are limited to the placed sprite's interior to protect tile seams; index-only remaps preserve appearance at the border. Do not substitute coordinates or replay after a revision conflict; get a fresh critique. Combine compatible issues in one request to retain one Undo step.
 
 ### E13 inspection sheets
 

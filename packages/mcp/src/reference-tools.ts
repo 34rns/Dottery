@@ -1,4 +1,5 @@
 import {
+  compareReferenceRegions,
   createReferenceDraft,
   DEFAULT_REFERENCE_ASSET_BYTES,
   extractReferencePalette,
@@ -10,7 +11,7 @@ import {
   rgbaSchema,
   type Sprite,
 } from "@dottery/core";
-import { colorDistance, rgbaToHex } from "@dottery/core/color";
+import { rgbaToHex } from "@dottery/core/color";
 import type { CommandData } from "@dottery/core/commands";
 import { Compositor } from "@dottery/core/compositor";
 import { encodePng, type RasterImage } from "@dottery/core/formats";
@@ -259,50 +260,6 @@ function comparisonImage(
       );
     }
   }
-}
-
-function rgbaWord(word: number) {
-  return { r: word >>> 24, g: (word >>> 16) & 255, b: (word >>> 8) & 255, a: word & 255 };
-}
-
-function compareRegions(art: RgbaBuffer, draft: RgbaBuffer, bounds: Rect) {
-  const blockWidth = Math.ceil(bounds.width / 8);
-  const blockHeight = Math.ceil(bounds.height / 8);
-  const right = bounds.x + bounds.width;
-  const bottom = bounds.y + bounds.height;
-  const artBytes = new DataView(art.data.buffer, art.data.byteOffset, art.data.byteLength);
-  const referenceBytes = new DataView(
-    draft.data.buffer,
-    draft.data.byteOffset,
-    draft.data.byteLength,
-  );
-  const worst = [];
-  let total = 0;
-  for (let y = bounds.y; y < bottom; y += blockHeight) {
-    for (let x = bounds.x; x < right; x += blockWidth) {
-      const width = Math.min(blockWidth, right - x);
-      const height = Math.min(blockHeight, bottom - y);
-      let difference = 0;
-      for (let py = y; py < y + height; py++) {
-        for (let px = x; px < x + width; px++) {
-          const a = artBytes.getUint32(((py - bounds.y) * art.width + px - bounds.x) * 4);
-          const b = referenceBytes.getUint32((py * draft.width + px) * 4);
-          if (a !== b) difference += Math.sqrt(colorDistance(rgbaWord(a), rgbaWord(b)));
-        }
-      }
-      total += difference;
-      if (difference > 0)
-        worst.push({ x, y, width, height, distance: difference / (width * height) });
-    }
-  }
-  const mean_distance = total / (bounds.width * bounds.height);
-  return {
-    mean_distance,
-    similarity: 1 / (1 + mean_distance),
-    worst_regions: worst
-      .sort((a, b) => b.distance - a.distance || a.y - b.y || a.x - b.x)
-      .slice(0, 5),
-  };
 }
 
 const projectPath = (id: string) => `/api/projects/${encodeURIComponent(id)}`;
@@ -612,7 +569,7 @@ export function registerReferenceTools(server: McpServer, context: Context) {
         reference_id: args.reference_id,
         frame: args.frame,
         region: bounds,
-        ...compareRegions(art, draft, bounds),
+        ...compareReferenceRegions(art, draft, bounds),
       });
     },
     true,

@@ -59,6 +59,7 @@ import { compactToolError } from "./errors.js";
 import { registerHelperTools } from "./helper-tools.js";
 import { perceptionPng, registerPerceptionTools } from "./perception.js";
 import { registerPrompts } from "./prompts.js";
+import { registerQualityTools } from "./quality-tools.js";
 import { registerReferenceTools } from "./reference-tools.js";
 import { registerReferenceWorkflows } from "./reference-workflows.js";
 
@@ -1518,6 +1519,7 @@ export function registerTools(
     true,
   );
   registerArtDirection({ register, view, edit, result });
+  registerQualityTools({ register, view, edit, result });
   registerPerceptionTools({ register, client, view, readBuffer: visionBuffer, result });
   registerHelperTools({ register, view, edit, result, pixelColor });
   registerEditorEdits({ register, view, edit, result, client });

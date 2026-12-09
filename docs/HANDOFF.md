@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E12 and E13 verified locally; E14 awaits advancement
+description: E14 verified locally; E15 awaits advancement
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -41,7 +41,12 @@ E13 is reviewed and verified locally: single-PNG diagnostic sheets, context, sig
 - `pnpm --filter @dottery/web exec playwright test` passed all 149 Chromium cases. A compiled MCP stdio probe verified exact before/after PNG pixels and revision identities. A fresh offline Windows install passed `node scripts/check-headless.mjs` for headless/Watch export equality and reference/Inbox intake. The packaged skill is byte-identical to [[AI_PLAYBOOK]].
 - Vision snapshots expire on eviction or daemon restart. Other browser engines were not run; the Vite main-chunk warning persists.
 
-The extension commits stay local to `dottery-extension`. E14 (Art quality engine) is the next unchecked prompt and awaits the user's next instruction.
+E14 is reviewed and verified locally: deterministic art critique across all ten categories and revision-guarded auto-fix for narrow raw-cel repairs. Review repairs protect placed tile edges, report detached pixels even when no edit is available, and check cyclic poses and exact palette continuity. The compiled SDK verified exact repair pixels and a single Undo restoring the original snapshot.
+
+- `pnpm lint` (439 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,822 tests in 142 files; 98.00% core lines), `pnpm pack:local` (five builds), and `node scripts/check-mcp-contract.mjs` (122 live schemas and examples) passed.
+- `pnpm --filter @dottery/web exec playwright test` passed all 149 Chromium cases. A fresh offline Windows install passed `node scripts/check-headless.mjs`. The packaged skill matches [[AI_PLAYBOOK]], including the five-pass quality gate. Other browser engines were not run; the Vite main-chunk warning persists.
+
+E14 is the end of this request. Extension commits stay local on `dottery-extension`. E15 (Pro art process library and style presets) is the next unchecked prompt and awaits the user's next instruction.
 
 ## Published product baseline
 

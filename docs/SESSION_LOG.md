@@ -6,6 +6,14 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E14 art quality engine
+
+- Added deterministic raster, palette, animation, aligned reference, and attached style checks with coordinate findings and a five-pass playbook gate. Added explicit, revision-guarded automatic repairs for narrow patterns through shared History. Main paths: `packages/core/src/quality*.ts` and `packages/mcp/src/quality-tools.ts`.
+- Review reproduced potential tile seam damage on placed cel borders, a detached cluster escaping critique, and loop and high-color analysis gaps. A separate regression found an entirely blank sprite passing the readability gate. The initial compiled-SDK probe verified literal repair pixels and one shared Undo.
+- Appearance-changing fixes now preserve all canvas border pixels. Detached art is reported even when a cel is locked, cyclic neighbors are checked across the starting frame, and animation palette checks use exact counts throughout the input budget. The SDK integration also checks that staged critiques cannot authorize repairs.
+- `pnpm lint` (439 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,822 tests in 142 files, 98.00% core lines), `pnpm pack:local` (all five builds), and `node scripts/check-mcp-contract.mjs` (122 schemas and examples) passed. The reviewed compiled SDK stdio path verified a blank and detached finding, exact repaired bytes, and Undo restoring the original snapshot.
+- `pnpm --filter @dottery/web exec playwright test` passed all 149 Chromium cases. `node scripts/check-headless.mjs` passed on a fresh offline Windows install. Other browser engines were not run; the Vite chunk warning persists. E15 awaits the user's next instruction.
+
 ## 2026-12-09: E13 diagnostic views and snapshot comparisons
 
 - Added exact labeled inspection sheets, contextual backgrounds, ruler crops, isolated layers, color swatches and histograms, and optional animation overlays. Added a bounded daemon cache for committed frame comparisons and exposed eight new MCP tools. Updated the packaged playbook with guidance for choosing views.

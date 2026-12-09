@@ -163,7 +163,11 @@ function guardIndexedWork(project: Project, selected: Sprite, frameCount: number
   }
 }
 
-function guardCompositeWork(sprite: Sprite, frame: number | undefined, frameCount: number): void {
+function guardCompositeWork(
+  sprite: Sprite,
+  selected: ReadonlySet<number> | undefined,
+  frameCount: number,
+): void {
   const { width, height, layers, cels, tilemaps, frames, tags, references } = sprite;
   const area = width * height;
   // These are the compositor's hierarchy bounds, enforced here before export's project parse.
@@ -239,7 +243,7 @@ function guardCompositeWork(sprite: Sprite, frame: number | undefined, frameCoun
   }
   for (const cel of cels) {
     if (!cel.linkedTo) chargeOwnership(cel.buffer);
-    if ((frame !== undefined && frame !== cel.frameIndex) || !active.has(cel.layerId)) continue;
+    if ((selected && !selected.has(cel.frameIndex)) || !active.has(cel.layerId)) continue;
     const clippedWidth = Math.max(
       0,
       Math.min(width, cel.x + cel.buffer.width) - Math.max(0, cel.x),
@@ -252,13 +256,36 @@ function guardCompositeWork(sprite: Sprite, frame: number | undefined, frameCoun
   }
 }
 
+export function guardInspectionFrames(
+  project: Project,
+  sprite: Sprite,
+  frames?: readonly number[],
+) {
+  if (
+    frames?.some(
+      (index) => !Number.isSafeInteger(index) || index < 0 || index >= sprite.frames.length,
+    )
+  )
+    throw new RangeError("Frame does not exist");
+  if (frames && (!frames.length || new Set(frames).size !== frames.length))
+    throw new RangeError("Choose nonempty, distinct frames");
+  const count = frames?.length ?? sprite.frames.length;
+  if (count > MAX_FRAMES)
+    throw new RangeError("Style check exceeds 256 frames; request a single frame");
+  if (sprite.width * sprite.height * count > MAX_SOURCE_PIXELS)
+    throw new RangeError("Style check exceeds 4,194,304 source pixels; request a single frame");
+  guardCompositeWork(sprite, frames && new Set(frames), count);
+  guardIndexedWork(project, sprite, count);
+}
+
 /** Inspect full-resolution export art in frame order, using sprite-space coordinates. */
 export function checkStyle(
   project: Project,
   spriteId: string,
   bible: StyleBible,
-  frame?: number,
+  frame?: number | readonly number[],
   rule?: StyleRule,
+  onViolation?: (violation: StyleViolation) => void,
 ): StyleReport {
   idSchema.parse(spriteId);
   if (rule !== undefined && !styleRuleIds.includes(rule))
@@ -267,19 +294,9 @@ export function checkStyle(
   if (!sprite) throw new RangeError("Sprite does not exist");
   const width = dimensionSchema.parse(sprite.width);
   const height = dimensionSchema.parse(sprite.height);
-  if (
-    frame !== undefined &&
-    (!Number.isSafeInteger(frame) || frame < 0 || frame >= sprite.frames.length)
-  )
-    throw new RangeError("Frame does not exist");
-  const frameCount = frame === undefined ? sprite.frames.length : 1;
-  if (frameCount > MAX_FRAMES)
-    throw new RangeError("Style check exceeds 256 frames; request a single frame");
+  const selected = typeof frame === "number" ? [frame] : frame;
   const area = width * height;
-  if (area * frameCount > MAX_SOURCE_PIXELS)
-    throw new RangeError("Style check exceeds 4,194,304 source pixels; request a single frame");
-  guardCompositeWork(sprite, frame, frameCount);
-  guardIndexedWork(project, sprite, frameCount);
+  guardInspectionFrames(project, sprite, selected);
 
   const rules = styleBibleSchema.parse(bible);
   const selectedRules = rule === undefined ? styleRuleIds : [rule];
@@ -310,7 +327,7 @@ export function checkStyle(
   const frames = renderFrames(
     project,
     spriteId,
-    frame === undefined ? undefined : { frames: [frame] },
+    selected === undefined ? undefined : { frames: [...selected] },
   );
   const clusterScan: ClusterScan | undefined =
     minimum !== undefined || densityLimit !== undefined
@@ -331,8 +348,11 @@ export function checkStyle(
     const note = (rule: StyleRule, x: number, y: number, message: string) => {
       counts[rule] = (counts[rule] ?? 0) + 1;
       totalViolations++;
-      if (violations.length < MAX_REPORTED_VIOLATIONS)
-        violations.push({ rule, frame: frameIndex, x, y, message });
+      if (violations.length < MAX_REPORTED_VIOLATIONS || onViolation) {
+        const violation = { rule, frame: frameIndex, x, y, message };
+        if (violations.length < MAX_REPORTED_VIOLATIONS) violations.push(violation);
+        onViolation?.(violation);
+      }
     };
     const { data } = image;
     const bytes = new DataView(data.buffer, data.byteOffset, data.byteLength);

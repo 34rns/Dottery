@@ -394,3 +394,7 @@ Style checks read exported artwork in sprite space. They report exact palette me
 Accepted on 2026-12-09 for E13. The diagnostic tools return an integer-scale, labeled PNG and structured geometry. They inspect confirmed or staged artwork without editing it. Raw image-layer observations keep cel coordinates and duplicate palette indices. Sprite-space inspection excludes reference overlays and guides by default; isolated layer tools can show an explicitly addressed hidden or guide layer.
 
 Vision snapshots are immutable PNGs of one committed sprite frame, stored in a bounded, Bearer-only daemon cache. They have opaque IDs, do not create project revisions or Undo entries, and expire on eviction or daemon restart. Snapshot and reference comparisons are exact on their aligned images; measured differences and overlays are visual evidence, not judgments of taste.
+
+## D-077: Measured art critique and revision-guarded pixel repairs
+
+Accepted on 2026-12-09 for E14. Scene context, declared style rules, and reproducible pixel patterns provide evidence for manual review. Scores are deterministic severity tallies; they do not judge taste. Coordinates are explicit and follow the selected sprite or raw image cel. Repairs require explicit coordinates and a confirmed revision. They recheck narrow patterns against current bytes and enter shared History as one atomic, undoable batch.

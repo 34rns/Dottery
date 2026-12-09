@@ -85,6 +85,16 @@ export {
   serializeProject,
 } from "./model/serialization.js";
 export {
+  buildQualityFix,
+  critiqueSprite,
+  type QualityIssue,
+  type QualityScope,
+  qualityFixCategory,
+  qualityTarget,
+} from "./quality.js";
+export { qualityRubricSchema } from "./quality-types.js";
+export { compareReferenceRegions } from "./reference-quality.js";
+export {
   createReferenceDraft,
   createReferenceLayerCommand,
   type ReferenceAssistMode,

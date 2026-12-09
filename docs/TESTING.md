@@ -8,6 +8,8 @@ updated: 2026-12-09
 
 ## Extension checks
 
+E14: `packages/core/src/quality*.test.ts` covers clean and intentionally flawed raster, palette and animation fixtures, style/reference aggregation, conservative repair detection, and protection of placed tile edges. `packages/mcp/src/quality-tools.test.ts` verifies read-only critique, exact cel coordinates, atomic rejection, one-step Undo, and staged/stale-revision rejection against a real daemon.
+
 E13: `packages/core/src/vision/inspection-*.test.ts` checks integer placement, label/ruler pixels, image-derived views, animation overlays and exact swatches. `packages/mcp/src/perception.test.ts` decodes the single PNG from each new SDK tool and checks snapshots before and after edits. `packages/daemon/src/vision-snapshots.test.ts` covers the authenticated cache and its limits.
 
 E12: run `packages/core/src/{art-direction,style}.test.ts` for optional metadata save/Undo/Redo with reference assets, unchanged artwork output, and intentional rule violations. `packages/mcp/src/art-direction.test.ts` exercises all five tools through the SDK and a temporary daemon. `apps/web/e2e/brief.spec.ts` tests the 375px Beginner inspector, draft retention under More, native save, and shared edit/conflict behavior.
