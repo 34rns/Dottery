@@ -2049,12 +2049,13 @@ export function App({
       </a>
       <header className="menu-bar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
+          <img
+            className="brand-mark"
+            src={`${import.meta.env.BASE_URL}logo.svg`}
+            alt=""
+            width={16}
+            height={16}
+          />
           <h1>Dottery</h1>
         </div>
         <nav aria-label="Application menu" className="application-menu">

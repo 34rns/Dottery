@@ -145,6 +145,22 @@ try {
         .getByRole("status", { name: "Document connection" })
         .getByText("Shared document")
         .waitFor();
+      const mark = page.locator(".brand-mark");
+      await mark.waitFor();
+      assert.equal(
+        await mark.evaluate((image) => image.decode().then(() => image.naturalWidth)),
+        16,
+      );
+      const manifest = await fetch(new URL("manifest.webmanifest", web));
+      assert.equal(manifest.headers.get("content-type"), "application/manifest+json");
+      const { icons } = await manifest.json();
+      assert.equal(icons.length, 4);
+      for (const { src } of icons) {
+        const icon = await fetch(new URL(src, web));
+        assert.equal(icon.status, 200);
+        assert.equal(icon.headers.get("content-type"), "image/png");
+        await icon.arrayBuffer();
+      }
       if ((await page.locator(".editor-shell").getAttribute("data-editor-mode")) === "beginner") {
         await page.getByText("Help", { exact: true }).click();
         await page.getByRole("button", { name: "Switch to Pro mode", exact: true }).click();

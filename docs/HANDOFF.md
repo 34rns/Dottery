@@ -55,7 +55,11 @@ E16 is reviewed and verified: read-only AI status, checklist and layer notes; ch
 
 E17 `4b259d3` is reviewed and verified: 2,928 coverage tests at two workers, lint/typecheck/five builds, 140 exact MCP schemas, and four final AI review Chromium cases. The initial full 153-case Chromium suite passed before review fixes. Pins persist on export-excluded guides, and detached proposals require editor approval.
 
-E18 is reviewed and verified: 2,955 tests, three focused Chromium replay cases, lint, typecheck, local build and all 140 MCP schemas. The final audit-retention reader also passed 11 targeted tests. Native save/replay reconstitutes exact PNG pixels, standalone edits continue audited files, and restore checks the displayed revision. Earlier entries can become metadata-only as the bounded replay window advances. E19 is next. The user authorized E17–E25 in order and asked to stop before E26. Extension commits stay local; prepare distribution without publishing.
+E18 `490b45a` is reviewed and verified: 2,955 tests, three focused Chromium replay cases, lint, typecheck, local build and all 140 MCP schemas. The final audit-retention reader also passed 11 targeted tests. Native save/replay reconstitutes exact PNG pixels, standalone edits continue audited files, and restore checks the displayed revision. Earlier entries can become metadata-only as the bounded replay window advances.
+
+E19 brand assets are verified: `pnpm brand:build` draws the source mark with the local Dottery CLI; the generated SVG matches the raster grid at 16, 32, and 128 px. The final lint, typecheck, local pack, 140 MCP schemas, and installed Watch smoke passed. The packaged browser served the header SVG and manifest icons, and CLI help displayed the mark. E20 is next.
+
+The user authorized E17–E25 in order and asked to stop before E26. Extension commits stay local; prepare distribution without publishing.
 
 ## Published product baseline
 

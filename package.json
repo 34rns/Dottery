@@ -12,6 +12,7 @@
     "dev": "pnpm --filter @dottery/web dev",
     "daemon": "pnpm --filter @dottery/core build && pnpm --filter @dottery/daemon build && pnpm --filter @dottery/daemon start",
     "build": "pnpm --recursive run build",
+    "brand:build": "pnpm --filter @dottery/core --filter @dottery/daemon --filter @dottery/cli --filter @dottery/mcp build && node scripts/brand-build.mjs",
     "pack:local": "pnpm build && node scripts/build-distribution.mjs && npm pack ./dist/release --ignore-scripts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

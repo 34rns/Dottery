@@ -5,12 +5,21 @@ import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { logoRows, tagline } from "../branding/brand-art.mjs";
 import { runCli } from "../packages/cli/dist/index.js";
 import { startDaemon } from "../packages/daemon/dist/index.js";
 import { runMcp } from "../packages/mcp/dist/stdio.js";
 
 const HOST = "127.0.0.1";
-const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" };
+const TYPES = {
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".html": "text/html",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json",
+};
 const CLI_COMMANDS = [
   "run",
   "render",
@@ -23,7 +32,12 @@ const CLI_COMMANDS = [
   "export_making_of",
   "replay",
 ];
-const SERVE_HELP = `Usage: dottery serve [--headless | --watch] [--sample | --project PATH]
+const mark = logoRows
+  .slice(4, 13)
+  .map((row) => row.slice(4, 12).replace(/[HCM]/g, "#").replace(/[IS.]/g, " ").trimEnd());
+const SERVE_HELP = `${mark.map((row, index) => `${row.padEnd(9)}${index === 2 ? "Dottery" : index === 4 ? tagline : ""}`.trimEnd()).join("\n")}
+
+Usage: dottery serve [--headless | --watch] [--sample | --project PATH]
                      [--no-open] [--daemon-port PORT] [--config PATH]
 
 --headless  Start the daemon only.
@@ -42,7 +56,11 @@ class ServeUsageError extends Error {
 async function serveWeb() {
   const root = new URL("../web/", import.meta.url);
   const assets = await readdir(new URL("assets/", root));
-  const paths = ["index.html", ...assets.map((asset) => `assets/${asset}`)];
+  const publicFiles = await readdir(root, { withFileTypes: true });
+  const paths = [
+    ...publicFiles.filter((entry) => entry.isFile()).map(({ name }) => name),
+    ...assets.map((asset) => `assets/${asset}`),
+  ];
   const files = new Map();
   for (const path of paths) {
     const type = TYPES[extname(path)];

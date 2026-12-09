@@ -6,6 +6,10 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E19 original brand and icons
+
+- Drew the canonical 16×16 mark through the Dottery CLI and generated the pixel wordmark, icon sizes, favicons, manifest, and social cards from checked-in grids. Wired the header and packaged launcher and verified the exact pixels at 16, 32, and 128 px. `pnpm brand:build`, lint, typecheck, local packaging, MCP contract check, and fresh installed Watch/CLI smoke passed. E20 is next.
+
 ## 2026-12-09: E18 making-of replay and audit trail
 
 - Added bounded native audit deltas from actual committed art revisions, including Undo/Redo, timestamps and AI rationale. Added desktop replay, revision restore, GIF/PNG sequence, and CLI making-of export. The workspace gate passed 2,947 tests at two workers after a transient browser-lifecycle failure passed on rerun. Two real Chromium replay cases passed. Independent review is active.

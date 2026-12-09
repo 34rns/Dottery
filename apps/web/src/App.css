@@ -142,20 +142,8 @@ h4 {
   gap: 9px;
 }
 .brand-mark {
-  display: grid;
-  grid-template-columns: 6px 6px;
-  gap: 2px;
-}
-.brand-mark i {
-  width: 6px;
-  height: 6px;
-  background: var(--accent);
-}
-.brand-mark :where(i:nth-child(2)) {
-  background: #8ba8a2;
-}
-.brand-mark :where(i:last-child) {
-  background: #66706d;
+  flex: none;
+  image-rendering: pixelated;
 }
 .application-menu {
   display: flex;
