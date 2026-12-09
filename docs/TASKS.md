@@ -43,7 +43,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-The user supplied and authorized the extension prompts in order, with verification at each boundary. The current resume starts with E9, after the prior stop at E8. The P24 backlog is historical follow-up scope unless an extension prompt covers it. [[HANDOFF]] records the active boundary.
+The user authorized E10 and E11 in order, with verification at each boundary. The P24 backlog is historical follow-up scope unless an extension prompt covers it. [[HANDOFF]] records the active boundary.
 
 ## Extension pack
 
@@ -59,7 +59,7 @@ The user supplied and authorized the extension prompts in order, with verificati
 | [x] | E7 | Watch mode (live AI drawing) | |
 | [x] | E8 | Headless mode | |
 | [x] | E9 | Beginner mode | |
-| [ ] | E10 | Easy animation and sheet maker | |
+| [x] | E10 | Easy animation and sheet maker | |
 | [ ] | E11 | Full AI control parity | |
 | [ ] | E12 | Art brief and style bible | |
 | [ ] | E13 | AI perception upgrade (better eyes) | |

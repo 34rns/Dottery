@@ -1,15 +1,16 @@
 import { rgbaToIndexed } from "../image/conversion.js";
 import { encodeBase64 } from "../model/base64.js";
-import { MAX_DIMENSION, type PixelBuffer, type Project } from "../model/schemas.js";
+import { MAX_DIMENSION, type PixelBuffer, type Project, type Sprite } from "../model/schemas.js";
 import type { Rect } from "../raster/internal.js";
 import { applyCanvasCommand } from "../structure/canvas.js";
 import { applyCelCommand } from "../structure/cel.js";
 import { applyFrameCommand } from "../structure/frame.js";
-import type { RasterImage } from "./png.js";
+import { decodePng, type RasterImage } from "./png.js";
 import {
   decodeRasterBytes,
   type ImportSpriteSheetCommandData,
   MAX_RASTER_BYTES,
+  MAX_SHEET_FRAMES,
   plainOptions,
   type SerializedRasterImage,
   type SliceOptions,
@@ -20,7 +21,6 @@ import {
 export type { SerializedRasterImage, SliceOptions } from "./slice-schemas.js";
 
 export type ImageSlice = Rect & { image: RasterImage };
-const MAX_SHEET_FRAMES = 4096;
 
 /** Find source-space slices without copying their pixels. */
 export function sliceRectangles(
@@ -133,32 +133,46 @@ export function validateImportSlices(rects: readonly Rect[], existingFrames: num
     );
 }
 
+function readStoredPng(project: Project, sprite: Sprite, referenceId: string): RasterImage {
+  const reference = sprite.references?.find(({ id }) => id === referenceId);
+  if (!reference) throw new RangeError("Reference does not exist in the specified sprite");
+  const asset = project.assets?.[reference.assetId];
+  if (asset?.mime !== "image/png")
+    throw new RangeError("Sheet source must be a stored PNG reference");
+  const image = decodePng(asset.bytes);
+  if (image.width !== reference.sourceInfo.width || image.height !== reference.sourceInfo.height)
+    throw new RangeError("Decoded reference source dimensions must match source metadata");
+  return image;
+}
+
 /** Internal command stage: only the registry's isolated clone may be edited here. */
 export function applyImportSpriteSheet(
   project: Project,
   command: ImportSpriteSheetCommandData,
 ): void {
-  const {
-    spriteId,
-    layerId,
-    image: encoded,
-    slicing,
-    mode = "append",
-    durationMs = 100,
-  } = command.params;
+  const { params } = command;
+  const { spriteId, layerId, slicing, mode = "append", durationMs = 100, frames } = params;
   const sprite = project.sprites.find((sprite) => sprite.id === spriteId);
   if (!sprite) throw new RangeError("Sprite does not exist");
   if (sprite.layers.find((layer) => layer.id === layerId)?.type !== "image")
     throw new RangeError("Import requires an existing image layer");
-  const image: RasterImage = {
-    width: encoded.width,
-    height: encoded.height,
-    data: new Uint8ClampedArray(
-      decodeRasterBytes(encoded.data, encoded.width * encoded.height * 4),
-    ),
-  };
+  const image =
+    "referenceId" in params
+      ? readStoredPng(project, sprite, params.referenceId)
+      : {
+          width: params.image.width,
+          height: params.image.height,
+          data: new Uint8ClampedArray(
+            decodeRasterBytes(params.image.data, params.image.width * params.image.height * 4),
+          ),
+        };
   const rects = sliceRectangles(image, slicing);
   validateImportSlices(rects, mode === "append" ? sprite.frames.length : 0);
+  if (
+    frames &&
+    (frames.length !== rects.length || frames.some((frame) => frame.sliceIndex >= rects.length))
+  )
+    throw new RangeError("Frame order must include each detected slice exactly once");
   const width = Math.max(...rects.map((rect) => rect.width));
   const height = Math.max(...rects.map((rect) => rect.height));
   const palette = project.palettes.find((palette) => palette.id === sprite.paletteId);
@@ -180,7 +194,7 @@ export function applyImportSpriteSheet(
       applyFrameCommand(sprite, { type: "DeleteTag", params: { spriteId, name: tag.name } });
     applyFrameCommand(sprite, {
       type: "SetFrameDuration",
-      params: { spriteId, frameIndex: 0, durationMs },
+      params: { spriteId, frameIndex: 0, durationMs: frames?.[0]?.durationMs ?? durationMs },
     });
   }
   const nextWidth = mode === "replace" ? width : Math.max(sprite.width, width);
@@ -193,9 +207,13 @@ export function applyImportSpriteSheet(
   const first = mode === "replace" ? 0 : sprite.frames.length;
   for (let i = 0; i < buffers.length; i++) {
     const frameIndex = first + i;
+    const frame = frames?.[i];
     if (mode === "append" || i > 0)
-      applyFrameCommand(sprite, { type: "AddFrame", params: { spriteId, durationMs } });
-    const buffer = buffers[i] as PixelBuffer;
+      applyFrameCommand(sprite, {
+        type: "AddFrame",
+        params: { spriteId, durationMs: frame?.durationMs ?? durationMs },
+      });
+    const buffer = buffers[frame?.sliceIndex ?? i] as PixelBuffer;
     applyCelCommand(sprite, {
       type: "SetCel",
       params: {

@@ -1,4 +1,4 @@
-import type { Project } from "@dottery/core";
+import { frameSchema, type Project, type ReferenceAsset } from "@dottery/core";
 import type { CelTarget, CommandData } from "@dottery/core/commands";
 import type { RasterImage, SliceOptions } from "@dottery/core/formats";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -19,13 +19,23 @@ export type SpriteSheetImportProps = {
   spriteId: string;
   layerId: string | undefined;
   revision: number;
+  reference?: { name: string; image: RasterImage; id?: string; mime?: ReferenceAsset["mime"] };
   onCommand: (command: CommandData, label: string) => void;
   onActivate: (target: CelTarget) => void;
   onClose: () => void;
 };
 
+type SheetSource = NonNullable<SpriteSheetImportProps["reference"]> & { fromReference?: true };
+type FrameDraft = { sliceIndex: number; duration: string | null };
+const DEFAULT_DURATION_MS = 100;
+
+function parseDuration(value: string): number | null {
+  const duration = frameSchema.shape.durationMs.safeParse(Number(value));
+  return duration.success ? duration.data : null;
+}
+
 export function SpriteSheetImport(props: SpriteSheetImportProps) {
-  const { project, spriteId, layerId, revision, onCommand, onActivate, onClose } = props;
+  const { project, spriteId, layerId, revision, reference, onCommand, onActivate, onClose } = props;
   const ref = useRef<HTMLDialogElement>(null),
     fileInput = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -38,12 +48,14 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
   latest.current = props;
   const [captured] = useState(() => captureImportTarget({ project, spriteId, layerId, revision }));
   const current = isImportTargetCurrent(captured, props);
-  const [image, setImage] = useState<RasterImage | null>(null);
-  const [filename, setFilename] = useState("");
+  const [source, setSource] = useState<SheetSource | null>(() =>
+    reference ? { ...reference, fromReference: true } : null,
+  );
+  const image = source?.image ?? null;
   const [mode, setMode] = useState<SliceOptions["mode"]>("grid");
   const [fields, setFields] = useState<Record<string, string>>({
-    cellWidth: "16",
-    cellHeight: "16",
+    cellWidth: image ? String(Math.min(captured.sprite?.width ?? 16, image.width)) : "16",
+    cellHeight: image ? String(Math.min(captured.sprite?.height ?? 16, image.height)) : "16",
     margin: "0",
     spacing: "0",
     rows: "1",
@@ -51,28 +63,66 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
     connectivity: "4",
   });
   const [destination, setDestination] = useState<"frames" | "sprites">("frames");
-  const [duration, setDuration] = useState("100");
+  const [duration, setDuration] = useState(String(DEFAULT_DURATION_MS));
+  const [editedFrames, setEditedFrames] = useState<FrameDraft[] | null>(null);
+  const [selectedSlice, setSelectedSlice] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const titleId = useId(),
-    hintId = useId();
+    hintId = useId(),
+    durationErrorId = useId();
   const frameError = frameImportError(project, spriteId, layerId);
   const preview = useMemo(() => {
-    if (!image) return { slices: [], slicing: null, error: null };
+    if (!image) return { slices: [], slicing: null, width: 0, height: 0, error: null };
     try {
       const slicing = parseSliceOptions(mode, fields);
-      return { slices: prepareSlices(image, slicing), slicing, error: null };
+      const slices = prepareSlices(image, slicing).map(({ x, y, width, height }) => ({
+        x,
+        y,
+        width,
+        height,
+      }));
+      return {
+        slices,
+        slicing,
+        width: Math.max(...slices.map((slice) => slice.width)),
+        height: Math.max(...slices.map((slice) => slice.height)),
+        error: null,
+      };
     } catch (cause) {
       return {
         slices: [],
         slicing: null,
+        width: 0,
+        height: 0,
         error: cause instanceof Error ? cause.message : "Invalid slice settings.",
       };
     }
   }, [image, mode, fields]);
-  const durationMs = Number(duration);
-  const durationValid =
-    duration.trim() !== "" && Number.isSafeInteger(durationMs) && durationMs > 0;
+  const durationMs = parseDuration(duration);
+  const frames = useMemo(
+    () => editedFrames ?? preview.slices.map((_, sliceIndex) => ({ sliceIndex, duration: null })),
+    [editedFrames, preview.slices],
+  );
+  const timedFrames = useMemo(
+    () =>
+      frames.map((frame) => ({
+        sliceIndex: frame.sliceIndex,
+        durationMs: frame.duration === null ? durationMs : parseDuration(frame.duration),
+      })),
+    [frames, durationMs],
+  );
+  const invalidDurations =
+    durationMs === null || timedFrames.some((frame) => frame.durationMs === null);
+  const selectedIndex = frames.findIndex((frame) => frame.sliceIndex === selectedSlice);
+  const selectedFrame = frames[selectedIndex];
+  const frameCanvas =
+    destination === "frames" && captured.sprite
+      ? {
+          width: Math.max(captured.sprite.width, preview.width),
+          height: Math.max(captured.sprite.height, preview.height),
+        }
+      : null;
   const limitError =
     destination === "sprites" && preview.slices.length > 1023
       ? "Import at most 1023 separate sprites at once."
@@ -84,7 +134,7 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
     current &&
     image !== null &&
     preview.slicing !== null &&
-    durationValid &&
+    !invalidDurations &&
     !loading &&
     !limitError &&
     (destination !== "frames" || !frameError);
@@ -93,6 +143,23 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
     cancelled.current = true;
     request.current++;
     onClose();
+  }
+
+  function resetFrameEdits() {
+    setEditedFrames(null);
+    setSelectedSlice(0);
+    setError(null);
+  }
+
+  function moveSelectedFrame(delta: number) {
+    const nextIndex = selectedIndex + delta;
+    const neighbor = frames[nextIndex];
+    if (!selectedFrame || !neighbor) return;
+    const next = [...frames];
+    next[selectedIndex] = neighbor;
+    next[nextIndex] = selectedFrame;
+    setEditedFrames(next);
+    setError(null);
   }
 
   useEffect(() => {
@@ -123,9 +190,8 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
 
   async function pick(file: File | undefined) {
     const sequence = ++request.current;
-    setImage(null);
-    setError(null);
-    setFilename(file?.name ?? "");
+    setSource(null);
+    resetFrameEdits();
     if (!file) {
       setLoading(false);
       return;
@@ -139,7 +205,7 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
     try {
       const decoded = await readPngFile(file, isCurrent);
       if (!decoded || !isCurrent()) return;
-      setImage(decoded);
+      setSource({ image: decoded, name: file.name });
       setFields((old) => ({
         ...old,
         cellWidth: String(Math.min(captured.sprite?.width ?? 16, decoded.width)),
@@ -169,7 +235,7 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
         onChange={(event) => {
           const value = event.currentTarget.value;
           setFields((old) => ({ ...old, [name]: value }));
-          setError(null);
+          resetFrameEdits();
         }}
       />
     </label>
@@ -191,8 +257,9 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
           event.preventDefault();
           if (
             !valid ||
-            !image ||
+            !source ||
             !preview.slicing ||
+            durationMs === null ||
             submitting.current ||
             cancelled.current ||
             !isImportTargetCurrent(captured, latest.current)
@@ -205,11 +272,16 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
               spriteId,
               layerId,
               revision,
-              image,
+              image: source.image,
               slicing: preview.slicing,
               destination,
               durationMs,
-              name: filename,
+              name: source.name,
+              referenceId: source.mime === "image/png" ? source.id : undefined,
+              frames: editedFrames?.map(({ sliceIndex, duration }) =>
+                duration === null ? { sliceIndex } : { sliceIndex, durationMs: Number(duration) },
+              ),
+              requireUndo: source.fromReference === true || editedFrames !== null,
             });
             onCommand(action.command, action.label);
             onActivate(action.activate);
@@ -241,6 +313,7 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
               }}
             />
           </label>
+          {source?.fromReference ? <p className="sheet-hint">Reference: {source.name}</p> : null}
           <div className="sheet-fields">
             <label>
               Slice mode
@@ -248,7 +321,7 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
                 value={mode}
                 onChange={(event) => {
                   setMode(event.currentTarget.value as SliceOptions["mode"]);
-                  setError(null);
+                  resetFrameEdits();
                 }}
               >
                 <option value="grid">Cell dimensions</option>
@@ -289,6 +362,7 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
                   onChange={(event) => {
                     const value = event.currentTarget.value;
                     setFields((old) => ({ ...old, connectivity: value }));
+                    resetFrameEdits();
                   }}
                 >
                   <option value="4">4 neighbors</option>
@@ -304,34 +378,149 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
                 min={1}
                 step={1}
                 value={duration}
-                aria-invalid={!durationValid}
-                onChange={(event) => setDuration(event.currentTarget.value)}
+                aria-invalid={durationMs === null}
+                aria-describedby={durationMs === null ? durationErrorId : undefined}
+                onChange={(event) => {
+                  setDuration(event.currentTarget.value);
+                  setError(null);
+                }}
               />
             </label>
           </div>
           {destination === "frames" && frameError ? (
             <p className="sheet-hint">{frameError}</p>
           ) : null}
+          {destination === "frames" && captured.sprite?.colorMode === "indexed" ? (
+            <p className="sheet-hint">
+              Preview shows source colors. Imported frames use this sprite’s palette.
+            </p>
+          ) : null}
           {destination === "sprites" ? (
             <p className="sheet-hint">
               Each slice becomes an RGBA sprite using this sprite’s shared palette.
             </p>
+          ) : null}
+          {selectedFrame ? (
+            <fieldset className="sheet-frame-settings">
+              <legend>Frame order and timing</legend>
+              <div className="sheet-fields">
+                <label>
+                  Frame to edit
+                  <select
+                    value={selectedSlice}
+                    onChange={(event) => setSelectedSlice(Number(event.currentTarget.value))}
+                  >
+                    {frames.map(({ sliceIndex }, index) => (
+                      <option key={sliceIndex} value={sliceIndex}>
+                        Frame {index + 1} · slice {sliceIndex + 1}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Frame duration override (ms)
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    step={1}
+                    value={selectedFrame.duration ?? duration}
+                    aria-invalid={timedFrames[selectedIndex]?.durationMs === null}
+                    aria-describedby={
+                      timedFrames[selectedIndex]?.durationMs === null ? durationErrorId : undefined
+                    }
+                    onChange={(event) => {
+                      const value = event.currentTarget.value;
+                      setEditedFrames(
+                        frames.map((frame) =>
+                          frame === selectedFrame ? { ...frame, duration: value } : frame,
+                        ),
+                      );
+                      setError(null);
+                    }}
+                  />
+                </label>
+              </div>
+              <div className="sheet-frame-actions">
+                <button
+                  type="button"
+                  aria-disabled={selectedIndex === 0}
+                  onClick={() => moveSelectedFrame(-1)}
+                >
+                  Move earlier
+                </button>
+                <button
+                  type="button"
+                  aria-disabled={selectedIndex === frames.length - 1}
+                  onClick={() => moveSelectedFrame(1)}
+                >
+                  Move later
+                </button>
+              </div>
+              {frameCanvas &&
+              preview.slices.some(
+                (slice) =>
+                  slice.width !== preview.slices[0]?.width ||
+                  slice.height !== preview.slices[0]?.height,
+              ) ? (
+                <p className="sheet-hint">
+                  Slices vary in size. Frames share a {frameCanvas.width} × {frameCanvas.height} px
+                  canvas and start at its top left.
+                </p>
+              ) : null}
+            </fieldset>
+          ) : null}
+          {invalidDurations ? (
+            <div className="sheet-duration-feedback">
+              <p className="sheet-error" id={durationErrorId}>
+                {durationMs === null
+                  ? "Duration must be a positive whole number of milliseconds."
+                  : "Each frame duration must be a positive whole number of milliseconds."}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (durationMs === null) setDuration(String(DEFAULT_DURATION_MS));
+                  setEditedFrames(
+                    (old) =>
+                      old?.map((frame) =>
+                        frame.duration !== null && parseDuration(frame.duration) === null
+                          ? { ...frame, duration: null }
+                          : frame,
+                      ) ?? null,
+                  );
+                  setError(null);
+                }}
+              >
+                {durationMs === null
+                  ? `Reset invalid durations to ${DEFAULT_DURATION_MS} ms`
+                  : "Replace invalid durations with default"}
+              </button>
+            </div>
           ) : null}
         </div>
         <output aria-live="polite">
           {loading
             ? "Reading PNG…"
             : image
-              ? `${image.width} × ${image.height} px; ${preview.slices.length} slices${preview.slices.length ? `; ${Math.max(...preview.slices.map((slice) => slice.width))} × ${Math.max(...preview.slices.map((slice) => slice.height))} px maximum` : ""}`
+              ? `${image.width} × ${image.height} px; ${preview.slices.length} slices${preview.slices.length ? `; ${preview.width} × ${preview.height} px maximum` : ""}`
               : "Choose a PNG to preview slices."}
         </output>
         {preview.error || limitError ? (
           <p className="sheet-error">{limitError ?? preview.error}</p>
         ) : null}
-        {!durationValid ? (
-          <p className="sheet-error">Duration must be a positive whole number of milliseconds.</p>
+        {image ? (
+          <SheetPreview
+            image={image}
+            slices={preview.slices}
+            playback={{
+              frames: timedFrames,
+              frameCanvas,
+              selectedSlice,
+              canPlay: !invalidDurations,
+            }}
+          />
         ) : null}
-        {image ? <SheetPreview image={image} slices={preview.slices} /> : null}
         <div className="sheet-actions">
           <button type="button" onClick={close}>
             Cancel

@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { type Frame, frameSchema, type Tag, tagSchema } from "../model/schemas.js";
 
+export {
+  type AnimationPreset,
+  animationQuickStarts,
+  buildAnimationQuickStart,
+} from "./quick-start.js";
+
 export interface PlaybackState {
   frameIndex: number;
   finished: boolean;

@@ -3,6 +3,7 @@ import {
   extractReferencePalette,
   generateId,
   type Project,
+  type ReferenceAsset,
   type RGBA,
   type referenceGridSuggestion,
 } from "@dottery/core";
@@ -23,6 +24,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { AnimationPreview } from "./animation/AnimationPreview.js";
+import { FrameHelper } from "./animation/FrameHelper.js";
 import { OnionControls } from "./animation/OnionControls.js";
 import { renderOnion } from "./animation/onion.js";
 import { Timeline } from "./animation/Timeline.js";
@@ -47,6 +49,7 @@ import { createDemoProject } from "./demo.js";
 import { SharedProjectExistsError } from "./document/protocol.js";
 import { createStandaloneStore, type DocumentStore } from "./document/store.js";
 import { ExportDialog } from "./export/ExportDialog.js";
+import { SheetMaker } from "./export/SheetMaker.js";
 import { downloadNativeProject, newSpriteAction } from "./files/actions.js";
 import { NewSpriteDialog } from "./files/NewSpriteDialog.js";
 import { Icon } from "./Icon.js";
@@ -103,9 +106,16 @@ type AppProps = {
   initialMode?: EditorMode;
   showWelcomeOnStart?: boolean;
   protectInitialProject?: boolean;
-  replaceProject?: (project: Project) => Promise<void>;
+  replaceProject?: (project: Project, initialOnion?: boolean) => Promise<void>;
+  initialOnion?: boolean;
 };
-type FileDialog = "export" | "settings" | "new" | "inbox" | "drawing-help";
+type FileDialog = "export" | "settings" | "new" | "inbox" | "drawing-help" | "sheet-maker";
+type ReferenceSheetSource = {
+  id: string;
+  name: string;
+  image: RasterImage;
+  mime: ReferenceAsset["mime"];
+};
 const GUIDE: GuideGrid = { enabled: false, spacingX: 8, spacingY: 8, offsetX: 0, offsetY: 0 };
 
 function colorHex(color: NonNullable<CanvasStatus["color"]>): string {
@@ -139,6 +149,7 @@ export function App({
   initialMode,
   showWelcomeOnStart = false,
   protectInitialProject = false,
+  initialOnion = false,
   replaceProject,
 }: AppProps) {
   const [initialStore] = useState(
@@ -212,6 +223,7 @@ export function App({
     return () => media.removeEventListener("change", update);
   }, []);
   const [importOpen, setImportOpen] = useState(false);
+  const [referenceSheet, setReferenceSheet] = useState<ReferenceSheetSource>();
   const referenceInput = useRef<HTMLInputElement>(null);
   const referenceImporting = useRef(false);
   const clipboardArtwork = useRef<RasterImage | null>(null);
@@ -240,7 +252,7 @@ export function App({
   const [timelineHeight, setTimelineHeight] = useState(250);
   const pausePlayback = useRef<() => void>(() => {});
   const [onion, setOnion] = useState<OnionSettings>({
-    enabled: false,
+    enabled: initialOnion,
     previous: 1,
     next: 1,
     opacity: 96,
@@ -1221,7 +1233,7 @@ export function App({
     if (!replaceProject || !editable)
       throw new Error("Wait for the current project to finish syncing.");
     if (!canReplaceProject()) return;
-    await replaceProject(createStarterProject(options));
+    await replaceProject(createStarterProject(options), options.animationPreset !== undefined);
     setWizard(null);
   }
 
@@ -1237,13 +1249,26 @@ export function App({
     closeWelcome();
     pausePlayback.current();
     if (action === "image" || action === "animation") setWizard(action);
-    else if (action === "sheet") setImportOpen(true);
+    else if (action === "sheet") openFileDialog("sheet-maker");
     else {
       setMore(true);
       setPanelsHidden(false);
       referenceInput.current?.click();
     }
   }
+
+  function openSheetImport(reference?: ReferenceSheetSource) {
+    playback.pause();
+    tool?.cancel();
+    editor.select(null);
+    actionVersion.current++;
+    setReferenceSheet(reference);
+    setImportOpen(true);
+  }
+
+  const referenceSheetImage = selectedReference
+    ? referenceImages.get(selectedReference.assetId)
+    : undefined;
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (
@@ -1556,6 +1581,18 @@ export function App({
               {replaceProject ? (
                 <button
                   type="button"
+                  disabled={!editable}
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                    welcomeAction("animation");
+                  }}
+                >
+                  New animation
+                </button>
+              ) : null}
+              {replaceProject ? (
+                <button
+                  type="button"
                   disabled={!editable || openingNative}
                   onClick={(event) => {
                     event.currentTarget.closest("details")?.removeAttribute("open");
@@ -1577,6 +1614,16 @@ export function App({
               </button>
               <button
                 type="button"
+                disabled={!sprite}
+                onClick={(event) => {
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                  openFileDialog("sheet-maker");
+                }}
+              >
+                Sprite Sheet Maker
+              </button>
+              <button
+                type="button"
                 onClick={(event) => {
                   saveNative();
                   event.currentTarget.closest("details")?.removeAttribute("open");
@@ -1588,16 +1635,30 @@ export function App({
                 type="button"
                 disabled={!sprite}
                 onClick={(event) => {
-                  playback.pause();
-                  tool?.cancel();
-                  editor.select(null);
-                  actionVersion.current++;
-                  setImportOpen(true);
+                  openSheetImport();
                   event.currentTarget.closest("details")?.removeAttribute("open");
                 }}
               >
                 Import sprite sheet
               </button>
+              {selectedReference ? (
+                <button
+                  type="button"
+                  disabled={!referenceSheetImage || !editable}
+                  onClick={(event) => {
+                    if (!referenceSheetImage) return;
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                    openSheetImport({
+                      id: selectedReference.id,
+                      name: selectedReference.name,
+                      image: referenceSheetImage,
+                      mime: selectedReference.sourceInfo.mime,
+                    });
+                  }}
+                >
+                  Import frames from reference
+                </button>
+              ) : null}
               <button
                 type="button"
                 disabled={!sprite || !editable || referenceBusy}
@@ -2665,6 +2726,14 @@ export function App({
           onClose={() => setFileDialog(null)}
         />
       ) : null}
+      {fileDialog === "sheet-maker" && sprite ? (
+        <SheetMaker
+          project={project}
+          spriteId={sprite.id}
+          revision={revision}
+          onClose={() => setFileDialog(null)}
+        />
+      ) : null}
       {fileDialog === "new" && palette ? (
         <NewSpriteDialog
           preferences={preferences}
@@ -2687,6 +2756,7 @@ export function App({
           spriteId={sprite.id}
           layerId={activeLayer?.type === "image" ? activeLayer.id : undefined}
           revision={revision}
+          {...(referenceSheet === undefined ? {} : { reference: referenceSheet })}
           onCommand={panelCommand}
           onActivate={(target) => {
             setActiveTarget(target);
@@ -2694,7 +2764,10 @@ export function App({
             setStampMode(false);
             setSelectionTool(null);
           }}
-          onClose={() => setImportOpen(false)}
+          onClose={() => {
+            setReferenceSheet(undefined);
+            setImportOpen(false);
+          }}
         />
       ) : null}
 
@@ -2718,6 +2791,16 @@ export function App({
           </label>
           <AnimationPreview image={rendered.image} />
         </div>
+        {sprite && palette ? (
+          <FrameHelper
+            sprite={sprite}
+            palette={palette}
+            layerId={activeLayer?.id}
+            revision={revision}
+            disabled={!editable}
+            onCommand={panelCommand}
+          />
+        ) : null}
         {sprite ? (
           <Timeline
             sprite={sprite}

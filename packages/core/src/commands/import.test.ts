@@ -1,5 +1,6 @@
 /** biome-ignore-all lint/style/noNonNullAssertion: Fixed fixtures contain the referenced records. */
 import { describe, expect, test } from "vitest";
+import { encodePng } from "../formats/png.js";
 import { serializeRasterImage } from "../formats/slice.js";
 import {
   createCel,
@@ -12,6 +13,7 @@ import {
   createRgbaBuffer,
   createSprite,
 } from "../model/factories.js";
+import { createReferenceAsset, type RefImage } from "../model/reference.js";
 import { deserializeProject, serializeProject } from "../model/serialization.js";
 import {
   applyPatch,
@@ -145,6 +147,50 @@ describe("command-backed sprite sheet import", () => {
     h.redo();
     expect(serializeProject(p)).toBe(after);
   });
+  test.each(["append", "replace"] as const)(
+    "%s imports source slices in the specified order with individual durations",
+    (mode) => {
+      const project = fixture();
+      const before = serializeProject(project);
+      const history = new History(project);
+      const input = command(mode);
+      input.params.image = serializeRasterImage({
+        width: 3,
+        height: 1,
+        data: new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255, 0, 255, 0, 255]),
+      });
+      const ordered = createCommand({
+        ...input,
+        params: {
+          ...input.params,
+          frames: [
+            { sliceIndex: 2, durationMs: 205 },
+            { sliceIndex: 0 },
+            { sliceIndex: 1, durationMs: 40 },
+          ],
+        },
+      });
+      history.execute(deserializeCommand(serializeCommand(ordered)));
+      const first = mode === "append" ? 2 : 0;
+      const sprite = project.sprites[0]!;
+      expect(sprite.frames.map((frame) => frame.durationMs)).toEqual(
+        mode === "append" ? [11, 22, 205, 77, 40] : [205, 77, 40],
+      );
+      expect(
+        sprite.cels.slice(first).map((cel) => [cel.frameIndex - first, [...cel.buffer.data]]),
+      ).toEqual([
+        [0, [0, 255, 0, 255]],
+        [1, [255, 0, 0, 255]],
+        [2, [0, 0, 255, 255]],
+      ]);
+      const after = serializeProject(project);
+      expect(history.undoCount).toBe(1);
+      history.undo();
+      expect(serializeProject(project)).toBe(before);
+      history.redo();
+      expect(serializeProject(project)).toBe(after);
+    },
+  );
   test("import patches and history replay enforce locks at either endpoint", () => {
     const original = fixture();
     const before = serializeProject(original);
@@ -280,6 +326,100 @@ describe("command-backed sprite sheet import", () => {
     expect(p.sprites[0]).toBe(sprite);
     expect([h.undoCount, h.redoCount, h.memoryUsageBytes]).toEqual([0, 0, 0]);
   });
+  test("nested Batch Undo policy survives the wire and rejects an edit that cannot be retained", () => {
+    const project = fixture();
+    const before = serializeProject(project);
+    const history = new History(project, { memoryBudgetBytes: 0 });
+    const wire = {
+      type: "Batch",
+      params: {
+        commands: [{ type: "Batch", params: { requireUndo: true, commands: [command()] } }],
+      },
+    };
+    const decoded = deserializeCommand(JSON.stringify(wire));
+    expect(JSON.parse(serializeCommand(decoded))).toEqual(wire);
+    expect(() => history.execute(decoded)).toThrow(/Undo history limit/);
+    expect(serializeProject(project)).toBe(before);
+    for (const invalid of [false, "true", 1, null])
+      expect(() =>
+        createCommand({
+          type: "Batch",
+          params: { commands: [{ type: "Batch", params: { requireUndo: invalid, commands: [] } }] },
+        }),
+      ).toThrow();
+  });
+
+  test("the sheet descriptor requires exactly one source", () => {
+    const {
+      type,
+      params: { image, ...options },
+    } = command();
+    expect(() => createCommand({ type, params: options })).toThrow();
+    expect(() =>
+      createCommand({ type, params: { ...options, image, referenceId: "sheet" } }),
+    ).toThrow();
+    expect(() => createCommand({ type, params: { ...options, referenceId: "" } })).toThrow();
+    expect(createCommand({ type, params: { ...options, referenceId: "sheet" } }).params).toEqual({
+      ...options,
+      referenceId: "sheet",
+    });
+  });
+
+  test.each([
+    ["another sprite", /reference.+specified sprite/i],
+    ["non-PNG MIME", /stored PNG reference/i],
+    ["mismatched dimensions", /dimensions.+metadata/i],
+  ] as const)("rejects a stored reference with %s before editing", (reason, error) => {
+    const project = fixture();
+    const mime = reason === "non-PNG MIME" ? "image/webp" : "image/png";
+    const { assetId, asset } = createReferenceAsset(
+      encodePng({ width: 2, height: 1, data: bytes }),
+      mime,
+    );
+    const reference: RefImage = {
+      id: "sheet",
+      name: "Sheet",
+      assetId,
+      x: 0,
+      y: 0,
+      scale: 1,
+      rotation: 0,
+      flipH: false,
+      flipV: false,
+      opacity: 100,
+      placement: "below",
+      locked: false,
+      visible: true,
+      sourceInfo: {
+        width: 2,
+        height: reason === "mismatched dimensions" ? 2 : 1,
+        mime,
+        hash: assetId,
+      },
+    };
+    project.assets = { [assetId]: asset };
+    if (reason === "another sprite")
+      project.sprites.push(
+        createSprite({
+          id: "other-sprite",
+          width: 1,
+          height: 1,
+          paletteId: "palette",
+          references: [reference],
+        }),
+      );
+    else project.sprites[0]!.references = [reference];
+    const before = serializeProject(project);
+    const {
+      type,
+      params: { image: _image, ...options },
+    } = command();
+    const stored = createCommand({ type, params: { ...options, referenceId: "sheet" } });
+    const history = new History(project);
+    expect(() => history.execute(stored)).toThrow(error);
+    expect(serializeProject(project)).toBe(before);
+    expect(history.undoCount).toBe(0);
+  });
   test("large transport sides can slice into bounded document cels", () => {
     const p = fixture();
     const data = new Uint8ClampedArray(4096 * 4);
@@ -302,6 +442,13 @@ describe("command-backed sprite sheet import", () => {
     { layerId: "g" },
     { spriteId: "missing" },
     { durationMs: 0 },
+    { frames: [] },
+    { frames: [{ sliceIndex: 1 }] },
+    { frames: [{ sliceIndex: 1 }, { sliceIndex: 1 }] },
+    { frames: [{ sliceIndex: 0 }, { sliceIndex: 2 }] },
+    { frames: [{ sliceIndex: -1 }, { sliceIndex: 1 }] },
+    { frames: [{ sliceIndex: 0 }, { sliceIndex: 1, durationMs: 0 }] },
+    { frames: [{ sliceIndex: 0 }, { sliceIndex: 1, durationMs: 2.5 }] },
     { mode: "wat" },
     { image: { width: 1, height: 1, encoding: "base64", data: "AB==" } },
     { image: { width: 2, height: 1, encoding: "base64", data: "AAAA" } },

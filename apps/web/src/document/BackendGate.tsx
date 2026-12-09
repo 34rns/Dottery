@@ -26,7 +26,8 @@ export interface BackendGateProps {
   projectId?: string;
   children: (
     store: DocumentStore,
-    replaceProject: (project: Project) => Promise<void>,
+    replaceProject: (project: Project, initialOnion?: boolean) => Promise<void>,
+    initialOnion: boolean,
   ) => ReactNode;
 }
 
@@ -35,7 +36,7 @@ type GateState =
   | { kind: "loading" }
   | { kind: "choice"; base: string; projects: ProjectSummary[] }
   | { kind: "error"; message: string }
-  | { kind: "ready"; store: DocumentStore; instance: number };
+  | { kind: "ready"; store: DocumentStore; instance: number; initialOnion: boolean };
 type Operation = { controller: AbortController; stores: Set<DocumentStore>; busy: boolean };
 class DaemonUnavailable extends Error {}
 
@@ -105,13 +106,13 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
   const alert = useRef<HTMLParagraphElement>(null);
   const title = useId();
 
-  function accept(store: DocumentStore, current: Operation): void {
+  function accept(store: DocumentStore, current: Operation, initialOnion = false): void {
     if (current.controller.signal.aborted) {
       store.close();
       return;
     }
     current.stores.add(store);
-    setState({ kind: "ready", store, instance: instance.current++ });
+    setState({ kind: "ready", store, instance: instance.current++, initialOnion });
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: accept only uses stable setters; Retry deliberately reinitializes the backend.
@@ -213,7 +214,7 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
     accept(createStandaloneStore(project ?? createDemoProject()), current);
   }
 
-  async function replaceProject(next: Project): Promise<void> {
+  async function replaceProject(next: Project, initialOnion = false): Promise<void> {
     const current = operation.current;
     if (!current || current.controller.signal.aborted || current.busy || state.kind !== "ready")
       throw new Error("Wait for the editor to finish opening its project.");
@@ -239,7 +240,7 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
         nextStore.close();
         return;
       }
-      accept(nextStore, current);
+      accept(nextStore, current, initialOnion);
       current.stores.delete(previous);
       previous.close();
       if (document.mode === "daemon") {
@@ -253,7 +254,11 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
   }
 
   if (state.kind === "ready")
-    return <Fragment key={state.instance}>{children(state.store, replaceProject)}</Fragment>;
+    return (
+      <Fragment key={state.instance}>
+        {children(state.store, replaceProject, state.initialOnion)}
+      </Fragment>
+    );
   if (state.kind === "loading")
     return (
       <p className="backend-loading" role="status">

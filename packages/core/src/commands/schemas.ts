@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   type ImportSpriteSheetCommandData,
-  importSpriteSheetParamsSchema,
+  importSpriteSheetCommandParamsSchema,
 } from "../formats/slice-schemas.js";
 import { validateAdjustmentOperation } from "../image/index.js";
 import { decodeBase64, encodeBase64 } from "../model/base64.js";
@@ -139,7 +139,7 @@ export const paramSchemas = {
     tileIndex: z.number().int().min(0).max(4095),
     buffer: bufferSchema,
   }),
-  ImportSpriteSheet: importSpriteSheetParamsSchema,
+  ImportSpriteSheet: importSpriteSheetCommandParamsSchema,
   ...structureParamSchemas,
   SetPixels: z.strictObject({
     target: targetSchema,
@@ -263,10 +263,15 @@ export type TilemapCommandData = Extract<
 >;
 export type { ImportSpriteSheetCommandData } from "../formats/slice-schemas.js";
 export type { StructureCommandData } from "../structure/schemas.js";
-export type CommandData = LeafCommandData | { type: "Batch"; params: { commands: CommandData[] } };
+export type CommandData =
+  | LeafCommandData
+  | { type: "Batch"; params: { commands: CommandData[]; requireUndo?: true } };
 export type CommandType = CommandData["type"];
 const envelope = z.strictObject({ type: z.string(), params: z.unknown() });
-const batchParams = z.strictObject({ commands: z.array(z.unknown()).max(MAX_COMMANDS) });
+const batchParams = z.strictObject({
+  commands: z.array(z.unknown()).max(MAX_COMMANDS),
+  requireUndo: z.literal(true).optional(),
+});
 
 export function parseCommand(input: unknown): CommandData {
   const json = copyJson(input);
@@ -276,11 +281,12 @@ export function parseCommand(input: unknown): CommandData {
       throw new RangeError("Batch work limit exceeded");
     const data = envelope.parse(value);
     if (data.type === "Batch") {
-      const params = batchParams.parse(data.params);
+      const { commands, requireUndo } = batchParams.parse(data.params);
       return {
         type: "Batch",
         params: {
-          commands: params.commands.map((command) => parse(command as JsonValue, depth + 1)),
+          commands: commands.map((command) => parse(command as JsonValue, depth + 1)),
+          ...(requireUndo ? { requireUndo } : {}),
         },
       };
     }

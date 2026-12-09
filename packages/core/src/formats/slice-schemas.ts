@@ -4,6 +4,7 @@ import { frameSchema, idSchema, MAX_BUFFER_BYTES } from "../model/schemas.js";
 import type { RasterImage } from "./png.js";
 
 export const MAX_RASTER_BYTES = 64 * 1024 * 1024;
+export const MAX_SHEET_FRAMES = 4096;
 const side = z.number().int().min(1).max(16384);
 const gap = z.number().int().min(0).max(16384);
 export const rasterDimensionsSchema = z
@@ -96,16 +97,41 @@ export const serializedRasterImageSchema = z
     }
   });
 export type SerializedRasterImage = z.infer<typeof serializedRasterImageSchema>;
-export const importSpriteSheetParamsSchema = z.strictObject({
+const importSpriteSheetOptionsSchema = z.strictObject({
   spriteId: idSchema,
   layerId: idSchema,
-  image: serializedRasterImageSchema,
   slicing: sliceOptionsSchema,
   mode: z.enum(["append", "replace"]).optional(),
   durationMs: frameSchema.shape.durationMs.optional(),
+  // Zero-based indices into the detected slices, listed in output order.
+  frames: z
+    .array(
+      z.strictObject({
+        sliceIndex: z
+          .number()
+          .int()
+          .min(0)
+          .max(MAX_SHEET_FRAMES - 1),
+        durationMs: frameSchema.shape.durationMs.optional(),
+      }),
+    )
+    .min(1)
+    .max(MAX_SHEET_FRAMES)
+    .refine(
+      (frames) => new Set(frames.map(({ sliceIndex }) => sliceIndex)).size === frames.length,
+      "Frame order must contain unique slice indices",
+    )
+    .optional(),
   requireUndo: z.boolean().optional(),
 });
+export const importSpriteSheetParamsSchema = importSpriteSheetOptionsSchema.extend({
+  image: serializedRasterImageSchema,
+});
+export const importSpriteSheetCommandParamsSchema = z.union([
+  importSpriteSheetParamsSchema,
+  importSpriteSheetOptionsSchema.extend({ referenceId: idSchema }),
+]);
 export type ImportSpriteSheetCommandData = {
   type: "ImportSpriteSheet";
-  params: z.infer<typeof importSpriteSheetParamsSchema>;
+  params: z.infer<typeof importSpriteSheetCommandParamsSchema>;
 };

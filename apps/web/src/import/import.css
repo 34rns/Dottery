@@ -67,6 +67,38 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+.sheet-frame-settings {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+.sheet-frame-settings legend {
+  padding: 0 4px;
+}
+.sheet-frame-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sheet-frame-actions button,
+.sheet-duration-feedback button {
+  min-height: 32px;
+  border-color: var(--border);
+  background: var(--chrome);
+}
+.sheet-frame-actions button[aria-disabled="true"] {
+  opacity: 0.42;
+  cursor: default;
+}
+.sheet-duration-feedback {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
 .sheet-preview {
   min-width: 0;
   display: grid;

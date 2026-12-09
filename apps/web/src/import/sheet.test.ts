@@ -203,6 +203,75 @@ describe("sheet slicing and atomic command adapters", () => {
     expect(serializeProject(project)).toBe(after);
   });
 
+  test("separate sprites can also follow the edited sequence and duration overrides", () => {
+    const project = fixture();
+    const before = serializeProject(project);
+    const action = importSheetAction({
+      ...target(project),
+      image,
+      slicing,
+      destination: "sprites",
+      durationMs: 100,
+      name: "Walk.png",
+      frames: [{ sliceIndex: 1, durationMs: 80 }, { sliceIndex: 0 }],
+    });
+    const history = new History(project);
+    history.execute(action.command);
+    expect(
+      project.sprites
+        .slice(1)
+        .map((sprite) => [
+          sprite.name,
+          sprite.frames[0]!.durationMs,
+          [...sprite.cels[0]!.buffer.data],
+        ]),
+    ).toEqual([
+      ["Walk 1", 80, [0, 0, 255, 255]],
+      ["Walk 2", 100, [255, 0, 0, 255]],
+    ]);
+    expect(history.undoCount).toBe(1);
+    history.undo();
+    expect(serializeProject(project)).toBe(before);
+  });
+
+  test("an undo-required separate sprite import rejects before replacing the document or history", () => {
+    const project = fixture();
+    const history = new History(project, { memoryBudgetBytes: 1024 });
+    for (const [r, g, b, a] of [red, blue] as [number, number, number, number][]) {
+      history.execute({
+        type: "SetPixels",
+        params: {
+          target: { spriteId: "sprite", layerId: "ink", frameIndex: 0 },
+          pixels: [{ x: 0, y: 0, color: { r, g, b, a } }],
+        },
+      });
+    }
+    history.undo();
+    const before = serializeProject(project);
+    const sprite = project.sprites[0];
+    const historyBytes = history.memoryUsageBytes;
+    expect([history.undoCount, history.redoCount]).toEqual([1, 1]);
+    const action = importSheetAction({
+      ...target(project),
+      image,
+      slicing,
+      destination: "sprites",
+      durationMs: 100,
+      name: "Stored reference",
+      requireUndo: true,
+    });
+    expect(() => history.execute(action.command)).toThrow(/Undo history limit/);
+    expect(serializeProject(project)).toBe(before);
+    expect(project.sprites[0]).toBe(sprite);
+    expect([history.undoCount, history.redoCount, history.memoryUsageBytes]).toEqual([
+      1,
+      1,
+      historyBytes,
+    ]);
+    history.redo();
+    expect([...project.sprites[0]!.cels[0]!.buffer.data]).toEqual(blue);
+  });
+
   test("invalid, empty, oversized and unavailable explicit frame targets cannot edit", () => {
     const project = fixture(),
       before = serializeProject(project);

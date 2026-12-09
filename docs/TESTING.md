@@ -8,6 +8,8 @@ updated: 2026-12-09
 
 ## Extension checks
 
+E10: `pnpm --filter @dottery/web exec playwright test e2e/animation-maker.spec.ts` checks the six-frame Walk entry, grouped FPS edits and Undo, literal Phaser PNG/JSON downloads, and reference-sheet reordering and timing in a native save. Core `timeline/quick-start.test.ts`, `formats/sheet-maker.test.ts`, and `commands/import.test.ts` cover deterministic pixels, documented sidecar shapes, bounded sheet geometry, stored reference imports, and one-step Undo. Engine imports are documented in [[SHEET_MAKER]].
+
 E9: `pnpm --filter @dottery/web exec playwright test e2e/beginner.spec.ts` exercises the fresh Beginner profile, the full interactive tour and real PNG download, mode reload and port change, actual native and reference choosers, and wizard creation at 375px. `e2e/recovery.spec.ts` and `e2e/live-sync.spec.ts` cover recovered-work confirmation, shared copies and an acknowledgment arriving before its resync snapshot. The original browser fixtures explicitly start in Pro; Beginner cases exercise its default preferences without preloading a choice. The installed-package checker also tests Pro on a fresh launcher port.
 
 E8: Build `pnpm pack:local`, install the tarball into a temporary directory, then run `node scripts/check-headless.mjs <installed dottery/dist/bin/dottery.mjs>`. The checker imports built core, daemon and MCP in plain Node, runs the same live JSON script against the installed headless server and a production editor in Chromium, and compares hashes for the PNG, sheet, metadata and GIF. It also exercises the installed MCP export, a detached typed script, CLI reference intake and Inbox listing, and confirms that headless serves no editor page.

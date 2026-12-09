@@ -45,7 +45,7 @@ interface Entry {
 
 function requiresUndo(command: CommandData): boolean {
   return command.type === "Batch"
-    ? command.params.commands.some(requiresUndo)
+    ? command.params.requireUndo === true || command.params.commands.some(requiresUndo)
     : command.type === "ImportSpriteSheet" && command.params.requireUndo === true;
 }
 

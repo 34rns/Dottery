@@ -11,25 +11,41 @@ vi.setConfig({ testTimeout: 20_000 });
 const fixture = `
 import React, { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createPalette, createProject, createSprite, createLayer, serializeProject } from '@dottery/core';
-import { History } from '@dottery/core/commands';
+import { createPalette, createProject, createReferenceAsset, createSprite, createLayer, serializeProject } from '@dottery/core';
+import { History, serializeCommand } from '@dottery/core/commands';
+import { decodePng, encodePng } from '@dottery/core/formats';
 import { SpriteSheetImport } from '/src/import/SpriteSheetImport.tsx';
 import '/src/App.css';
-const project = createProject({ id:'project', palettes:[createPalette({id:'palette'})], sprites:[createSprite({ id:'sprite', width:1, height:1, paletteId:'palette', layers:[createLayer({id:'ink'})] })] });
+const width=512, height=512, data = new Uint8ClampedArray(width*height*4);
+data.set([
+  255,0,0,255, 0,0,0,0, 0,0,255,255, 0,0,255,255, 0,0,0,0, 0,255,0,255, 0,0,0,0,
+]);
+data.set([0,0,0,0, 0,0,0,0, 0,0,255,255, 0,0,0,0, 0,0,0,0, 0,255,0,255], width*4);
+const {assetId,asset} = createReferenceAsset(encodePng({width,height,data}), 'image/png');
+const reference = { id:'walk-sheet', name:'Detached walk', image:decodePng(asset.bytes), mime:asset.mime };
+const project = createProject({
+  id:'project', palettes:[createPalette({id:'palette'})], assets:{[assetId]:asset},
+  sprites:[createSprite({ id:'sprite', width:1, height:1, paletteId:'palette', layers:[createLayer({id:'ink'})], references:[{
+    id:reference.id, name:reference.name, assetId, x:20, y:-5, scale:.5, rotation:90, flipH:true, flipV:true,
+    opacity:0, placement:'side', locked:true, visible:false, sourceInfo:{width,height,mime:asset.mime,hash:assetId},
+  }] })],
+});
 const history = new History(project);
-let update, pending=[], original=File.prototype.arrayBuffer;
+let pending=[], original=File.prototype.arrayBuffer, wire;
 function Fixture() {
- const [state,set] = useState({open:false,revision:0,layerId:'ink'}); update=set;
- window.fixture={ state:()=>({snapshot:serializeProject(project),undo:history.undoCount,revision:state.revision}), change:patch=>set(old=>({...old,...patch})), undo:()=>{history.undo();set(old=>({...old,revision:old.revision+1}));},
+ const [state,set] = useState({open:false,revision:0,layerId:'ink'});
+ window.fixture={ state:()=>({snapshot:serializeProject(project),undo:history.undoCount,revision:state.revision,wire}), change:patch=>set(old=>({...old,...patch})), undo:()=>{history.undo();set(old=>({...old,revision:old.revision+1}));},
  hold:()=>{File.prototype.arrayBuffer=function(){const file=this;return new Promise((resolve,reject)=>pending.push({file,resolve,reject}));};},
  release:async(index=0)=>{const read=pending[index];read.resolve(await original.call(read.file));},
  fail:(index=0)=>pending[index].reject(new Error('Disk read failed')),
  oversized:()=>Object.defineProperty(File.prototype,'size',{configurable:true,get:()=>128*1024*1024+1}),
  };
  return React.createElement(React.Fragment,null,
-  React.createElement('button',{id:'opener',onClick:()=>set(old=>({...old,open:true}))},'Import sheet'),
-  state.open&&React.createElement(SpriteSheetImport,{project,spriteId:'sprite',layerId:state.layerId,revision:state.revision,
-   onCommand:(command,label)=>{history.execute(command,{label});set(old=>({...old,revision:old.revision+1}));},
+   React.createElement('button',{id:'opener',onClick:()=>set(old=>({...old,open:true}))},'Import sheet'),
+   React.createElement('button',{onClick:()=>set(old=>({...old,open:true,reference}))},'Import reference'),
+   state.open&&React.createElement(SpriteSheetImport,{project,spriteId:'sprite',layerId:state.layerId,revision:state.revision,
+    reference:state.reference,
+   onCommand:(command,label)=>{wire=serializeCommand(command);history.execute(command,{label});set(old=>({...old,revision:old.revision+1}));},
    onActivate:target=>window.activated=target,onClose:()=>set(old=>({...old,open:false}))}));
 }
 createRoot(document.getElementById('root')).render(React.createElement(StrictMode,null,React.createElement(Fixture)));
@@ -85,7 +101,12 @@ const png = encodePng({
   height: 1,
   data: new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255]),
 });
-async function open(width = 640, dpr = 1, progress: (step: string) => void = () => {}) {
+async function open(
+  width = 640,
+  dpr = 1,
+  progress: (step: string) => void = () => {},
+  source = "Import sheet",
+) {
   progress("create browser context");
   const context = await browser.newContext({
     viewport: { width, height: 720 },
@@ -102,7 +123,7 @@ async function open(width = 640, dpr = 1, progress: (step: string) => void = () 
   await page.goto(url);
   progress("open native dialog");
   try {
-    await page.getByRole("button", { name: "Import sheet", exact: true }).click();
+    await page.getByRole("button", { name: source, exact: true }).click();
   } catch (cause) {
     console.error("P14 fixture did not mount", errors, await page.locator("body").textContent());
     await context.close();
@@ -224,6 +245,111 @@ test("rows/columns and alpha modes update the grid/count; empty alpha cannot imp
     ).toBeDisabled();
     await browserExpect(page.getByText("No slices found", { exact: false })).toBeVisible();
     expect(((await call(page, "state()")) as { undo: number }).undo).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a 512px stored PNG imports with a compact command, exact playback, and one Undo", async () => {
+  const { context, page, errors } = await open(375, 1.25, undefined, "Import reference");
+  try {
+    const before = (await call(page, "state()")) as { snapshot: string; undo: number };
+    const dialog = page.getByRole("dialog", { name: "Import sprite sheet" });
+    await browserExpect(dialog.getByText("Reference: Detached walk")).toBeVisible();
+    await dialog.getByLabel("Cell width", { exact: true }).fill("256");
+    await dialog.getByLabel("Cell height", { exact: true }).fill("256");
+    await browserExpect(dialog.getByRole("status")).toContainText("512 × 512 px; 4 slices");
+    await dialog.getByLabel("Slice mode").selectOption("auto");
+    await browserExpect(dialog.getByRole("status")).toContainText("3 slices");
+    const frame = dialog.getByRole("combobox", { name: "Frame to edit", exact: true });
+    const override = dialog.getByLabel("Frame duration override (ms)", { exact: true });
+    const importFrames = dialog.getByRole("button", { name: "Import frames", exact: true });
+    const defaultDuration = dialog.getByLabel("Duration (ms)", { exact: true });
+    await defaultDuration.fill("0");
+    await browserExpect(importFrames).toBeDisabled();
+    await dialog.getByRole("button", { name: "Reset invalid durations to 100 ms" }).click();
+    await browserExpect(defaultDuration).toHaveValue("100");
+    await defaultDuration.fill("175");
+    await override.fill("0");
+    await frame.selectOption("1");
+    await override.fill("240");
+    const earlier = dialog.getByRole("button", { name: "Move earlier", exact: true });
+    await dialog.getByRole("button", { name: "Move later", exact: true }).click();
+    await earlier.press("Enter");
+    await earlier.press("Enter");
+    await browserExpect(frame).toHaveValue("1");
+    await browserExpect(earlier).toBeDisabled();
+    await browserExpect(override).toHaveValue("240");
+    await browserExpect(importFrames).toBeDisabled();
+    await dialog.getByRole("button", { name: "Replace invalid durations with default" }).click();
+    await browserExpect(importFrames).toBeEnabled();
+
+    const pixelRow = () =>
+      dialog
+        .getByLabel("Sliced frame preview", { exact: true })
+        .evaluate((canvas: HTMLCanvasElement) => {
+          const scale = Number(canvas.dataset.scale);
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Expected a playback canvas");
+          return [
+            ...context.getImageData(0, 0, 1, 1).data,
+            ...context.getImageData(scale, 0, 1, 1).data,
+          ];
+        });
+    const clockStart = new Date("2026-01-01T00:00:00.000Z");
+    await page.clock.install({ time: clockStart });
+    await page.clock.pauseAt(new Date(clockStart.getTime() + 1000));
+    await dialog.getByRole("button", { name: "Play sliced frames", exact: true }).click();
+    await browserExpect(dialog.getByLabel("Sliced frame preview", { exact: true })).toHaveAttribute(
+      "data-scale",
+      "5",
+    );
+    await browserExpect.poll(pixelRow).toEqual([0, 0, 255, 255, 0, 0, 255, 255]);
+    await page.clock.runFor(239);
+    expect(await pixelRow()).toEqual([0, 0, 255, 255, 0, 0, 255, 255]);
+    await page.clock.runFor(1);
+    await browserExpect(dialog.getByText("Frame 2 of 3 · 2 × 2 px")).toBeVisible();
+    await browserExpect.poll(pixelRow).toEqual([255, 0, 0, 255, 0, 0, 0, 0]);
+    await page.clock.runFor(174);
+    expect(await pixelRow()).toEqual([255, 0, 0, 255, 0, 0, 0, 0]);
+    await page.clock.runFor(1);
+    await browserExpect.poll(pixelRow).toEqual([0, 255, 0, 255, 0, 0, 0, 0]);
+    await dialog.getByRole("button", { name: "Pause sliced frames", exact: true }).click();
+    await page.clock.runFor(500);
+    expect(await pixelRow()).toEqual([0, 255, 0, 255, 0, 0, 0, 0]);
+    if (process.env.DOTTERY_IMPORT_SCREENSHOT)
+      await page.screenshot({ path: `${process.env.TEMP}/opencode/e10-import-reference-375.png` });
+
+    await importFrames.click();
+    await browserExpect(dialog).toHaveCount(0);
+    const result = (await call(page, "state()")) as {
+      snapshot: string;
+      undo: number;
+      wire: string;
+    };
+    expect(Buffer.byteLength(result.wire)).toBeLessThan(1024);
+    expect(JSON.parse(result.wire).params).toMatchObject({ referenceId: "walk-sheet" });
+    expect(JSON.parse(result.wire).params).not.toHaveProperty("image");
+    const sprite = JSON.parse(result.snapshot).sprites[0];
+    expect(sprite.references).toEqual(JSON.parse(before.snapshot).sprites[0].references);
+    expect(JSON.parse(result.snapshot).assets).toEqual(JSON.parse(before.snapshot).assets);
+    expect([sprite.width, sprite.height]).toEqual([2, 2]);
+    expect(sprite.frames.map((entry: { durationMs: number }) => entry.durationMs)).toEqual([
+      100, 240, 175, 175,
+    ]);
+    expect(
+      sprite.cels.map((cel: { buffer: { data: string } }) => [
+        ...Buffer.from(cel.buffer.data, "base64"),
+      ]),
+    ).toEqual([
+      [0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 0, 0],
+      [255, 0, 0, 255],
+      [0, 255, 0, 255, 0, 255, 0, 255],
+    ]);
+    expect(result.undo).toBe(1);
+    await call(page, "undo()");
+    expect(await call(page, "state()")).toMatchObject({ snapshot: before.snapshot, undo: 0 });
     expect(errors).toEqual([]);
   } finally {
     await context.close();

@@ -10,6 +10,7 @@ import {
 import {
   type CelTarget,
   type CommandData,
+  type ImportSpriteSheetCommandData,
   MAX_COMMANDS,
   serializeBuffer,
 } from "@dottery/core/commands";
@@ -22,6 +23,7 @@ import {
 } from "@dottery/core/formats";
 
 export const MAX_PNG_FILE_BYTES = 128 * 1024 * 1024;
+type ImportFrames = NonNullable<ImportSpriteSheetCommandData["params"]["frames"]>;
 export type ImportTarget = {
   project: Project;
   spriteId: string;
@@ -118,14 +120,28 @@ export function importSheetAction(
     destination: "frames" | "sprites";
     durationMs: number;
     name: string;
+    referenceId?: string;
+    frames?: ImportFrames;
+    requireUndo?: boolean;
   },
 ): { command: CommandData; label: string; activate: CelTarget } {
-  const { project, spriteId, layerId, image, slicing, destination, durationMs } = options;
+  const {
+    project,
+    spriteId,
+    layerId,
+    image,
+    slicing,
+    destination,
+    durationMs,
+    frames,
+    referenceId,
+  } = options;
   frameSchema.parse({ index: 0, durationMs });
   const sprite = project.sprites.find((sprite) => sprite.id === spriteId);
   const palette = project.palettes.find((palette) => palette.id === sprite?.paletteId);
   if (!sprite || !palette) throw new Error("The selected sprite or palette no longer exists.");
   const slices = prepareSlices(image, slicing);
+  const undoPolicy = options.requireUndo ? { requireUndo: true as const } : {};
   if (destination === "frames") {
     const error = frameImportError(project, spriteId, layerId);
     if (error || layerId === undefined) throw new Error(error ?? "Choose an image layer.");
@@ -137,10 +153,12 @@ export function importSheetAction(
         params: {
           spriteId,
           layerId,
-          image: serializeRasterImage(image),
+          ...(referenceId === undefined ? { image: serializeRasterImage(image) } : { referenceId }),
           slicing,
           mode: "append",
           durationMs,
+          ...(frames ? { frames } : {}),
+          ...undoPolicy,
         },
       },
       label: `Import ${slices.length} frames`,
@@ -156,8 +174,17 @@ export function importSheetAction(
       .replace(/\.png$/i, "")
       .trim()
       .slice(0, 220) || "Imported sprite";
+  if (
+    frames &&
+    (frames.length !== slices.length ||
+      new Set(frames.map((frame) => frame.sliceIndex)).size !== slices.length)
+  )
+    throw new RangeError("Frame order must include each detected slice exactly once.");
   const targets: CelTarget[] = [];
-  const commands: CommandData[] = slices.map((slice, index) => {
+  const commands: CommandData[] = slices.map((_, index) => {
+    const frame = frames?.[index];
+    const slice = slices[frame?.sliceIndex ?? index];
+    if (!slice) throw new RangeError("Frame order contains an unknown slice.");
     const layer = createLayer({ name: "Imported image" });
     const buffer = createRgbaBuffer(slice.width, slice.height, slice.image.data);
     const created = createSprite({
@@ -167,7 +194,7 @@ export function importSheetAction(
       paletteId: palette.id,
       colorMode: "rgba",
       layers: [layer],
-      frames: [createFrame({ durationMs })],
+      frames: [createFrame({ durationMs: frame?.durationMs ?? durationMs })],
       cels: [createCel({ layerId: layer.id, frameIndex: 0, buffer })],
     });
     targets.push({ spriteId: created.id, layerId: layer.id, frameIndex: 0 });
@@ -185,7 +212,7 @@ export function importSheetAction(
   const activate = targets[0];
   if (!activate) throw new Error("Cannot import an empty sheet.");
   return {
-    command: { type: "Batch", params: { commands } },
+    command: { type: "Batch", params: { commands, ...undoPolicy } },
     label: `Import ${slices.length} sprites`,
     activate,
   };

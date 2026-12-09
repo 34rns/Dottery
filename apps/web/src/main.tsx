@@ -44,10 +44,11 @@ createRoot(container).render(
           {...(daemonUrl === undefined ? {} : { daemonUrl })}
           {...(projectId === undefined ? {} : { projectId })}
         >
-          {(store, replaceProject) => (
+          {(store, replaceProject, initialOnion) => (
             <App
               store={store}
               replaceProject={replaceProject}
+              initialOnion={initialOnion}
               protectInitialProject={recovered?.id === store.getState().project.id}
               showWelcomeOnStart={!recovered && projectId === undefined}
               {...(testOptions && !testOptions.has("beginner") ? { initialMode: "pro" } : {})}

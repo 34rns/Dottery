@@ -1,5 +1,6 @@
 import { MAX_DIMENSION } from "@dottery/core";
 import { rgbaToHex } from "@dottery/core/color";
+import { animationQuickStarts } from "@dottery/core/timeline";
 import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   isStarterDimension,
@@ -219,6 +220,8 @@ export function SpriteWizard({
   const [customHeight, setCustomHeight] = useState("32");
   const [paletteId, setPaletteId] = useState(palettes[0]?.id ?? "");
   const [guides, setGuides] = useState(false);
+  const [animationPreset, setAnimationPreset] = useState<WizardOptions["animationPreset"]>();
+  const [walkFrames, setWalkFrames] = useState<4 | 6>(4);
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -279,6 +282,7 @@ export function SpriteWizard({
         height,
         paletteId,
         guides,
+        ...(kind === "animation" && animationPreset ? { animationPreset, walkFrames } : {}),
       });
     } catch (cause) {
       if (dialog.current)
@@ -327,6 +331,46 @@ export function SpriteWizard({
                 ))}
               </select>
             </div>
+
+            {kind === "animation" ? (
+              <>
+                <label className="starter-field">
+                  Animation quick start
+                  <select
+                    value={animationPreset ?? ""}
+                    onChange={(event) =>
+                      setAnimationPreset(
+                        animationQuickStarts.find(({ id }) => id === event.currentTarget.value)?.id,
+                      )
+                    }
+                  >
+                    <option value="">Empty animation</option>
+                    {animationQuickStarts.map(({ id, label }) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {animationPreset === "walk" ? (
+                  <label className="starter-field">
+                    Walk frames
+                    <select
+                      value={walkFrames}
+                      onChange={(event) => setWalkFrames(event.currentTarget.value === "6" ? 6 : 4)}
+                    >
+                      <option value={4}>4</option>
+                      <option value={6}>6</option>
+                    </select>
+                  </label>
+                ) : null}
+                {animationPreset ? (
+                  <p className="starter-hint">
+                    Creates editable example poses, timing, a tag, and onion skins.
+                  </p>
+                ) : null}
+              </>
+            ) : null}
 
             <div className="starter-field">
               <label htmlFor={`${title}-name`}>Name</label>

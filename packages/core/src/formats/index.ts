@@ -15,5 +15,11 @@ export {
 } from "./native.js";
 export { decodePng, encodePng, type RasterImage } from "./png.js";
 export { exportSpriteSheet, type SheetOptions } from "./sheet.js";
+export {
+  createSheetMakerProject,
+  prepareSheetMaker,
+  type SheetMakerFormat,
+  type SheetMakerOptions,
+} from "./sheet-maker.js";
 export { serializeRasterImage, sliceImage } from "./slice.js";
 export type { SerializedRasterImage, SliceOptions } from "./slice-schemas.js";

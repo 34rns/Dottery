@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E10 animation and sprite sheets
+
+- Added nine deterministic quick starts in `packages/core/src/timeline/quick-start.ts`, the wizard controls and onion-skin default, grouped timeline FPS and checks, the exact Sheet Maker workspace, and a playable reference-sheet import with explicit order and time per frame. Export schemas and engine import notes are in [[SHEET_MAKER]].
+- Review repairs keep every preset frame drawable throughout its canvas, avoid inaccurate packed-preview limits, address stored PNG references by ID, and reject reference imports that cannot reserve Undo. Final: lint (393 files), native typecheck, five builds, 2,564 tests in 124 files (98.29% core lines), 145 Chromium cases, and all 74 MCP schemas/examples. Engine sidecars and actual downloaded pixels are verified; engine imports were not run. E11 is next.
+
 ## 2026-12-09: E9 Beginner mode
 
 - Added a default Beginner workspace, optional Pro mode, Welcome and template dialogs, native Open, the seven-step tour, animated hints, and drawing and MCP setup help. Main paths: `apps/web/src/beginner/`, `apps/web/src/App.tsx`, `apps/web/src/document/BackendGate.tsx`, and `apps/web/e2e/beginner.spec.ts`.

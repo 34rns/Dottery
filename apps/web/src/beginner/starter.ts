@@ -9,6 +9,7 @@ import {
 import { History, serializeBuffer } from "@dottery/core/commands";
 import { starterPalettes } from "@dottery/core/palette";
 import { fillRect, type Rect } from "@dottery/core/raster";
+import { type AnimationPreset, buildAnimationQuickStart } from "@dottery/core/timeline";
 
 export const starterTemplates = [
   { id: "character-16", label: "Character — 16 × 16", width: 16, height: 16, art: "character" },
@@ -32,6 +33,8 @@ export type WizardOptions = {
   height: number;
   paletteId: string;
   guides: boolean;
+  animationPreset?: AnimationPreset;
+  walkFrames?: 4 | 6;
 };
 
 export const starterPaletteChoices = starterPalettes();
@@ -101,9 +104,24 @@ export function createStarterProject(options: WizardOptions): Project {
     cels.push({ layerId: guide.id, frameIndex: 0, x: 0, y: 0, buffer: serializeBuffer(buffer) });
   }
   const sprite = createSprite({ name, width, height, paletteId: palette.id, layers });
-  new History(project, { maxEntries: 0 }).execute({
+  const history = new History(project, { maxEntries: 0 });
+  history.execute({
     type: "AddSprite",
     params: { sprite: { ...sprite, cels } },
   });
+  if (options.animationPreset) {
+    if (options.kind !== "animation") throw new Error("Choose New animation to use a preset.");
+    const preset = buildAnimationQuickStart(
+      project,
+      {
+        spriteId: sprite.id,
+        layerId: artwork.id,
+        frameIndex: 0,
+      },
+      options.animationPreset,
+      options.walkFrames,
+    );
+    history.execute(preset.command);
+  }
   return project;
 }

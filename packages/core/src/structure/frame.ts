@@ -121,9 +121,14 @@ export function applyFrameCommand(sprite: Sprite, command: FrameCommand): void {
       break;
     }
     case "SetFrameDuration": {
-      requireIndex(command.params.frameIndex, sprite.frames.length);
-      const frame = sprite.frames[command.params.frameIndex];
-      if (frame) frame.durationMs = command.params.durationMs;
+      const params = command.params;
+      if ("all" in params) {
+        for (const frame of sprite.frames) frame.durationMs = params.durationMs;
+      } else {
+        requireIndex(params.frameIndex, sprite.frames.length);
+        const frame = sprite.frames[params.frameIndex];
+        if (frame) frame.durationMs = params.durationMs;
+      }
       break;
     }
     case "CreateTag":

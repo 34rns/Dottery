@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { previewGeometry } from "../animation/AnimationPreview.js";
 
 type SliceRect = { x: number; y: number; width: number; height: number };
+type FrameTiming = { sliceIndex: number; durationMs: number | null };
+type PreviewView = { slices: SliceRect[]; sliceIndex: number; playingFrames: FrameTiming[] | null };
+const NO_FRAMES: FrameTiming[] = [];
 
 function resize(canvas: HTMLCanvasElement, width: number, height: number) {
   if (height < canvas.height) canvas.height = height;
@@ -10,16 +13,56 @@ function resize(canvas: HTMLCanvasElement, width: number, height: number) {
   if (height !== canvas.height) canvas.height = height;
 }
 
-export function SheetPreview({ image, slices }: { image: RasterImage; slices: SliceRect[] }) {
+export function SheetPreview({
+  image,
+  slices,
+  playback,
+}: {
+  image: RasterImage;
+  slices: SliceRect[];
+  playback?: {
+    frames: FrameTiming[];
+    frameCanvas: { width: number; height: number } | null;
+    selectedSlice: number;
+    canPlay: boolean;
+  };
+}) {
+  const { frames = NO_FRAMES, frameCanvas, selectedSlice = 0, canPlay = false } = playback ?? {};
   const viewport = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [zoom, setZoom] = useState(4);
   const [grid, setGrid] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const latest = useRef({ image, slices, zoom, grid });
-  latest.current = { image, slices, zoom, grid };
+  const [view, setView] = useState<PreviewView | null>(null);
+  const currentView = view?.slices === slices ? view : null;
+  const frame = currentView ? slices[currentView.sliceIndex] : undefined;
+  const frameIndex = frames.findIndex((entry) => entry.sliceIndex === currentView?.sliceIndex);
+  const durationMs = frames[frameIndex]?.durationMs;
+  const nextFrame = frames[(frameIndex + 1) % frames.length];
+  const playing = canPlay && currentView?.playingFrames === frames;
+  const width = frame ? (frameCanvas?.width ?? frame.width) : image.width;
+  const height = frame ? (frameCanvas?.height ?? frame.height) : image.height;
+  const latest = useRef({ image, slices, zoom, grid, frame, width, height });
+  latest.current = { image, slices, zoom, grid, frame, width, height };
   const paint = useRef(() => {});
+
+  useEffect(() => {
+    if (!playing || !currentView || !durationMs || !nextFrame) return;
+    const started = performance.now();
+    // A browser timeout is limited to 32 bits; large valid durations need multiple waits.
+    const maxDelay = 0x7fffffff;
+    const advance = () => {
+      const remaining = durationMs - (performance.now() - started);
+      if (remaining > 0) timer = window.setTimeout(advance, Math.min(remaining, maxDelay));
+      else
+        setView((active) =>
+          active === currentView ? { ...currentView, sliceIndex: nextFrame.sliceIndex } : active,
+        );
+    };
+    let timer = window.setTimeout(advance, Math.min(durationMs, maxDelay));
+    return () => window.clearTimeout(timer);
+  }, [playing, currentView, durationMs, nextFrame]);
 
   useEffect(() => {
     const target = canvas.current,
@@ -29,11 +72,41 @@ export function SheetPreview({ image, slices }: { image: RasterImage; slices: Sl
     if (!target || !scroller || !content || !host) return;
     const source = target.ownerDocument.createElement("canvas");
     let loaded: RasterImage | null = null;
+    let showingFrame = false;
     let disposed = false;
     function draw() {
       if (disposed || !target || !scroller || !content || !host) return;
       try {
-        const { image: current, slices: rects, zoom: currentZoom, grid: showGrid } = latest.current;
+        const {
+          image: current,
+          slices: rects,
+          zoom: currentZoom,
+          grid: showGrid,
+          frame: crop,
+          width: viewWidth,
+          height: viewHeight,
+        } = latest.current;
+        if (loaded !== current || showingFrame !== Boolean(crop)) {
+          scroller.scrollLeft = 0;
+          scroller.scrollTop = 0;
+          showingFrame = Boolean(crop);
+        }
+        const box = scroller.getBoundingClientRect();
+        const left = box.left + scroller.clientLeft,
+          top = box.top + scroller.clientTop;
+        const geometry = previewGeometry(
+          viewWidth,
+          viewHeight,
+          currentZoom,
+          host.devicePixelRatio,
+          { left, top, right: left + scroller.clientWidth, bottom: top + scroller.clientHeight },
+          scroller.scrollLeft,
+          scroller.scrollTop,
+        );
+        if (!geometry) {
+          resize(target, 0, 0);
+          return;
+        }
         if (loaded !== current) {
           resize(source, current.width, current.height);
           const context = source.getContext("2d");
@@ -45,25 +118,7 @@ export function SheetPreview({ image, slices }: { image: RasterImage; slices: Sl
             0,
             0,
           );
-          scroller.scrollLeft = 0;
-          scroller.scrollTop = 0;
           loaded = current;
-        }
-        const box = scroller.getBoundingClientRect();
-        const left = box.left + scroller.clientLeft,
-          top = box.top + scroller.clientTop;
-        const geometry = previewGeometry(
-          current.width,
-          current.height,
-          currentZoom,
-          host.devicePixelRatio,
-          { left, top, right: left + scroller.clientWidth, bottom: top + scroller.clientHeight },
-          scroller.scrollLeft,
-          scroller.scrollTop,
-        );
-        if (!geometry) {
-          resize(target, 0, 0);
-          return;
         }
         content.style.width = `${geometry.contentWidth}px`;
         content.style.height = `${geometry.contentHeight}px`;
@@ -76,14 +131,20 @@ export function SheetPreview({ image, slices }: { image: RasterImage; slices: Sl
         if (!context) throw new Error("Canvas2D is unavailable.");
         context.imageSmoothingEnabled = false;
         context.clearRect(0, 0, target.width, target.height);
+        const drawnWidth = crop?.width ?? current.width;
+        const drawnHeight = crop?.height ?? current.height;
         context.drawImage(
           source,
+          crop?.x ?? 0,
+          crop?.y ?? 0,
+          drawnWidth,
+          drawnHeight,
           geometry.panX,
           geometry.panY,
-          current.width * geometry.scale,
-          current.height * geometry.scale,
+          drawnWidth * geometry.scale,
+          drawnHeight * geometry.scale,
         );
-        if (showGrid) {
+        if (showGrid && !crop) {
           context.fillStyle = "#d7a477";
           for (const rect of rects) {
             const x = geometry.panX + rect.x * geometry.scale,
@@ -129,8 +190,11 @@ export function SheetPreview({ image, slices }: { image: RasterImage; slices: Sl
     void slices;
     void zoom;
     void grid;
+    void frame;
+    void width;
+    void height;
     paint.current();
-  }, [image, slices, zoom, grid]);
+  }, [image, slices, zoom, grid, frame, width, height]);
 
   return (
     <section className="sheet-preview" aria-label="Slice preview">
@@ -145,15 +209,50 @@ export function SheetPreview({ image, slices }: { image: RasterImage; slices: Sl
             ))}
           </select>
         </label>
-        <label className="sheet-grid-toggle">
-          <input
-            type="checkbox"
-            checked={grid}
-            onChange={(event) => setGrid(event.currentTarget.checked)}
-          />
-          Show slice grid
-        </label>
+        {frame ? null : (
+          <label className="sheet-grid-toggle">
+            <input
+              type="checkbox"
+              checked={grid}
+              onChange={(event) => setGrid(event.currentTarget.checked)}
+            />
+            Show slice grid
+          </label>
+        )}
+        {frames.length ? (
+          <div className="sheet-frame-actions">
+            <button
+              type="button"
+              onClick={() => setView({ slices, sliceIndex: selectedSlice, playingFrames: null })}
+            >
+              Preview frame
+            </button>
+            <button
+              type="button"
+              disabled={!canPlay || frames.length < 2}
+              onClick={() => {
+                setView({
+                  slices,
+                  sliceIndex: currentView?.sliceIndex ?? selectedSlice,
+                  playingFrames: playing ? null : frames,
+                });
+              }}
+            >
+              {playing ? "Pause sliced frames" : "Play sliced frames"}
+            </button>
+            {frame ? (
+              <button type="button" onClick={() => setView(null)}>
+                Show sheet
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
+      {frame ? (
+        <p className="sheet-hint">
+          Frame {frameIndex + 1} of {frames.length} · {width} × {height} px
+        </p>
+      ) : null}
       <div className="sheet-preview-surface">
         <section
           ref={viewport}
@@ -164,7 +263,7 @@ export function SheetPreview({ image, slices }: { image: RasterImage; slices: Sl
         >
           <div ref={stage} className="sheet-preview-stage" />
         </section>
-        <canvas ref={canvas} aria-label="Sprite sheet preview" />
+        <canvas ref={canvas} aria-label={frame ? "Sliced frame preview" : "Sprite sheet preview"} />
       </div>
       {error ? (
         <p role="alert" className="sheet-error">

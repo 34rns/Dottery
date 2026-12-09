@@ -40,6 +40,9 @@ export default defineConfig({
       "@dottery/core/raster": fileURLToPath(
         new URL("../../packages/core/src/raster/index.ts", import.meta.url),
       ),
+      "@dottery/core/vision": fileURLToPath(
+        new URL("../../packages/core/src/vision/index.ts", import.meta.url),
+      ),
       "@dottery/core/formats": fileURLToPath(
         new URL("../../packages/core/src/formats/index.ts", import.meta.url),
       ),

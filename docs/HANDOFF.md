@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E9 verified; E10 animation and sprite sheet maker next
+description: E10 verified; E11 AI control parity next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -24,7 +24,7 @@ E8 `66ba622` is verified: 2,485 tests, 98.34% core lines, frozen install, lint/t
 
 E9 Beginner mode is reviewed and verified: 2,496 tests in 121 files (98.34% core lines), 142 Chromium cases, lint/typecheck/five builds, 74 exact MCP schemas and the installed Windows tarball. Chromium verified the full fresh-profile tour through PNG download, native and reference intake, the 375px wizard, safe recovery/shared copies, and confirmed tour progress after resync. The installed smoke also changed launcher port and checked that Pro mode persisted; E8 output parity remains byte-exact.
 
-E10 is next, the animation and sprite sheet maker prompt in [[EXTENSION_PROMPT_PACK]]. It has not started in this run. Continue from the verified E9 commit on `dottery-extension`. Extend the new-animation wizard, use existing integer core commands and sheet codecs, and verify deterministic preset frames, engine export metadata, reference-sheet ordering, and the normal Pro/Beginner browser entry points before advancing further.
+E10 is reviewed and verified: 2,564 tests in 124 files (98.29% core lines), 145 Chromium cases, lint/typecheck/five builds, and all 74 MCP schemas. Real browser checks covered editable Walk/FPS/Undo, exact Phaser atlas downloads and ordered reference-frame imports. Engine sidecars and supported import instructions are in [[SHEET_MAKER]]; destination engine imports were not run. E11 is the next authorized task. E12 is outside this run.
 
 ## Published product baseline
 

@@ -77,7 +77,10 @@ export const structureParamSchemas = {
   RemoveFrame: z.strictObject(frame),
   DuplicateFrame: z.strictObject({ ...frame, index: index.optional() }),
   MoveFrame: z.strictObject({ ...sprite, from: index, to: index }),
-  SetFrameDuration: z.strictObject({ ...frame, durationMs }),
+  SetFrameDuration: z.union([
+    z.strictObject({ ...frame, durationMs }),
+    z.strictObject({ ...sprite, all: z.literal(true), durationMs }),
+  ]),
   CreateTag: z.strictObject({ ...sprite, tag: tagSchema }),
   EditTag: z.strictObject({ ...sprite, name, tag: tagSchema }),
   DeleteTag: z.strictObject({ ...sprite, name }),

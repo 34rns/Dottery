@@ -1,0 +1,35 @@
+.frame-helper {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.frame-helper-controls,
+.frame-helper-checks li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+.frame-helper-controls input {
+  width: min(100px, 25vw);
+  min-width: 56px;
+}
+.frame-helper output {
+  color: var(--muted);
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+.frame-helper button {
+  border-color: var(--border);
+  padding: 4px 7px;
+}
+.frame-helper p,
+.frame-helper-checks {
+  margin: 4px 0;
+}
+.frame-helper-checks {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  padding-left: 0;
+}
