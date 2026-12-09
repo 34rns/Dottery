@@ -398,3 +398,7 @@ Vision snapshots are immutable PNGs of one committed sprite frame, stored in a b
 ## D-077: Measured art critique and revision-guarded pixel repairs
 
 Accepted on 2026-12-09 for E14. Scene context, declared style rules, and reproducible pixel patterns provide evidence for manual review. Scores are deterministic severity tallies; they do not judge taste. Coordinates are explicit and follow the selected sprite or raw image cel. Repairs require explicit coordinates and a confirmed revision. They recheck narrow patterns against current bytes and enter shared History as one atomic, undoable batch.
+
+## D-078: Read-only art knowledge, preset templates, and process prompts
+
+Accepted on 2026-12-09 for E15. Canonical Markdown guides are packaged as discoverable MCP resources. Preset JSON includes a validated StyleBible and separate guidance for technical limits that require manual checks. Prompts return staged instructions with quality gates; edits still use existing tools and shared History. Concept exploration uses ordinary sprites with independent IDs.

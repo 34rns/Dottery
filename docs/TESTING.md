@@ -8,6 +8,8 @@ updated: 2026-12-09
 
 ## Extension checks
 
+E15: `packages/core/src/style-presets.test.ts` validates preset templates, and the MCP prompt suites verify stage guidance, exact discoverable resources and preset attachment through shared history. `node scripts/check-headless.mjs` verifies the installed launcher's guides byte-for-byte, preset schemas and prompt inventory.
+
 E14: `packages/core/src/quality*.test.ts` covers clean and intentionally flawed raster, palette and animation fixtures, style/reference aggregation, conservative repair detection, and protection of placed tile edges. `packages/mcp/src/quality-tools.test.ts` verifies read-only critique, exact cel coordinates, atomic rejection, one-step Undo, and staged/stale-revision rejection against a real daemon.
 
 E13: `packages/core/src/vision/inspection-*.test.ts` checks integer placement, label/ruler pixels, image-derived views, animation overlays and exact swatches. `packages/mcp/src/perception.test.ts` decodes the single PNG from each new SDK tool and checks snapshots before and after edits. `packages/daemon/src/vision-snapshots.test.ts` covers the authenticated cache and its limits.

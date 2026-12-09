@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E14 verified locally; E15 awaits advancement
+description: E15 verified locally; E16 awaits advancement
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -46,7 +46,9 @@ E14 is reviewed and verified locally: deterministic art critique across all ten 
 - `pnpm lint` (439 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,822 tests in 142 files; 98.00% core lines), `pnpm pack:local` (five builds), and `node scripts/check-mcp-contract.mjs` (122 live schemas and examples) passed.
 - `pnpm --filter @dottery/web exec playwright test` passed all 149 Chromium cases. A fresh offline Windows install passed `node scripts/check-headless.mjs`. The packaged skill matches [[AI_PLAYBOOK]], including the five-pass quality gate. Other browser engines were not run; the Vite main-chunk warning persists.
 
-E14 is the end of this request. Extension commits stay local on `dottery-extension`. E15 (Pro art process library and style presets) is the next unchecked prompt and awaits the user's next instruction.
+E15 is reviewed and verified: eight original MCP art guides, six validated StyleBible JSON templates, and five staged prompts (13 total). Review clarified shared style IDs, winner style attachment, transition-tile joins, and oversized filmstrips. The final `pnpm test --maxWorkers=4` passed 2,849 tests in 144 files. Lint, typecheck, `pnpm pack:local`, and all 122 existing tool schemas passed. A fresh offline Windows install verified the eight guides byte-for-byte, all six presets, and 13-prompt discovery. No browser suite was rerun; the installed Watch smoke passed. No model-driven art run was performed.
+
+Extension commits remain local on `dottery-extension`. E16 awaits the user's next instruction.
 
 ## Published product baseline
 

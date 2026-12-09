@@ -178,6 +178,34 @@ try {
       await client.connect(
         new StdioClientTransport({ command: process.execPath, args: [launcher, "mcp", ...flags] }),
       );
+      if (mode === "--headless") {
+        const { resources } = await client.listResources();
+        const manuals = resources.filter(({ uri }) => uri.startsWith("dottery://art-knowledge/"));
+        const presets = resources.filter(({ uri }) => uri.startsWith("dottery://style-presets/"));
+        assert.equal(manuals.length, 8);
+        assert.equal(presets.length, 6);
+        for (const { uri } of manuals) {
+          const slug = new URL(uri).pathname.slice(1);
+          assert.match(slug, /^[a-z-]+$/u);
+          const actual = (await client.readResource({ uri })).contents[0];
+          const canonical = await readFile(
+            new URL(`../docs/art-knowledge/${slug}.md`, import.meta.url),
+            "utf8",
+          );
+          assert.equal(actual?.text, canonical);
+        }
+        for (const { uri } of presets) {
+          const actual = (await client.readResource({ uri })).contents[0];
+          assert.ok(actual?.text);
+          core.styleBibleSchema.parse(JSON.parse(actual.text).bible);
+        }
+        const { prompts } = await client.listPrompts();
+        assert.equal(prompts.length, 13);
+        assert.ok(prompts.some(({ name }) => name === "art_director_variants"));
+        console.log(
+          "Installed art library: eight exact guides, six valid presets, and 13 prompts.",
+        );
+      }
       const exported = await client.callTool({
         name: "dottery_export_png",
         arguments: {

@@ -23,6 +23,9 @@ Use this guide when making or repairing art with Dottery's MCP server. Tool name
 
 ## Build readable clusters in layers
 
+- For a structured workflow choose `art_process_character`, `art_process_tile`, `art_process_icon`, or `art_process_animation`. Complete each stage's quality gate before continuing. For exploration use `art_director_variants`: compare three separate thumbnail sprites with `dottery_render_views` and develop the strongest against the brief.
+- Browse `dottery://art-knowledge/` through `resources/list` for practical guides on form, characters, palettes, sprites, effects, animation, and perspective. Read `dottery://style-presets/<id>` for validated StyleBible templates and implementation notes; attach a preset with `dottery_set_style_bible` only after choosing it for the brief.
+
 - Name layers for sketch, base colors, shading, outline, and highlights as useful. A simple icon may need fewer layers. Name animation tags by action. Use `dottery_generate_template` for blank art and visible non-exporting guides; native files preserve guides. Flatten with guides and mixed guide/artwork merges reject to preserve separation.
 - Start with the silhouette at native size. Group pixels into intentional clusters; keep negative space and distinguishing features readable before details. Use one consistent light direction.
 - Prefer related edits in one `dottery_apply_operations` call. Its operations are core leaf descriptors with camelCase parameters and raw RGBA objects or palette indices, not nested MCP tool calls. The whole successful call is one Undo step; an invalid operation commits nothing.

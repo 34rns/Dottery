@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-The MCP server exposes 122 tools and eight prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
+The MCP server exposes 122 tools and 13 prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
 
 ## README: build and connect
 
@@ -346,6 +346,12 @@ Command-based edit tools that list `watch` in their schema accept `"auto"`, `tru
 P19vision, P20helpers and P21prompts/resources have separate evidence in [[TESTING]].
 
 ## Prompts and resources
+
+E15 adds `art_process_character`, `art_process_tile`, `art_process_icon`, `art_process_animation`, and `art_director_variants`. Supply explicit `project_id`, `sprite_id`, and `request`. Retrieving a prompt returns staged instructions and quality gates; it does not edit the project. The variants workflow uses three separate sprites and `dottery_render_views` to compare them before continuing with the strongest concept.
+
+Discover the eight guides with `resources/list`, then read `dottery://art-knowledge/<slug>`: `pixel-fundamentals`, `color`, `lighting-and-form`, `character-design`, `creatures-props-environment`, `vfx`, `animation`, and `isometric-and-perspective`. The local package ships these guides.
+
+Read `dottery://style-presets/<id>` as JSON. IDs: `game-boy-4-color`, `nes-style`, `16-bit-console`, `modern-high-detail`, `minimalist-icon`, and `isometric-tile-set`. Review `guidance` and check saved IDs with `dottery_get_style_bible` before attaching. An existing ID is safe to reuse only if the definition matches; otherwise save the template under a new ID to preserve its existing users. Guidance distinguishes StyleBible checks from manual limits. Attaching a preset does not recolor artwork.
 
 `prompts/list` discovers `draw_character`, `draw_tile`, `animate_walk_cycle`, and `fix_my_sprite`. Each requires string arguments `project_id`, `sprite_id` (1..128characters, nonblank), and `request` (1..4096characters). `prompts/get` returns one user text message with the exact request, explicit scope, palette URI, specialized workflow, inspect-first/batching/verification guidance. It never draws or saves. The SDK validates required arguments and bounds; unknown argument names use the SDK's ordinary stripping behavior, unlike strict tool input schemas.
 

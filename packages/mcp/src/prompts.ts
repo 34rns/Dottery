@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 import { type Project, tagSchema } from "@dottery/core";
 import { type McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { registerArtLibrary } from "./art-library.js";
+import { registerArtProcessPrompts } from "./art-process.js";
 import { MAX_REFERENCE_DRAFT_PIXELS } from "./reference-workflows.js";
 
 type View = { project: Project; revision: number; pending: boolean };
@@ -62,6 +64,8 @@ export function registerPrompts(
   server: McpServer,
   view: (projectId: string) => Promise<View>,
 ): void {
+  registerArtLibrary(server);
+  registerArtProcessPrompts(server);
   server.registerResource(
     "pixel-art-playbook",
     "dottery://playbook",

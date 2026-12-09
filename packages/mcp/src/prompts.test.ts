@@ -8,6 +8,7 @@ import {
   createRgbaBuffer,
   createSprite,
   serializeProject,
+  styleBibleSchema,
 } from "@dottery/core";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -18,6 +19,70 @@ import { createMcpServer } from "./server.js";
 let daemon: DaemonHandle;
 let client: Client;
 let directory: string;
+
+test("discovers the original manuals and serves their exact repository bytes", async () => {
+  const guides = [
+    "pixel-fundamentals",
+    "color",
+    "lighting-and-form",
+    "character-design",
+    "creatures-props-environment",
+    "vfx",
+    "animation",
+    "isometric-and-perspective",
+  ];
+  const { resources } = await client.listResources();
+  expect(
+    resources
+      .filter(({ uri }) => uri.startsWith("dottery://art-knowledge/"))
+      .map(({ uri }) => uri)
+      .sort(),
+  ).toEqual(guides.map((slug) => `dottery://art-knowledge/${slug}`).sort());
+  for (const slug of guides) {
+    const uri = `dottery://art-knowledge/${slug}`;
+    const text = await readFile(
+      new URL(`../../../docs/art-knowledge/${slug}.md`, import.meta.url),
+      "utf8",
+    );
+    expect((await client.readResource({ uri })).contents).toEqual([
+      { uri, mimeType: "text/markdown", text },
+    ]);
+  }
+  await expect(client.readResource({ uri: "dottery://art-knowledge/unknown" })).rejects.toThrow();
+});
+
+test("serves six usable StyleBible templates over the SDK", async () => {
+  const ids = [
+    "game-boy-4-color",
+    "nes-style",
+    "16-bit-console",
+    "modern-high-detail",
+    "minimalist-icon",
+    "isometric-tile-set",
+  ];
+  const { resources } = await client.listResources();
+  expect(
+    resources
+      .filter(({ uri }) => uri.startsWith("dottery://style-presets/"))
+      .map(({ uri }) => uri)
+      .sort(),
+  ).toEqual(ids.map((id) => `dottery://style-presets/${id}`).sort());
+  for (const id of ids) {
+    const { contents } = await client.readResource({ uri: `dottery://style-presets/${id}` });
+    const resource = contents[0];
+    if (!resource || !("text" in resource)) throw new Error("Missing preset JSON");
+    const { bible, guidance } = JSON.parse(resource.text);
+    const validated = styleBibleSchema.parse(bible);
+    expect(validated.id).toBe(id);
+    expect(guidance).toBeDefined();
+    const attached = await client.callTool({
+      name: "dottery_set_style_bible",
+      arguments: { project_id: "project", bible: validated, sprite_ids: ["sprite"] },
+    });
+    expect(attached.isError, JSON.stringify(attached.content)).not.toBe(true);
+    expect(attached.structuredContent).toMatchObject({ style_id: id, assigned_sprites: 1 });
+  }
+});
 
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "dottery-p21-"));

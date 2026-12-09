@@ -38,6 +38,7 @@ await Promise.all([
     copyFile(`samples/${name}`, `${stage}/samples/${name}`),
   ),
   copyFile("packages/mcp/SKILL.md", `${stage}/dist/SKILL.md`),
+  cp("docs/art-knowledge", `${stage}/dist/art-knowledge`, { recursive: true }),
   copyFile("README.md", `${stage}/README.md`),
   copyFile("LICENSE", `${stage}/LICENSE`),
   writeFile(

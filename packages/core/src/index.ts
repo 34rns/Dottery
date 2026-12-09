@@ -119,3 +119,4 @@ export {
   type StyleViolation,
   styleRuleIds,
 } from "./style.js";
+export { getStylePreset, stylePresetIds } from "./style-presets.js";

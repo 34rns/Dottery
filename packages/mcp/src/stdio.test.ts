@@ -72,7 +72,7 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
     expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["dottery_apply_operations", "dottery_add_reference"]),
     );
-    expect((await client.listPrompts()).prompts).toHaveLength(8);
+    expect((await client.listPrompts()).prompts).toHaveLength(13);
     expect((await client.readResource({ uri: "dottery://playbook" })).contents[0]).toMatchObject({
       mimeType: "text/markdown",
       text: expect.stringContaining("Dottery AI playbook"),

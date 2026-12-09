@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E15 art process library and style presets
+
+- Added eight original guides under `docs/art-knowledge/`, validated presets in `packages/core/src/style-presets.ts`, and five staged MCP prompts in `packages/mcp/src/art-process.ts`. Packaged the discoverable guide resources and updated the playbook. Review clarified preset ID reuse, attaching the approved style to a winning concept, transition-tile checks, and short overlapping animation strips.
+- Final: 2,849 tests in 144 files via `pnpm test --maxWorkers=4`, lint, typecheck, `pnpm pack:local`, 122 exact MCP schemas, and fresh offline Windows smoke via `node scripts/check-headless.mjs` passed. Installed stdio served eight exact guides, six valid presets and 13 prompts. The full Chromium suite and model-driven art execution were not run for E15. E16 awaits advancement.
+
 ## 2026-12-09: E14 art quality engine
 
 - Added deterministic raster, palette, animation, aligned reference, and attached style checks with coordinate findings and a five-pass playbook gate. Added explicit, revision-guarded automatic repairs for narrow patterns through shared History. Main paths: `packages/core/src/quality*.ts` and `packages/mcp/src/quality-tools.ts`.
