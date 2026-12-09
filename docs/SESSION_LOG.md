@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E21 professional README
+
+- Replaced `README.md` with the Dottery brand, real editor media, a tarball quick start, a reference walkthrough, three current MCP client configurations, a neutral editor comparison, and format, shortcut and FAQ references. The npm badge is omitted because `dottery` has no published registry version.
+- A fresh clone passed the frozen install, five builds via `pnpm pack:local`, packaged Watch in Chromium and headless startup, all three README stdio invocations with live tool inventory, a 128×128 PNG export, the example JSON script, and a 32-path README check. Lint, typecheck and all 2,955 tests passed. Client UIs and hosted CI were not run. E22 is next.
+
 ## 2026-12-09: E20 original demo and regenerated media
 
 - Drew Lantern Trail through the real CLI; its editable native file contains the original Tern sprite with ten distinct poses, four 16×16 terrain tiles, a scene, and a CC0 color study. Two regenerations matched the fixture bytes. Added `scripts/screenshots.mjs`, `pnpm screenshots`, and the CI media artifact step.

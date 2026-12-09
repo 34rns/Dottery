@@ -1,76 +1,79 @@
-# Dottery
+<div align="center">
+  <img src="branding/logo-pixel-8x.png" width="96" height="96" alt="Dottery pixel D with a mint center dot">
+  <h1>Dottery</h1>
+  <p><strong>Pixel art, by hand or with AI.</strong></p>
+  <a href="https://github.com/34rns/Dottery/actions/workflows/ci.yml"><img alt="Main branch CI" src="https://github.com/34rns/Dottery/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-377d87"></a>
+  <a href="docs/MCP_TOOLS.md"><img alt="MCP stdio server" src="https://img.shields.io/badge/MCP-stdio-377d87"></a>
+  <a href="CONTRIBUTING.md"><img alt="Pull requests welcome" src="https://img.shields.io/badge/PRs-welcome-377d87"></a>
+  <a href="https://github.com/34rns/Dottery/commits/main/"><img alt="Last commit to main" src="https://img.shields.io/github/last-commit/34rns/Dottery/main"></a>
+</div>
 
-Dottery is a local pixel-art editor. Draw by hand in your browser, or connect an MCP client and edit the same project together. Pixel edits use integer coordinates, and a stroke or batch takes one Undo step.
+![Dottery's Watch panel shows an MCP assistant drawing a stroke on Tern's sprite](docs/media/ai-draws-live.gif)
 
-![The four-frame courier walk at 6×](samples/courier-walk.gif)
+## What is Dottery?
 
-Try the [Courier Crossing sample](samples/courier.dottery): a character, a walk loop and four editable courtyard tiles.
+Dottery is a local-first, open-source pixel art editor and sprite sheet maker. Draw in the browser, or connect an AI client through the Model Context Protocol (MCP) to work on the same project. Both paths edit the same integer pixel grid and use the same Undo history. Watch AI edits as they happen, or require approval for proposed changes.
 
-## Install
+The [Lantern Trail demo](examples/demo-hero/) is a small forest scene with an editable tileset, an original reference study, and a character with Idle and Walk animations.
 
-Use Node.js 26.12.1 to match CI. Download and extract the `dottery-local` artifact from a [successful CI run](https://github.com/34rns/Dottery/actions/workflows/ci.yml), or build the same npm tarball from a checkout:
+## Editor at a glance
 
-```sh
-npm install --global pnpm@12.26.0 --allow-scripts=pnpm
-pnpm install --frozen-lockfile --ignore-scripts
-pnpm pack:local
-```
-
-Run directly from the tarball:
-
-```sh
-npx --yes --package=./dottery-0.1.0.tgz -- dottery
-```
-
-On a desktop, this starts the daemon on `127.0.0.1:7433`, serves the built editor on another loopback port and opens your browser. Add `--sample` to open Courier Crossing, `--project PATH` to open a saved `.dottery` project, or `--no-open` to print the URL only. Keep the terminal running; Ctrl+C stops the listeners. `--daemon-port` and `--config` override the daemon port and auth-file path. The tarball works without pnpm at runtime. Dottery is not currently published on the npm registry, so bare `npx dottery` cannot resolve the package.
-
-For development, use `pnpm dev` and, for shared editing, `pnpm daemon` in a separate terminal. The development editor runs on `127.0.0.1:5173`.
-
-## Headless vs Watch
-
-| Mode | Installed command | What runs |
+| Drawing and layers | Animation timeline | Sprite sheets |
 | --- | --- | --- |
-| Headless | `dottery serve --headless` | Loopback daemon and Inbox, without the web editor. Use it for CI, scripting and MCP. |
-| Watch | `dottery serve --watch` | The same daemon and MCP features plus the browser editor and live AI playback. Use `--no-open` to print the editor URL without opening it. |
+| ![Integer-zoom canvas with Lantern Trail and its layers](docs/media/editor-overview.png) | ![A character pose with Idle and Walk tags on the timeline](docs/media/timeline-animation.png) | ![Phaser preview showing ten poses arranged in a grid](docs/media/spritesheet-export.png) |
+| Paint exact pixels, organize guides and layers, and undo a stroke in one step. | Edit cels, tags, durations, and onion skins; play at native size. | Lay out frames in rows, grids, or packed sheets; export engine-specific metadata. |
 
-`dottery run script.json` runs an atomic batch on a local project and writes explicit exports. A `.ts` script can default-export the same schema. Use `--live PROJECT_ID` to edit a project loaded in either mode. `dottery render`, `dottery sheet` and `dottery gif` export an existing project on disk. See the [script example](docs/examples/make-assets.json), [CI workflow example](docs/examples/dottery-assets.yml), and [CLI syntax](docs/MCP_TOOLS.md#headless-vs-watch).
+| Tilemaps | Palette tools | Reference images |
+| --- | --- | --- |
+| ![Forest tilemap with grass, path, stone, and water swatches](docs/media/tilemap.png) | ![Lantern Trail swatches and indexed color controls](docs/media/palette-tools.png) | ![Tern beside its original color study](docs/media/reference-layer.png) |
+| Stamp, flip, or replace shared tiles in a scene. | Build ramps and palettes in RGBA or indexed mode. | Keep a study beside the canvas or create a [trace guide](docs/media/reference-trace.png) that stays out of exports. |
+
+| Watch mode | Headless mode | Beginner mode |
+| --- | --- | --- |
+| ![An assistant cursor and its activity entry in Watch](docs/media/ai-watch-mode.png) | Run the same daemon and MCP tools without a browser. See [Headless / CI](#headless--ci). | ![Beginner wizard with the six-frame Walk starter selected](docs/media/beginner-wizard.png) |
+| Follow edits, review checkpoints, and stop or limit AI writes. | Generate assets with JSON scripts and exact exports. | Start with a smaller toolset, an optional tour, and editable animation starters. |
+
+## Quick start
+
+Have Git, Node.js 26.12.1 (the CI version), and pnpm 12.26.0 available. Run these three lines in your terminal:
+
+```sh
+git clone https://github.com/34rns/Dottery.git && cd Dottery
+pnpm install --frozen-lockfile --ignore-scripts && pnpm pack:local
+npx --yes --package=./dottery-0.1.0.tgz -- dottery serve --watch --sample
+```
+
+The third command opens the bundled Courier Crossing sample and keeps the local daemon running. Ctrl+C stops it. To open Lantern Trail instead, replace `--sample` with `--project examples/demo-hero/demo.dottery` from this checkout. Add `--no-open` to print the editor URL. You can also download the `dottery-local` artifact from a [successful CI run](https://github.com/34rns/Dottery/actions/workflows/ci.yml) and run its tarball with the same `npx --package` form. Bare `npx dottery` requires a published npm version.
 
 ## Use manually
 
-1. Choose **New shared project** or **Work offline** when the editor opens. Use **File → New sprite** to create a transparent sprite.
-2. Draw with pencil, shapes, fill, dither or selection tools. The inspector manages layers, palettes and tilemaps; the timeline manages frames, tags, onion skins and playback.
-3. Use **File → Save as .dottery** for a complete editable project. **File → Export artwork** produces PNG, sheets with JSON, GIF, APNG and PNG sequences. Shared edits stay in the running daemon until saved; periodic browser recovery applies to standalone editing.
+1. Choose **File → New sprite** or **Open project**. Use **Help** to switch between Beginner and Pro mode.
+2. Draw on an image layer. The inspector holds palette tools, layers, and tilemaps. The timeline holds frames, tags, and playback.
+3. Use **File → Save as .dottery** for a complete editable project, or **Export artwork** for a PNG, sprite sheet, GIF, APNG, or image sequence. Save shared projects explicitly before closing the daemon.
 
-Import an Aseprite file into a new project, then open it. The commands below assume `dottery` is on your `PATH`; when using the tarball directly, prefix each with `npx --yes --package=./dottery-0.1.0.tgz --`.
+### Start from a reference image
 
-```sh
-dottery import character.aseprite --out character.dottery
-dottery --project character.dottery
-dottery export character.dottery --format sheet --out sheet.png
-```
+Drag a PNG, JPEG, WebP, or GIF onto the canvas, or paste a PNG from the system clipboard. If a daemon Inbox folder is configured, put the file there and adopt it from **File → Inbox**. An MCP client can also use `dottery_add_reference` with a PNG/JPEG/WebP/GIF upload or an approved file path. Animated references use the first frame.
 
-The import preserves supported layers, groups, cels, placements, palettes, timing and tags. Indexed and grayscale images become editable RGBA. See [import compatibility and limits](https://github.com/34rns/Dottery/blob/main/docs/ASEPRITE.md), including unsupported Aseprite tilemaps and `.aseprite` export. The current CLI exports the first sprite and refuses to overwrite existing files.
-
-Compatible native ZIPs named `.pforge` also open with `dottery --project`. The first pathless daemon Save creates a `.dottery` sibling without overwriting either file. If the sibling exists or the filesystem does not support hard links, choose an explicit Save As path.
+Put the reference **Beside** the canvas, lower its opacity, or choose **Trace guide** in Reference assist. Build your editable artwork on a separate layer. Export excludes references and guides; native Save keeps them. See the [reference workflow and API](docs/MCP_TOOLS.md#references-and-inbox).
 
 ## Use with AI (MCP)
 
-Start the launcher and open/create a **shared** project. For a stable path that clients can launch, install the same tarball into a local directory:
+Start Dottery with a shared project open. From the checkout, all five workspaces are built by `pnpm pack:local`. Replace `/absolute/path/to/Dottery` in the JSON below with your checkout path. Use forward slashes in Windows JSON paths, or the absolute Node executable if `node` is outside the client's PATH. Match the daemon's `--daemon-url` and `--config` if you chose nondefault settings. Keep the token in its config file.
 
-```sh
-npm install --prefix ./dottery-runtime ./dottery-0.1.0.tgz
-```
-
-Use the absolute path to `dottery-runtime/node_modules/dottery/dist/bin/dottery.mjs` in the snippets below. Users of a source checkout can instead use `node /absolute/path/to/Dottery/packages/mcp/dist/main.js` after `pnpm build`, omitting the `mcp` argument. If you pass `--config` or a nondefault port to the daemon, give the MCP client the matching `--config` and `--daemon-url`. The token stays in its config file.
+For a tarball installed with npm instead of a checkout, point Node at the installed `node_modules/dottery/dist/bin/dottery.mjs` and insert `mcp` after that path. The [full MCP contract](docs/MCP_TOOLS.md) lists the tool schemas and example calls.
 
 ### Claude Desktop
+
+Merge into `claude_desktop_config.json` from [Developer Settings](https://modelcontextprotocol.io/docs/develop/connect-local-servers), then quit and reopen the client.
 
 ```json
 {
   "mcpServers": {
     "dottery": {
       "command": "node",
-      "args": ["/absolute/path/to/dottery-runtime/node_modules/dottery/dist/bin/dottery.mjs", "mcp", "--name", "claude-desktop"]
+      "args": ["/absolute/path/to/Dottery/packages/mcp/dist/main.js", "--name", "claude-desktop"]
     }
   }
 }
@@ -78,13 +81,23 @@ Use the absolute path to `dottery-runtime/node_modules/dottery/dist/bin/dottery.
 
 ### Claude Code
 
-Run from your project, then approve the project server in Claude Code:
+Save as project-local `.mcp.json`. Review the project's connection request and inspect `/mcp`; see [Claude Code's MCP guide](https://code.claude.com/docs/en/mcp).
 
-```sh
-claude mcp add --transport stdio --scope project dottery -- node /absolute/path/to/dottery-runtime/node_modules/dottery/dist/bin/dottery.mjs mcp --name claude-code
+```json
+{
+  "mcpServers": {
+    "dottery": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/absolute/path/to/Dottery/packages/mcp/dist/main.js", "--name", "claude-code"]
+    }
+  }
+}
 ```
 
 ### OpenCode V2
+
+Merge into project `opencode.jsonc`. Check **MCPS** with `/mcps`. The `legacy` setting selects the classic MCP handshake; see [OpenCode's MCP guide](https://opencode.ai/docs/mcp-servers).
 
 ```json
 {
@@ -93,7 +106,7 @@ claude mcp add --transport stdio --scope project dottery -- node /absolute/path/
     "servers": {
       "dottery": {
         "type": "local",
-        "command": ["node", "/absolute/path/to/dottery-runtime/node_modules/dottery/dist/bin/dottery.mjs", "mcp", "--name", "opencode"],
+        "command": ["node", "/absolute/path/to/Dottery/packages/mcp/dist/main.js", "--name", "opencode"],
         "protocol": "legacy"
       }
     }
@@ -101,8 +114,65 @@ claude mcp add --transport stdio --scope project dottery -- node /absolute/path/
 }
 ```
 
-Ask your assistant to list projects, inspect an explicit sprite, draw into a named layer and verify using region text and a grid preview. The [MCP contract](https://github.com/34rns/Dottery/blob/main/docs/MCP_TOOLS.md) covers all tools, prompts, and resources. The [packaged skill](https://github.com/34rns/Dottery/blob/main/packages/mcp/SKILL.md) provides the drawing workflow.
+Ask the assistant to list shared projects, inspect a sprite, and draw on an explicit layer and frame. The [AI playbook](docs/AI_PLAYBOOK.md) covers brief writing, review pins, pixel-exact inspections, proposals, and the final art quality check.
+
+## Headless / CI
+
+Use `serve --headless` in place of `serve --watch` for the same daemon and MCP tools without the browser. For a detached export from the checkout after packing:
+
+```sh
+npx --yes --package=./dottery-0.1.0.tgz -- dottery render examples/demo-hero/demo.dottery --sprite hero --frame 0 --scale 4 --out lantern-preview.png
+```
+
+Use `dottery run` with the [example script](docs/examples/make-assets.json) to repeat edits and exports. The [CI example](docs/examples/dottery-assets.yml) installs a local tarball and collects generated files. The [CLI reference](docs/MCP_TOOLS.md#headless-vs-watch) also covers reference intake, audit replay, and making-of reports.
+
+## Formats and engine export
+
+| Format | Support |
+| --- | --- |
+| `.dottery` | Open and save complete editable projects. Compatible native ZIPs with a `.pforge` extension also open. |
+| `.ase` / `.aseprite` | Import supported artwork via CLI. See [Aseprite import limits](docs/ASEPRITE.md) before converting a project. |
+| PNG, JPEG, WebP, GIF | Add as references; PNG also supports artwork sheet slicing. |
+| PNG, PNG sequence, GIF, APNG | Export artwork and animations without references or guide layers. |
+| Sprite sheets | Export PNG with frame metadata, layouts, padding and integer scale. |
+| Tilemaps and palettes | Export tile PNG, JSON, CSV and Tiled JSON; palettes in PNG, JSON, HEX, GPL and PAL. |
+
+[Sprite Sheet Maker presets](docs/SHEET_MAKER.md) cover Godot, Unity, Phaser, GameMaker, and plain PNG.
+
+## Other pixel editors
+
+| Editor | Documented focus |
+| --- | --- |
+| Dottery | A local browser editor with shared, undoable MCP edits, reference studies, animation, and headless export. |
+| [Aseprite](https://www.aseprite.org/docs/) | Sprite editing, animation, tilemaps, scripting, and a CLI. Dottery can import supported Aseprite files. |
+| [Piskel](https://www.piskelapp.com/) | Browser-based sprite editing with live animation preview, GIF and sprite sheet export, and an offline edition. |
+
+If you're looking for an Aseprite alternative, compare the formats and workflows you need. Use the import notes to check any projects you plan to move.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| `B` / `E` / `G` / `I` | Pencil / Eraser / Fill / Color picker |
+| `M` / `L` / `T` | Rectangle select / Line / Tile stamp |
+| `0` / `+` / `−` | Fit / Zoom in / Zoom out |
+| `,` / `.` / `Enter` | Previous frame / Next frame / Play or pause |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / Redo |
+| `Ctrl+S` / `Ctrl+E` | Save / Export |
+
+Tool and navigation shortcuts apply when the canvas has focus. See the [full shortcuts list](docs/SHORTCUTS.md) for remapping and context-specific keys.
+
+## FAQ
+
+**Does Dottery upload my art?** Dottery itself stores projects locally and connects its editor and MCP bridge over loopback. An external AI client receives the tool results you ask it to read and may send data to its own model provider.
+
+**Is it free?** Dottery is MIT licensed. An optional third-party AI client can have separate fees.
+
+**Can I work offline?** Yes, after installing the runtime dependencies. Manual editing, saving, and headless export run locally. Any network access required by your AI client is separate.
 
 ## Project
 
-[Contribute](https://github.com/34rns/Dottery/blob/main/CONTRIBUTING.md) · [Architecture](https://github.com/34rns/Dottery/blob/main/docs/ARCHITECTURE.md) · [Testing](https://github.com/34rns/Dottery/blob/main/docs/TESTING.md) · [Tasks](https://github.com/34rns/Dottery/blob/main/docs/TASKS.md) · [MIT License](LICENSE)
+- **Roadmap:** [tasks and open gaps](docs/TASKS.md#backlog), [tested capabilities](docs/CAPABILITY_MATRIX.md), and [current verification](docs/HANDOFF.md).
+- **Contributing:** [build, test, and submit a change](CONTRIBUTING.md).
+- **Security:** The daemon binds to loopback by default. Keep its token outside the repository. For sensitive reports, contact the maintainers through [GitHub Security](https://github.com/34rns/Dottery/security).
+- **License and credits:** [MIT](LICENSE). Thanks to the Dottery contributors. See [example artwork licenses](examples/LICENSES.md), [brand assets](docs/BRAND.md), and [capture credits](docs/media/README.md).

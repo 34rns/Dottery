@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E20 verified locally; E21 README next
+description: E21 verified locally; E22 GitHub repository polish next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -59,7 +59,9 @@ E18 `490b45a` is reviewed and verified: 2,955 tests, three focused Chromium repl
 
 E19 `b6d372c` brand assets are verified: `pnpm brand:build` draws the source mark with the local Dottery CLI; the generated SVG matches the raster grid at 16, 32, and 128 px. The final lint, typecheck, local pack, 140 MCP schemas, and installed Watch smoke passed. The packaged browser served the header SVG and manifest icons, and CLI help displayed the mark.
 
-E20 passed `pnpm screenshots`, lint, typecheck, 140 MCP schema checks, and the 2,955-test startup suite. The local CLI rebuilds Lantern Trail byte-for-byte. All 18 PNGs and four GIFs were inspected; atlas, tileset and wizard shots were recaptured after visual review. CI regenerates and uploads the media without committing; hosted CI has not run on this local branch. E21 is next.
+E20 `69f46ed` passed `pnpm screenshots`, lint, typecheck, 140 MCP schema checks, and the 2,955-test startup suite. The local CLI rebuilds Lantern Trail byte-for-byte. All 18 PNGs and four GIFs were inspected; atlas, tileset and wizard shots were recaptured after visual review. CI regenerates and uploads the media without committing; hosted CI has not run on this local branch.
+
+E21 is verified locally. A clean local clone passed the frozen install, `pnpm pack:local`, both documented launch modes via the tarball, a detached PNG render and the sample JSON script. Chromium opened Courier Crossing as a shared project; all three README configurations connected via the MCP SDK and discovered 140 tools. All 32 relative paths resolved. `pnpm lint`, `pnpm typecheck`, and `pnpm test --maxWorkers=2` (2,955 tests) passed. The desktop clients themselves were not exercised. E22 is next.
 
 The user authorized E17–E25 in order and asked to stop before E26. Extension commits stay local; prepare distribution without publishing.
 
