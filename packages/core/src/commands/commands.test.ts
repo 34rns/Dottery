@@ -329,6 +329,10 @@ describe("commands and deterministic sparse patches", () => {
         "LockReference",
         "ReorderReferences",
         "ReplaceReferenceAsset",
+        // Canvas pin commands have their own fixtures in canvas-pins.test.ts.
+        "AddCanvasPin",
+        "ResolveCanvasPin",
+        "ClearCanvasPins",
         // Project replacement commands have their own fixtures in ai-variants.test.ts.
         "RestoreProject",
         "PromoteVariant",

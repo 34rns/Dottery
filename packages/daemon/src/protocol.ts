@@ -88,7 +88,14 @@ export type ServerMessage =
   | AckMessage
   | ErrorMessage;
 export type ClientMessage =
-  | { type: "command"; requestId: string; origin: Origin; command: CommandData; label?: string }
+  | {
+      type: "command";
+      requestId: string;
+      origin: Origin;
+      command: CommandData;
+      label?: string;
+      expectedRevision?: number;
+    }
   | { type: "undo"; requestId: string; origin: Origin }
   | { type: "redo"; requestId: string; origin: Origin }
   | { type: "watch-control"; requestId: string; paused: boolean }
@@ -120,6 +127,7 @@ const commandEnvelope = z.strictObject({
   requestId: id,
   origin,
   command,
+  expectedRevision: z.number().int().nonnegative().optional(),
   label: z
     .string()
     .min(1)
@@ -149,6 +157,9 @@ export function parseClientMessage(input: unknown): ClientMessage {
       origin: parsed.origin as Origin,
       command: parsed.command as CommandData,
       ...(parsed.label === undefined ? {} : { label: parsed.label }),
+      ...(parsed.expectedRevision === undefined
+        ? {}
+        : { expectedRevision: parsed.expectedRevision }),
     };
   }
   if (value?.type === "undo" || value?.type === "redo") {

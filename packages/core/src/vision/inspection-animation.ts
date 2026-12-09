@@ -2,6 +2,7 @@ import { z } from "zod";
 import { type CompositeOptions, Compositor } from "../compositor/index.js";
 import {
   dimensionSchema,
+  exceedsRasterLayerLimit,
   idSchema,
   type Layer,
   MAX_DIMENSION,
@@ -274,7 +275,8 @@ export function renderAnimationInspection(
       "Filmstrip cannot fit within 1024 sides; request fewer frames or smaller artwork",
     );
 
-  if (sprite.layers.length > 4096) throw new RangeError("Animation inspection exceeds 4096 layers");
+  if (exceedsRasterLayerLimit(sprite.layers, 4096))
+    throw new RangeError("Animation inspection exceeds 4096 layers");
   const source =
     onion || motionPath || loopSeam
       ? {

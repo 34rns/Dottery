@@ -256,18 +256,62 @@ export const blendModeSchema = z.enum([
   "erase",
 ]);
 export type BlendMode = z.infer<typeof blendModeSchema>;
-export const layerSchema = z.strictObject({
-  id: idSchema,
-  name: nameSchema,
-  type: z.enum(["image", "group", "tilemap"]),
-  visible: z.boolean(),
-  locked: z.boolean(),
-  opacity: byte,
-  blendMode: blendModeSchema,
-  parentId: idSchema.optional(),
-  isGuide: z.boolean().optional(),
-});
+export const canvasPinSchema = z
+  .strictObject({
+    id: idSchema,
+    label: z.enum([
+      "too-big",
+      "too-small",
+      "wrong-color",
+      "fix-shape",
+      "add-detail",
+      "remove",
+      "looks-good",
+      "animate-this",
+    ]),
+    frame: nonnegative,
+    x: nonnegative.max(MAX_DIMENSION - 1),
+    y: nonnegative.max(MAX_DIMENSION - 1),
+    width: dimensionSchema,
+    height: dimensionSchema,
+    tag: z.string().max(40).optional(),
+    resolved: z.boolean(),
+    note: z.string().max(256).optional(),
+  })
+  .refine(
+    ({ x, y, width, height }) => x + width <= MAX_DIMENSION && y + height <= MAX_DIMENSION,
+    "Canvas pin rectangle exceeds maximum sprite dimensions",
+  );
+export type CanvasPin = z.infer<typeof canvasPinSchema>;
+
+export const layerSchema = z
+  .strictObject({
+    id: idSchema,
+    name: nameSchema,
+    type: z.enum(["image", "group", "tilemap"]),
+    visible: z.boolean(),
+    locked: z.boolean(),
+    opacity: byte,
+    blendMode: blendModeSchema,
+    parentId: idSchema.optional(),
+    isGuide: z.boolean().optional(),
+    // An empty array still identifies the dedicated canvas pin guide.
+    pins: z.array(canvasPinSchema).max(128).optional(),
+  })
+  .refine((layer) => layer.pins === undefined || (layer.type === "image" && layer.isGuide), {
+    path: ["pins"],
+    message: "Canvas pins require an image guide layer",
+  });
 export type Layer = z.infer<typeof layerSchema>;
+
+/** Raster limits exclude the single metadata-only pin guide admitted by the model. */
+export function exceedsRasterLayerLimit(layers: readonly Layer[], limit: number): boolean {
+  return (
+    layers.length > limit &&
+    (layers.length !== limit + 1 || !layers.some((layer) => layer?.pins !== undefined))
+  );
+}
+
 export const frameSchema = z.strictObject({ index: nonnegative, durationMs: positive });
 export type Frame = z.infer<typeof frameSchema>;
 export const celLinkSchema = z.strictObject({ layerId: idSchema, frameIndex: nonnegative });
@@ -349,7 +393,21 @@ export const spriteSchema = spriteShape
       new Set(sprite.references.map((reference) => reference.id)).size !== sprite.references.length
     )
       issue(ctx, ["references"], "Reference IDs must be unique within a sprite");
+    let hasPinGuide = false;
     for (const [index, layer] of sprite.layers.entries()) {
+      if (layer.pins !== undefined) {
+        const path = ["layers", index, "pins"];
+        if (hasPinGuide) issue(ctx, path, "Only one canvas pin guide is allowed per sprite");
+        hasPinGuide = true;
+        if (new Set(layer.pins.map(({ id }) => id)).size !== layer.pins.length)
+          issue(ctx, path, "Canvas pin IDs must be unique within a sprite");
+        for (const [pinIndex, pin] of layer.pins.entries()) {
+          if (pin.frame >= sprite.frames.length)
+            issue(ctx, [...path, pinIndex, "frame"], "Canvas pin frame does not exist");
+          if (pin.x + pin.width > sprite.width || pin.y + pin.height > sprite.height)
+            issue(ctx, [...path, pinIndex], "Canvas pin rectangle must lie inside its sprite");
+        }
+      }
       if (layer.parentId !== undefined && layers.get(layer.parentId)?.type !== "group") {
         issue(ctx, ["layers", index, "parentId"], "Parent must reference a group in this sprite");
       }
@@ -394,8 +452,11 @@ export const spriteSchema = spriteShape
     }
     for (const [index, cel] of sprite.cels.entries()) {
       const prefix = ["cels", index];
-      if (layers.get(cel.layerId)?.type !== "image")
+      const layer = layers.get(cel.layerId);
+      if (layer?.type !== "image")
         issue(ctx, [...prefix, "layerId"], "Cel must reference an image layer in this sprite");
+      else if (layer.pins !== undefined)
+        issue(ctx, [...prefix, "layerId"], "Canvas pin guides cannot contain cels");
       if (cel.frameIndex >= sprite.frames.length)
         issue(ctx, [...prefix, "frameIndex"], "Cel frame does not exist");
       if (cel.buffer.colorMode !== sprite.colorMode)

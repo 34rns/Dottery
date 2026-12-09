@@ -12,6 +12,7 @@ type IconName =
   | "ellipse"
   | "picker"
   | "gradient"
+  | "pin"
   | "fill"
   | "plus"
   | "minus"
@@ -34,6 +35,7 @@ const paths: Record<IconName, string> = {
   ellipse: "M21 12a9 7 0 1 1-18 0 9 7 0 0 1 18 0Z",
   picker: "m14 4 6 6m-2-8 4 4-13 13H5v-4L18 2ZM3 21l2-2",
   gradient: "M4 4h16v16H4V4Zm4 0v16m4-16v16m4-16v16",
+  pin: "M12 22s7-6 7-13a7 7 0 1 0-14 0c0 7 7 13 7 13Zm0-10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z",
   fill: "m5 10 7-7 9 9-8 8-9-9 1-1Zm-1 1h17M6 3l7 7M4 17c0 2-2 3-2 5a2 2 0 0 0 4 0c0-2-2-3-2-5Z",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",

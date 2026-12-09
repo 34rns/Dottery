@@ -50,7 +50,7 @@ export interface DocumentStore {
   getState(): DocumentState;
   subscribe(listener: () => void): () => void;
   subscribeEditor?(listener: (action: EditorAction, documentRevision?: number) => void): () => void;
-  execute(command: CommandData, label: string): void;
+  execute(command: CommandData, label: string, expectedRevision?: number): void;
   undo(): void;
   redo(): void;
   close(): void;
@@ -81,6 +81,11 @@ function historyMetadata(history: History): HistoryState {
     ...(history.undoLabel === undefined ? {} : { undoLabel: history.undoLabel }),
     ...(history.redoLabel === undefined ? {} : { redoLabel: history.redoLabel }),
   };
+}
+
+function assertExpectedRevision(revision: number, expected: number | undefined): void {
+  if (expected !== undefined && expected !== revision)
+    throw new Error("The document changed after the edit was prepared.");
 }
 
 export function createStandaloneStore(input: Project): DocumentStore {
@@ -131,7 +136,11 @@ export function createStandaloneStore(input: Project): DocumentStore {
   return {
     getState: () => state,
     subscribe: events.subscribe,
-    execute: (command, label) => change(() => history.execute(command, { label })),
+    execute: (command, label, expectedRevision) =>
+      change(() => {
+        assertExpectedRevision(state.revision, expectedRevision);
+        return history.execute(command, { label });
+      }),
     undo: () => change(() => history.undo()),
     redo: () => change(() => history.redo()),
     close() {
@@ -479,7 +488,7 @@ export async function connectDaemonStoreWithSignal(
   }
   function send(
     input:
-      | { type: "command"; command: CommandData; label: string }
+      | { type: "command"; command: CommandData; label: string; expectedRevision?: number }
       | { type: "undo" | "redo" }
       | { type: "watch-control"; paused: boolean },
   ): void {
@@ -492,8 +501,11 @@ export async function connectDaemonStoreWithSignal(
     )
       throw new Error("The shared document is not ready. Wait for connection and sync.");
     if (state.pending || adopting) throw new Error("Wait for the pending edit to be acknowledged.");
-    if (input.type === "command" && (!input.label.trim() || input.label.length > 256))
-      throw new Error("Invalid command label.");
+    if (input.type === "command") {
+      assertExpectedRevision(state.revision, input.expectedRevision);
+      if (!input.label.trim() || input.label.length > 256)
+        throw new Error("Invalid command label.");
+    }
     const requestId = `${clientId}:${++sequence}`;
     const envelope = JSON.stringify({
       requestId,
@@ -558,7 +570,8 @@ export async function connectDaemonStoreWithSignal(
         if (!isStaleSelection(input)) listener(input.action, input.documentRevision);
       return () => editorListeners.delete(listener);
     },
-    execute: (command, label) => send({ type: "command", command, label }),
+    execute: (command, label, expectedRevision) =>
+      send({ type: "command", command, label, expectedRevision }),
     undo: () => send({ type: "undo" }),
     redo: () => send({ type: "redo" }),
     close() {

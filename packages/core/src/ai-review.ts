@@ -38,7 +38,25 @@ const png = z
   .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/)
   .nullable();
 
+const proposalImage = z
+  .string()
+  .max(176_000)
+  .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/)
+  .nullable();
+export const canvasProposalSchema = z.strictObject({
+  id: idSchema,
+  label,
+  spriteId: idSchema,
+  frame: index,
+  baseRevision: index,
+  decision: z.enum(["pending", "accepted", "rejected", "stale"]),
+  before: proposalImage,
+  after: proposalImage,
+});
+export type CanvasProposal = z.infer<typeof canvasProposalSchema>;
+
 export const aiReviewStateSchema = z.strictObject({
+  proposal: canvasProposalSchema.nullable().optional(),
   mode: aiModeSchema,
   stopped: z.boolean(),
   epoch: index,

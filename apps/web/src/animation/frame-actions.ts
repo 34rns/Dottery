@@ -7,6 +7,7 @@ import {
   tagSchema,
 } from "@dottery/core";
 import { type CommandData, serializeBuffer } from "@dottery/core/commands";
+import { isCelLayer } from "../panels/layers.js";
 import type { PanelCommand } from "../panels/types.js";
 
 export type FrameAction = { command: CommandData; label: string; frameIndex?: number };
@@ -23,7 +24,7 @@ function requireFrame(sprite: Sprite, index: number, insertion = false): void {
 function target(sprite: Sprite, layerId: string, frameIndex: number) {
   requireFrame(sprite, frameIndex);
   const layer = sprite.layers.find((entry) => entry.id === layerId);
-  if (layer?.type !== "image") throw new Error("Select an image layer cell first.");
+  if (!isCelLayer(layer)) throw new Error("Select a paintable image layer cell first.");
   return { spriteId: sprite.id, layerId, frameIndex };
 }
 
@@ -52,31 +53,29 @@ function batch(commands: CommandData[], label: string, frameIndex?: number): Fra
   };
 }
 
-/** Inserts a paintable transparent cel for every image layer, including hidden layers. */
+/** Inserts transparent cels on paintable image layers, including hidden layers. */
 export function newEmptyFrameAction(sprite: Sprite, index: number): FrameAction {
   requireFrame(sprite, index, true);
   const durationMs = sprite.frames[index]?.durationMs ?? sprite.frames.at(-1)?.durationMs ?? 100;
-  const buffer = emptyBuffer(sprite);
-  return batch(
-    [
-      { type: "AddFrame", params: { spriteId: sprite.id, index, durationMs } },
-      ...sprite.layers
-        .filter((layer) => layer.type === "image")
-        .map(
-          (layer): CommandData => ({
-            type: "SetCel",
-            params: {
-              target: { spriteId: sprite.id, layerId: layer.id, frameIndex: index },
-              buffer,
-              x: 0,
-              y: 0,
-            },
-          }),
-        ),
-    ],
-    "New empty frame",
-    index,
-  );
+  const commands: CommandData[] = [
+    { type: "AddFrame", params: { spriteId: sprite.id, index, durationMs } },
+  ];
+  const layers = sprite.layers.filter(isCelLayer);
+  if (layers.length) {
+    const buffer = emptyBuffer(sprite);
+    for (const layer of layers) {
+      commands.push({
+        type: "SetCel",
+        params: {
+          target: { spriteId: sprite.id, layerId: layer.id, frameIndex: index },
+          buffer,
+          x: 0,
+          y: 0,
+        },
+      });
+    }
+  }
+  return batch(commands, "New empty frame", index);
 }
 
 export function duplicateFrameAction(sprite: Sprite, frameIndex: number): FrameAction {

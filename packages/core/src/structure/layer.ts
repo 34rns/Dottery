@@ -62,7 +62,8 @@ export function applyLayerCommand(project: Project, sprite: Sprite, command: Lay
         if (!copy) throw new Error("Missing layer ID map");
         return copy;
       };
-      const copies = layers.map((layer) => ({
+      // Layer duplication stays within the same sprite and must not duplicate its review pins.
+      const copies = layers.map(({ pins: _pins, ...layer }) => ({
         ...layer,
         id: mapped(layer.id),
         ...(layer.parentId !== undefined && selected.has(layer.parentId)

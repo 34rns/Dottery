@@ -524,6 +524,9 @@
                 "enum": [
                   "SetArtBrief",
                   "SetStyleBible",
+                  "AddCanvasPin",
+                  "ResolveCanvasPin",
+                  "ClearCanvasPins",
                   "SetTilemap",
                   "StampTiles",
                   "SetTile",
@@ -1324,6 +1327,30 @@
         "sprite_id",
         "layer",
         "frame"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_clear_pins": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Explicit daemon project ID from list_projects/open_project"
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -4392,6 +4419,34 @@
       "additionalProperties": false
     }
   },
+  "dottery_get_pins": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Explicit daemon project ID from list_projects/open_project"
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "include_resolved": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_get_pixels_raw": {
     "inputSchema": {
       "type": "object",
@@ -4458,6 +4513,30 @@
         "layer",
         "frame",
         "region"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_get_proposal_result": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Explicit daemon project ID from list_projects/open_project"
+        },
+        "proposal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id",
+        "proposal_id"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -5934,6 +6013,128 @@
       "additionalProperties": false
     }
   },
+  "dottery_propose_change": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Explicit daemon project ID from list_projects/open_project"
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "operations": {
+          "minItems": 1,
+          "maxItems": 512,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "SetArtBrief",
+                  "SetStyleBible",
+                  "AddCanvasPin",
+                  "ResolveCanvasPin",
+                  "ClearCanvasPins",
+                  "SetTilemap",
+                  "StampTiles",
+                  "SetTile",
+                  "SetSpriteProperties",
+                  "ImportSpriteSheet",
+                  "SetPixels",
+                  "SetPixelsRaw",
+                  "DrawLine",
+                  "DrawRect",
+                  "DrawEllipse",
+                  "FloodFill",
+                  "ClearRegion",
+                  "PasteBuffer",
+                  "Transform",
+                  "EditPalette",
+                  "SetPalette",
+                  "ConvertColorMode",
+                  "RemapPalette",
+                  "ReplaceColor",
+                  "AdjustColors",
+                  "AddLayer",
+                  "AddSprite",
+                  "RemoveLayer",
+                  "DuplicateLayer",
+                  "RenameLayer",
+                  "ReorderLayer",
+                  "SetLayerProperties",
+                  "AddFrame",
+                  "RemoveFrame",
+                  "DuplicateFrame",
+                  "MoveFrame",
+                  "SetFrameDuration",
+                  "CreateTag",
+                  "EditTag",
+                  "DeleteTag",
+                  "SetCel",
+                  "DeleteCel",
+                  "LinkCel",
+                  "UnlinkCel",
+                  "MoveCel",
+                  "MergeDown",
+                  "Flatten",
+                  "TrimSprite",
+                  "ResizeCanvas",
+                  "ScaleSprite",
+                  "AddReference",
+                  "RemoveReference",
+                  "SetReferenceTransform",
+                  "SetReferenceOpacity",
+                  "SetReferenceVisibility",
+                  "LockReference",
+                  "ReorderReferences",
+                  "ReplaceReferenceAsset"
+                ]
+              },
+              "params": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              }
+            },
+            "required": [
+              "type",
+              "params"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "label",
+        "operations"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_recolor": {
     "inputSchema": {
       "type": "object",
@@ -7237,6 +7438,40 @@
         "frame",
         "from",
         "to"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_resolve_pin": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Explicit daemon project ID from list_projects/open_project"
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "pin_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "pin_id"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false

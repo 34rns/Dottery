@@ -105,6 +105,47 @@ function roundTrip(project: Project, history: History, before: string) {
 }
 
 describe("timeline frame commands", () => {
+  test("empty frames and explicit cel creation keep the canvas pin guide metadata-only", () => {
+    const { project, history } = fixture();
+    history.execute({
+      type: "AddLayer",
+      params: { spriteId: "sprite", layer: createLayer({ id: "drawing-guide", isGuide: true }) },
+    });
+    history.execute({
+      type: "AddCanvasPin",
+      params: {
+        spriteId: "sprite",
+        guideId: "pin-guide",
+        pin: {
+          id: "pin",
+          label: "fix-shape",
+          frame: 0,
+          x: 0,
+          y: 0,
+          width: 1,
+          height: 1,
+          resolved: false,
+        },
+      },
+    });
+    const before = serializeProject(project);
+    const count = history.undoCount;
+
+    execute(history, newEmptyFrameAction(sprite(project), 0));
+    expect(sprite(project).frames).toHaveLength(5);
+    expect(
+      sprite(project)
+        .cels.filter(({ frameIndex }) => frameIndex === 0)
+        .map(({ layerId }) => layerId)
+        .sort(),
+    ).toEqual(["drawing-guide", "ink", "other"]);
+    expect(sprite(project).layers.find(({ id }) => id === "pin-guide")?.pins?.[0]?.frame).toBe(1);
+    expect(() => newCelAction(sprite(project), "pin-guide", 0)).toThrow(/image layer|pin guide/i);
+    expect(history.undoCount).toBe(count + 1);
+    history.undo();
+    expect(serializeProject(project)).toBe(before);
+  });
+
   test.each(["rgba", "indexed"] as const)(
     "empty %s frame inserts transparent paintable image cels atomically",
     (mode) => {

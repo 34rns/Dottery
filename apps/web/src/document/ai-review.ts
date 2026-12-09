@@ -1,17 +1,17 @@
 import type { AiReviewAction, AiReviewState } from "@dottery/core";
 import { readAiReview, readBoundedJson } from "./protocol.js";
 
-type AiEditorAction = Extract<
-  AiReviewAction,
-  { type: "configure" | "stop" | "resume" | "decide" | "restore" }
->;
+type AiEditorAction =
+  | Extract<AiReviewAction, { type: "configure" | "stop" | "resume" | "decide" | "restore" }>
+  | { type: "decide"; id: string; accept: boolean };
 
-type AiReviewView = {
+export type AiReviewView = {
   available: boolean;
   connected: boolean;
   review: AiReviewState | null;
   readError: string | null;
   actionError: string | null;
+  proposalError: string | null;
   stopError: string | null;
   pending: boolean;
   stopping: boolean;
@@ -36,7 +36,8 @@ const refreshDelay = 120;
 const stopUnconfirmed = "Could not confirm that AI stopped. Try STOP AI again.";
 
 export function createAiReviewConnection(base: string, projectId: string) {
-  const route = `${base}/api/projects/${encodeURIComponent(projectId)}/ai`;
+  const projectRoute = `${base}/api/projects/${encodeURIComponent(projectId)}`;
+  const route = `${projectRoute}/ai`;
   let session: Session | undefined;
   let view: AiReviewView = {
     available: false,
@@ -44,6 +45,7 @@ export function createAiReviewConnection(base: string, projectId: string) {
     review: null,
     readError: null,
     actionError: null,
+    proposalError: null,
     stopError: null,
     pending: false,
     stopping: false,
@@ -57,7 +59,8 @@ export function createAiReviewConnection(base: string, projectId: string) {
 
   function request(current: Session, action?: AiEditorAction) {
     const stop = action?.type === "stop";
-    return fetch(stop ? `${route}/stop` : route, {
+    const proposal = action?.type === "decide" && "accept" in action;
+    return fetch(proposal ? `${projectRoute}/proposals` : stop ? `${route}/stop` : route, {
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.any([current.controller.signal, AbortSignal.timeout(10_000)]),
@@ -98,6 +101,7 @@ export function createAiReviewConnection(base: string, projectId: string) {
           available: true,
           review,
           readError: null,
+          ...(view.review?.proposal?.id !== review.proposal?.id ? { proposalError: null } : {}),
           ...(review.stopped ? { stopError: null } : {}),
         });
     } catch {
@@ -137,10 +141,12 @@ export function createAiReviewConnection(base: string, projectId: string) {
     async send(action) {
       const current = session;
       const stop = action.type === "stop";
+      const proposal = action.type === "decide" && "accept" in action;
       if (!current || !view.available) return;
       if (stop ? view.stopping : view.pending || view.stopping || !view.review || view.readError)
         return;
-      update(stop ? { stopping: true, stopError: null } : { pending: true, actionError: null });
+      const errorField = stop ? "stopError" : proposal ? "proposalError" : "actionError";
+      update({ [stop ? "stopping" : "pending"]: true, [errorField]: null });
       const unconfirmed = stop
         ? stopUnconfirmed
         : "Could not confirm the AI review action. Check the current state before trying again.";
@@ -162,7 +168,7 @@ export function createAiReviewConnection(base: string, projectId: string) {
         error = unconfirmed;
       }
       if (session !== current) return;
-      if (error) update(stop ? { stopError: error } : { actionError: error });
+      if (error) update({ [errorField]: error });
       // A read started before the request finished cannot confirm its result.
       await refresh(current, 0);
       if (session === current) update(stop ? { stopping: false } : { pending: false });
@@ -182,7 +188,13 @@ export function createAiReviewConnection(base: string, projectId: string) {
         return;
       }
       session = { controller: new AbortController(), loading: false };
-      update({ available: true, connected: true, review: null, readError: null });
+      update({
+        available: true,
+        connected: true,
+        review: null,
+        readError: null,
+        proposalError: null,
+      });
       void refresh(session, 0);
     },
     disconnect() {

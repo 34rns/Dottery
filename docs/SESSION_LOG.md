@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E17 canvas pins and change proposals
+
+- Added preset guide pins, a detached before/after and ghost proposal preview, and explicit editor-only approval. Review repaired empty-frame creation on pinned sprites and added captured revision checks for pin creation in the daemon queue. The initial gate passed 2,925 coverage tests, 153 Chromium cases and all 140 tool schemas.
+- Final repaired source: `pnpm test:coverage --maxWorkers=2` passed 2,928 tests after two large-fixture timeouts at four workers; lint, typecheck, local packaging, 140 exact MCP schemas, and four targeted Chromium cases passed. Inspected the narrow proposal capture. E18 is next.
+
 ## 2026-12-09: E16 shared AI review and scope locks
 
 - Added the chat-free AI Status panel, checkpoint decisions, named snapshot previews and independent variants, plus 13 MCP tools. Daemon review state protects exact scoped pixels and fences queued/detached edits on STOP. Restore and promotion enter shared History as undoable commands.

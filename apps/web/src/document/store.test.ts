@@ -104,6 +104,16 @@ afterEach(() => {
 });
 
 describe("standalone DocumentStore", () => {
+  test("rejects a command prepared against an earlier revision", () => {
+    const store = createStandaloneStore(project());
+    store.execute(setPixel(255), "Confirmed", 0);
+    const before = serializeProject(store.getState().project);
+    expect(() => store.execute(setPixel(100), "Stale edit", 0)).toThrow(/changed/i);
+    expect(serializeProject(store.getState().project)).toBe(before);
+    expect(store.getState()).toMatchObject({ revision: 1, history: { undoCount: 1 } });
+    store.close();
+  });
+
   test("owns a clone, exposes real history, and emits only meaningful changes", () => {
     const source = project();
     const store = createStandaloneStore(source);
@@ -205,6 +215,24 @@ function remotePatch(source: Project, color = 255, revision = 1) {
 }
 
 describe("daemon DocumentStore", () => {
+  test("sends an explicit command revision and never queues a known stale edit", async () => {
+    const { store, source, socket } = await remote();
+    try {
+      store.execute(setPixel(100), "Prepared edit", 0);
+      const request = JSON.parse(socket.sent[0] ?? "null") as { requestId: string };
+      expect(request).toMatchObject({ type: "command", expectedRevision: 0 });
+      socket.receive(remotePatch(source));
+      socket.receive({ type: "error", requestId: request.requestId, error: "Revision changed" });
+      expect(() => store.execute(setPixel(200), "Known stale edit", 0)).toThrow(/changed/i);
+      expect(socket.sent).toHaveLength(1);
+      expect(store.getState()).toMatchObject({ revision: 1, pending: false });
+      store.execute(setPixel(200), "Unconditional edit");
+      expect(JSON.parse(socket.sent[1] ?? "null")).not.toHaveProperty("expectedRevision");
+    } finally {
+      store.close();
+    }
+  });
+
   test("coalesces AI review notifications and refreshes missed review changes on reconnect", async () => {
     vi.useFakeTimers();
     const initial = {

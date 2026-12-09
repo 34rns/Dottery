@@ -1,0 +1,145 @@
+.canvas-review-card,
+.canvas-pin-tools,
+.canvas-pin-dialog {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.canvas-review-card,
+.canvas-pin-tools {
+  position: absolute;
+  bottom: 10px;
+  inset-inline-end: 10px;
+  max-width: calc(100% - 40px);
+  padding: 8px;
+  box-shadow: 0 4px 12px #0005;
+}
+
+.canvas-review-card {
+  display: grid;
+  gap: 5px;
+  width: 240px;
+  border-inline-start: 3px solid var(--accent);
+  max-height: calc(100% - 34px);
+  overflow: auto;
+}
+
+.canvas-pin-tools,
+.canvas-review-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+fieldset.canvas-review-buttons {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.canvas-pin-tools p,
+.canvas-review-card p,
+.canvas-pin-list p {
+  color: var(--muted);
+}
+
+.canvas-review-card [role="alert"],
+.canvas-pin-dialog [role="alert"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+:is(.canvas-pin-tools, .canvas-review-card, .canvas-pin-dialog) button {
+  border-color: var(--border);
+}
+
+.canvas-review-card [aria-pressed="true"],
+.canvas-pin-dialog [type="submit"] {
+  border-color: var(--accent);
+}
+
+.canvas-review-card button[data-editor-action="aiDecideProposal"]:first-of-type:not(:disabled) {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+.canvas-pin-dialog {
+  width: min(370px, calc(100vw - 24px));
+  padding: 14px;
+  max-height: calc(100dvh - 28px);
+}
+
+.canvas-pin-dialog[open],
+.canvas-pin-dialog form,
+.canvas-pin-list {
+  display: grid;
+  gap: 9px;
+}
+
+.canvas-pin-dialog::backdrop {
+  background: #0007;
+}
+
+.canvas-pin-dialog h2 {
+  font-size: 14px;
+}
+
+.canvas-pin-dialog label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.canvas-pin-dialog :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px 5px;
+}
+
+.canvas-pin-fields {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.canvas-pin-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.canvas-pin-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  background: var(--workspace);
+}
+
+.canvas-pin-list li[data-selected] {
+  border-color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .canvas-workspace:has(> :is(.canvas-review-card, .canvas-pin-tools)) {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .canvas-workspace > :is(.canvas-review-card, .canvas-pin-tools) {
+    position: static;
+    width: auto;
+    max-width: none;
+    max-height: min(128px, 45dvh);
+    margin: 0 6px 6px;
+    overflow: auto;
+  }
+}

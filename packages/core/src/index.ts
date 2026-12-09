@@ -6,6 +6,8 @@ export {
   type AiScope,
   aiReviewActionSchema,
   aiReviewStateSchema,
+  type CanvasProposal,
+  canvasProposalSchema,
   reviewOnlyCommands,
 } from "./ai-review.js";
 export { assertAiScope } from "./ai-scope.js";
@@ -46,6 +48,7 @@ export {
 export type {
   ArtBrief,
   BlendMode,
+  CanvasPin,
   Cel,
   CelLink,
   ColorMode,
@@ -67,6 +70,7 @@ export type {
 export {
   artBriefSchema,
   blendModeSchema,
+  canvasPinSchema,
   celLinkSchema,
   celSchema,
   colorModeSchema,

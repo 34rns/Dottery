@@ -50,6 +50,7 @@ import {
 } from "./config.js";
 import { openReferenceInbox } from "./inbox.js";
 import { readNativeProject, writeNativeProject } from "./nativeio.js";
+import { proposalInputSchema } from "./proposals.js";
 import {
   type ClientMessage,
   EDITOR_SUBPROTOCOL,
@@ -479,10 +480,17 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
 
   const reviewChanged = (session: ProjectSession) =>
     broadcast(session, { type: "ai-review-changed", projectId: session.projectId });
-  const publish = (session: ProjectSession, output: SessionResult) => {
+  const publish = (session: ProjectSession, output: SessionResult, proposalDecided = false) => {
+    const proposalStale = session.proposals.invalidate(session.revision, session.aiReview.epoch);
     if (output.message) {
       broadcast(session, output.message);
-      if (session.aiReview.active || session.aiReview.state.checkpoint) reviewChanged(session);
+      if (
+        proposalStale ||
+        proposalDecided ||
+        session.aiReview.active ||
+        session.aiReview.state.checkpoint
+      )
+        reviewChanged(session);
     }
     return output;
   };
@@ -512,6 +520,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
           ? () =>
               client.session.apply(input.command, input.origin, {
                 label: input.label,
+                expectedRevision: input.expectedRevision,
                 expectedAiEpoch: epoch,
               })
           : () =>
@@ -593,10 +602,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       // Reserve a project's queue position when headers arrive, before awaiting its body.
       const { pathname } = requestUrl;
       const route = pathname.match(
-        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|editor|ai(?:\/stop)?|vision\/snapshot|references\/(?:file|upload)|inbox\/adopt))?$/,
+        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|editor|ai(?:\/stop)?|proposals|vision\/snapshot|references\/(?:file|upload)|inbox\/adopt))?$/,
       );
       const action = route?.[2];
       const reviewPath = action === "ai" || action === "ai/stop";
+      const proposalPath = action === "proposals";
       const editorClient =
         browserOrigin !== undefined && headerValue(request, "authorization") === undefined;
       const isUpload = action === "references/upload";
@@ -610,7 +620,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       }
       const allowsQuery =
         (visionSnapshot && request.method === "GET") ||
-        (action === "ai" && request.method === "GET") ||
+        ((action === "ai" || proposalPath) && request.method === "GET") ||
         (isUpload && (request.method === "POST" || request.method === "OPTIONS"));
       if (requestUrl.search && !allowsQuery) {
         send(response, 400, { error: "Invalid request URL" });
@@ -628,7 +638,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       try {
         if (route?.[1]) {
           const projectId = decodeURIComponent(route[1]);
-          if (visionSnapshot || reviewPath) modelId.parse(projectId);
+          if (visionSnapshot || reviewPath || proposalPath) modelId.parse(projectId);
           queuedSession = projects.get(projectId);
         }
       } catch {
@@ -731,6 +741,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
                 const ids = new Set(session.project.sprites.map(({ id }) => id));
                 send(response, 200, {
                   ...state,
+                  proposal: session.proposals.current,
                   variants: state.variants.filter(
                     ({ id, sourceId }) => ids.has(id) && ids.has(sourceId),
                   ),
@@ -773,8 +784,56 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
               arrivalEpoch ?? session.aiReview.epoch,
               (output) => publish(session, output),
             );
+            if (input.type === "stop")
+              session.proposals.invalidate(session.revision, session.aiReview.epoch);
             if (input.type !== "decision" && input.type !== "compare") reviewChanged(session);
             send(response, 200, reply);
+            return;
+          }
+          if (proposalPath && (request.method === "GET" || request.method === "POST")) {
+            const session = queuedSession;
+            if (!session)
+              throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
+            const hasBearer = bearer(request, token);
+            if (!editorClient && !hasBearer)
+              throw Object.assign(new Error("Canvas proposals require local authorization"), {
+                statusCode: 403,
+              });
+            response.setHeader("cache-control", "no-store");
+            if (request.method === "GET") {
+              const query = requestUrl.searchParams;
+              if (query.size > 1 || (query.size === 1 && !query.has("id")))
+                throw new Error("Invalid canvas proposal query");
+              const id = query.size === 0 ? undefined : modelId.parse(query.get("id"));
+              send(response, 200, session.proposals.get(id));
+              return;
+            }
+            const input = proposalInputSchema.parse(await parsedBody());
+            if (response.destroyed) return;
+            if (input.type === "propose") {
+              if (!hasBearer)
+                throw Object.assign(
+                  new Error("Proposing a canvas change requires Bearer authorization"),
+                  { statusCode: 403 },
+                );
+              const state = session.proposals.propose(
+                session,
+                input,
+                arrivalEpoch ?? session.aiReview.epoch,
+              );
+              reviewChanged(session);
+              send(response, 200, state);
+            } else {
+              if (!editorClient)
+                throw Object.assign(
+                  new Error("Deciding a canvas proposal requires an approved editor"),
+                  { statusCode: 403 },
+                );
+              const { state, output } = session.proposals.decide(session, input.id, input.accept);
+              if (output) publish(session, output, true);
+              else reviewChanged(session);
+              send(response, 200, state);
+            }
             return;
           }
           if (request.method === "GET" && pathname === "/api/inbox") {
@@ -1089,7 +1148,8 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
           else send(response, status, { error: errorMessage(error) });
         }
       };
-      const priority = action === "ai/stop" || (action === "ai" && request.method === "GET");
+      const priority =
+        action === "ai/stop" || ((action === "ai" || proposalPath) && request.method === "GET");
       void (queuedSession && !priority ? enqueue(queuedSession, handle) : handle())
         .catch((error: unknown) => {
           if (upload) sendErrorAndClose(response, 503, errorMessage(error));

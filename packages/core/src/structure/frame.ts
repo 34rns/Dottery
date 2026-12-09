@@ -27,6 +27,12 @@ function remap(sprite: Sprite, mapping: Map<number, number>): void {
     cel.frameIndex = index(cel.frameIndex);
     if (cel.linkedTo) cel.linkedTo.frameIndex = index(cel.linkedTo.frameIndex);
   }
+  const guide = sprite.layers.find((layer) => layer.pins !== undefined);
+  if (guide?.pins)
+    guide.pins = guide.pins.flatMap((pin) => {
+      const frame = mapping.get(pin.frame);
+      return frame === undefined ? [] : [{ ...pin, frame }];
+    });
   sprite.frames.forEach((frame, index) => {
     frame.index = index;
   });

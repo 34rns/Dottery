@@ -1,4 +1,4 @@
-import type { RefImage } from "@dottery/core";
+import type { CanvasPin, RefImage } from "@dottery/core";
 import type { RasterImage } from "@dottery/core/formats";
 import type { SelectionMask } from "@dottery/core/selection";
 import { type Symmetry, validateSymmetry } from "@dottery/core/symmetry";
@@ -16,7 +16,12 @@ import {
 } from "./reference.js";
 import { type GuideGrid, type Point, pixelScale, RULER_SIZE, type View } from "./view.js";
 
-export type CanvasOverlay = { selection?: SelectionMask | null; symmetry?: Symmetry };
+export type CanvasOverlay = {
+  selection?: SelectionMask | null;
+  symmetry?: Symmetry;
+  pins?: readonly CanvasPin[];
+  pinDraft?: DirtyRect | null;
+};
 export type CanvasColors = {
   pixelGridColor: string;
   guideColor: string;
@@ -238,6 +243,8 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
   let previewExtent: DirtyRect | null = null;
   let paintKey = "";
   let lastSelection: SelectionMask | null | undefined;
+  let lastPins: RenderOptions["pins"];
+  let lastPinDraft: RenderOptions["pinDraft"];
   let lastHover: Point | null = null;
   let lastReferences: CanvasReference[] = [];
   const referenceSources: ReferenceSource[] = [];
@@ -360,6 +367,29 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
         if (edges & 4) dash(dx, dy + scale - 1, scale, false);
         if (edges & 8) dash(dx, dy, scale, true);
       }
+  }
+
+  function paintPins(view: View, options: RenderOptions, box: Box, scale: number): void {
+    const mark = (region: DirtyRect, color: string, draft: boolean) => {
+      const x = view.panX + region.x * scale;
+      const y = view.panY + region.y * scale;
+      const width = region.width * scale;
+      const height = region.height * scale;
+      const edge = Math.min(scale, Math.max(1, Math.round(view.devicePixelRatio)));
+      if (draft) {
+        context.fillStyle = "#efbf8240";
+        fillClipped(context, box, x, y, width, height);
+      }
+      context.fillStyle = color;
+      fillClipped(context, box, x, y, width, edge);
+      fillClipped(context, box, x, y + height - edge, width, edge);
+      fillClipped(context, box, x, y, edge, height);
+      fillClipped(context, box, x + width - edge, y, edge, height);
+      const notch = Math.min(scale, Math.round(5 * view.devicePixelRatio));
+      fillClipped(context, box, x, y, notch, notch);
+    };
+    for (const pin of options.pins ?? []) mark(pin, pin.resolved ? "#a3b5af" : "#efbf82", false);
+    if (options.pinDraft) mark(options.pinDraft, "#efbf82", true);
   }
 
   function assertActive(): void {
@@ -668,6 +698,8 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
         options.backingReset ||
         key !== paintKey ||
         options.selection !== lastSelection ||
+        options.pins !== lastPins ||
+        options.pinDraft !== lastPinDraft ||
         referencesChanged;
       let area = pending;
       if (!full && (lastHover?.x !== options.hover?.x || lastHover?.y !== options.hover?.y)) {
@@ -772,6 +804,7 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
           }
           const hover = options.hover;
           paintOverlay(view, options, box, scale);
+          paintPins(view, options, box, scale);
           if (
             hover &&
             hover.x >= 0 &&
@@ -802,6 +835,8 @@ export function createCanvasRenderer(canvas: HTMLCanvasElement): {
       }
       paintKey = key;
       lastSelection = options.selection;
+      lastPins = options.pins;
+      lastPinDraft = options.pinDraft;
       lastHover = options.hover ? { ...options.hover } : null;
       pending = { x: 0, y: 0, width: 0, height: 0 };
       if (!full) return;

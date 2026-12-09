@@ -4,6 +4,7 @@ import {
   type BlendMode,
   type Cel,
   celKey,
+  exceedsRasterLayerLimit,
   idSchema,
   type Layer,
   type Palette,
@@ -89,7 +90,8 @@ function plainOptions(value: unknown): void {
 function validateSprite(sprite: Sprite): void {
   // Check depth before the model schema's full ancestor traversal, without rendering/allocating pixels.
   if (Array.isArray(sprite?.layers)) {
-    if (sprite.layers.length > MAX_LAYERS) throw new RangeError("Compositor exceeds 4096 layers");
+    if (exceedsRasterLayerLimit(sprite.layers, MAX_LAYERS))
+      throw new RangeError("Compositor exceeds 4096 layers");
     const layers = new Map(sprite.layers.map((layer) => [layer?.id, layer]));
     for (const layer of sprite.layers) {
       let current: Layer | undefined = layer;
@@ -280,8 +282,9 @@ export class Compositor {
         }
       }
     }
+    const drawable = sprite.layers.filter((layer) => layer.pins === undefined);
     const children = new Map<string | undefined, Layer[]>();
-    for (const layer of sprite.layers) {
+    for (const layer of drawable) {
       const siblings = children.get(layer.parentId) ?? [];
       siblings.push(layer);
       children.set(layer.parentId, siblings);
@@ -290,8 +293,10 @@ export class Compositor {
     if (layerIds !== undefined) {
       const ids = z.array(idSchema).parse(layerIds);
       const selected = new Set(ids);
-      roots = sprite.layers.filter((layer) => selected.has(layer.id));
-      if (roots.length !== ids.length) throw new RangeError("Roots must exist and must not repeat");
+      const requested = sprite.layers.filter((layer) => selected.has(layer.id));
+      if (requested.length !== ids.length)
+        throw new RangeError("Roots must exist and must not repeat");
+      roots = requested.filter((layer) => layer.pins === undefined);
       if (roots.some((layer) => layer.parentId !== roots[0]?.parentId)) {
         throw new RangeError("Roots must be siblings without ancestor overlap");
       }
@@ -299,7 +304,7 @@ export class Compositor {
     const cels = new Map(sprite.cels.map((cel) => [celKey(cel), cel]));
     const tilemaps = new Map(sprite.tilemaps?.map((map) => [map.layerId, map]));
     const versions = new Map(
-      sprite.layers.map((layer) => [layer.id, getLayerVersion(sprite, layer.id)]),
+      drawable.map((layer) => [layer.id, getLayerVersion(sprite, layer.id)]),
     );
     const pixels = rect.width * rect.height;
     const bytes = pixels * 4;

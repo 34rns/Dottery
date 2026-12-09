@@ -67,12 +67,15 @@ test("browser-only controls require an explicit parity exception", () => {
   );
   expect(browserOnly.map(([id]) => id).sort()).toEqual([
     "aiDecideCheckpoint",
+    "aiDecideProposal",
+    "aiProposalPreview",
     "aiResume",
     "aiReview",
     "aiReviewSettings",
     "aiStop",
     "cancelFloating",
     "canvasFocus",
+    "canvasPinView",
     "closeDialog",
     "connection",
     "copyExportPng",

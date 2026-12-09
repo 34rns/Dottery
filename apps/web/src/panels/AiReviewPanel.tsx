@@ -1,7 +1,7 @@
 import type { AiReviewState, AiScope, Sprite } from "@dottery/core";
-import { type FormEvent, useId, useRef, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
-import type { AiReviewConnection } from "../document/ai-review.js";
+import type { AiReviewConnection, AiReviewView } from "../document/ai-review.js";
 import "./ai-review.css";
 
 const modes = {
@@ -389,6 +389,7 @@ function VariantPicker({
 
 export function AiReviewControls({
   connection,
+  view,
   sprite,
   sprites,
   editable,
@@ -396,13 +397,13 @@ export function AiReviewControls({
   onViewVariant,
 }: {
   connection: AiReviewConnection;
+  view: AiReviewView;
   sprite: Sprite | undefined;
   sprites: readonly Sprite[];
   editable: boolean;
   onStop: () => void;
   onViewVariant: (id: string) => void;
 }) {
-  const view = useSyncExternalStore(connection.subscribe, connection.getState, connection.getState);
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const opener = useRef<HTMLButtonElement>(null);
@@ -520,6 +521,24 @@ export function AiReviewControls({
               {actionError ? <p role="alert">{actionError}</p> : null}
               {review?.checkpoint ? (
                 <Checkpoint checkpoint={review.checkpoint} disabled={disabled} send={send} />
+              ) : null}
+              {review?.proposal ? (
+                <section className="ai-review-section" aria-label="Change proposal">
+                  <h3>Change proposal</h3>
+                  <p>
+                    <strong>{review.proposal.label}</strong>
+                  </p>
+                  <p className="ai-review-muted">
+                    {
+                      {
+                        pending: "Awaiting a decision on the canvas.",
+                        accepted: "Accepted",
+                        rejected: "Rejected",
+                        stale: "Expired because the shared document or AI session changed.",
+                      }[review.proposal.decision]
+                    }
+                  </p>
+                </section>
               ) : null}
               {review ? (
                 <>

@@ -5,6 +5,7 @@ import {
   createRgbaBuffer,
   createSprite,
   frameSchema,
+  type Layer,
   type Project,
 } from "@dottery/core";
 import {
@@ -21,6 +22,7 @@ import {
   serializeRasterImage,
   sliceImage,
 } from "@dottery/core/formats";
+import { isCelLayer } from "../panels/layers.js";
 
 export const MAX_PNG_FILE_BYTES = 128 * 1024 * 1024;
 type ImportFrames = NonNullable<ImportSpriteSheetCommandData["params"]["frames"]>;
@@ -59,10 +61,9 @@ export function frameImportError(
 ): string | null {
   const sprite = project.sprites.find((sprite) => sprite.id === spriteId);
   const layer = sprite?.layers.find((layer) => layer.id === layerId);
-  if (!sprite || !layer || layer.type !== "image")
-    return "Choose an explicit image layer to append frames.";
+  if (!sprite || !isCelLayer(layer)) return "Choose an explicit image layer to append frames.";
   const seen = new Set<string>();
-  let current: typeof layer | undefined = layer;
+  let current: Layer | undefined = layer;
   while (current) {
     if (seen.has(current.id)) return "Layer ancestry is invalid.";
     seen.add(current.id);

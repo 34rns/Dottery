@@ -12,7 +12,7 @@ import {
   deserializeProject,
   serializeProject,
 } from "@dottery/core";
-import { decodePng, encodePng } from "@dottery/core/formats";
+import { decodePng, encodePng, exportPng } from "@dottery/core/formats";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -34,7 +34,7 @@ beforeEach(async () => {
   expect(api).toHaveProperty("createMcpServer");
   dir = await mkdtemp(join(tmpdir(), "dottery-mcp-tools-"));
   const configPath = join(dir, "daemon.json");
-  daemon = await startDaemon({ port: 0, configPath });
+  daemon = await startDaemon({ port: 0, configPath, allowedOrigins: ["http://127.0.0.1:4173"] });
   const palette = createPalette({
     id: "pal",
     colors: [
@@ -99,6 +99,71 @@ async function rows() {
     Array.from({ length: 6 }, (_, x) => (buffer.data[(y * 6 + x) * 4 + 3] ? "#" : ".")).join(""),
   );
 }
+
+test("canvas feedback stays on Sprite guides and detached proposals require editor approval", async () => {
+  const initial = await snapshot();
+  const pin = {
+    id: "pin",
+    label: "fix-shape",
+    frame: 0,
+    x: 1,
+    y: 1,
+    width: 2,
+    height: 2,
+    tag: "Silhouette",
+    resolved: false,
+  };
+  await call("apply_operations", {
+    project_id: "p",
+    operations: [{ type: "AddCanvasPin", params: { spriteId: "s", guideId: "review-guide", pin } }],
+  });
+  expect(await call("get_pins", scope)).toMatchObject({ pins: [pin] });
+  await call("resolve_pin", { ...scope, pin_id: "pin", note: "Revised silhouette" });
+  expect(await call("get_pins", scope)).toMatchObject({ pins: [] });
+  expect(await call("get_pins", { ...scope, include_resolved: true })).toMatchObject({
+    pins: [{ id: "pin", resolved: true }],
+  });
+  expect(exportPng((await snapshot()).project, "s")).toEqual(exportPng(initial.project, "s"));
+  const revision = (await snapshot()).revision;
+  const proposal = await call("propose_change", {
+    ...scope,
+    label: "Silhouette pixel",
+    operations: [
+      {
+        type: "SetPixels",
+        params: {
+          target: { spriteId: "s", layerId: "l", frameIndex: 0 },
+          pixels: [{ x: 1, y: 0, color: { r: 255, g: 0, b: 0, a: 255 } }],
+        },
+      },
+    ],
+  });
+  expect(proposal).toMatchObject({ revision, decision: "pending" });
+  expect((await snapshot()).revision).toBe(revision);
+  const url = `${daemon.url}/api/projects/p/proposals`;
+  const body = JSON.stringify({ type: "decide", id: proposal.proposal_id, accept: true });
+  const denied = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${daemon.token}` },
+    body,
+  });
+  expect(denied.status).toBe(403);
+  const approved = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "http://127.0.0.1:4173" },
+    body,
+  });
+  expect(approved.status).toBe(200);
+  expect(
+    await call("get_proposal_result", { project_id: "p", proposal_id: proposal.proposal_id }),
+  ).toMatchObject({ decision: "accepted" });
+  expect((await rows())[0]).toBe(".#....");
+  await call("undo", { project_id: "p" });
+  expect((await rows())[0]).toBe("......");
+  await call("clear_pins", scope);
+  expect(await call("get_pins", { ...scope, include_resolved: true })).toMatchObject({ pins: [] });
+  expect(initial.revision).toBe(0);
+});
 function captureCommandPosts() {
   const posts: unknown[] = [];
   const request = globalThis.fetch;
@@ -114,7 +179,7 @@ function captureCommandPosts() {
 }
 test("discovers strict tools, reports sprite structure and compact AI origin", async () => {
   const { tools } = await client.listTools();
-  expect(tools.length).toBe(135);
+  expect(tools.length).toBe(140);
   expect(tools.every((tool) => tool.inputSchema.additionalProperties === false)).toBe(true);
   const info = await call("get_sprite_info", scope);
   expect(info).toMatchObject({

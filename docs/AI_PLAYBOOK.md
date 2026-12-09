@@ -75,6 +75,8 @@ In `dottery_render_filmstrip`, use `onion` to compare spacing, `motion_path` wit
 
 ## Verification before reporting done
 
+- Read `dottery_get_pins` before making a review pass. Address open pins first and use `dottery_resolve_pin` after verifying the result. For an uncertain or risky pixel edit, submit an isolated `dottery_propose_change`, then read `dottery_get_proposal_result`; let the editor decide. A pending, rejected, or stale proposal is not committed artwork.
+
 - For live review, keep the editor informed with `dottery_set_status` and the plan tools. Submit a checkpoint after a stage, then read or wait for its decision. Continue after approval or a skipped checkpoint; for Needs changes, get the revision request in the user's AI app. Respect STOP and the editor's scope. After a stop, re-read the project and rebuild any uncommitted work before submitting it again.
 
 - **Quality gate:** Before presenting final artwork, run `dottery_critique_sprite` on the intended sprite and frames. Inspect high-severity findings and correct confirmed problems, then run it again. Stop when there are no high-severity findings or after five passes. Report remaining findings, rules that were not evaluated, and intentional exceptions honestly. The scores measure pixel patterns and declared rules; use your own and the user's judgment for taste.

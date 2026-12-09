@@ -122,6 +122,10 @@ const optionalSpriteMetadata = ["references", "styleBibleId"] as const;
 const optionalArtMetadata = Object.keys(artDirectionFields);
 const optionalProjectMetadata = ["assets", ...optionalArtMetadata];
 
+function isRegularLayer(layer: JsonValue): boolean {
+  return !Object.hasOwn(layer as Record<string, JsonValue>, "pins");
+}
+
 function spriteMetadataChanges(before: JsonValue, after: JsonValue): ValueChange[] | undefined {
   if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length)
     return undefined;
@@ -129,6 +133,24 @@ function spriteMetadataChanges(before: JsonValue, after: JsonValue): ValueChange
   for (let index = 0; index < before.length; index++) {
     const oldArt = { ...(before[index] as Record<string, JsonValue>) };
     const newArt = { ...(after[index] as Record<string, JsonValue>) };
+    const oldLayers = oldArt.layers;
+    const newLayers = newArt.layers;
+    if (
+      Array.isArray(oldLayers) &&
+      Array.isArray(newLayers) &&
+      !equalJson(oldLayers, newLayers) &&
+      equalJson(oldLayers.filter(isRegularLayer), newLayers.filter(isRegularLayer))
+    ) {
+      // A pin guide edit should not retain a copy of the sprite's unrelated raster data.
+      changes.push({
+        kind: "value",
+        path: ["sprites", index, "layers"],
+        before: oldLayers,
+        after: newLayers,
+      });
+      delete oldArt.layers;
+      delete newArt.layers;
+    }
     for (const field of optionalSpriteMetadata) {
       const previous = oldArt[field] ?? null;
       const next = newArt[field] ?? null;

@@ -1,5 +1,11 @@
 import { compositeLayers } from "../compositor/index.js";
-import type { Layer, PixelBuffer, Project, Sprite } from "../model/schemas.js";
+import {
+  exceedsRasterLayerLimit,
+  type Layer,
+  type PixelBuffer,
+  type Project,
+  type Sprite,
+} from "../model/schemas.js";
 import { integer, type Rect } from "../raster/internal.js";
 import { INSPECTION_SIDE_LIMIT, renderInspectionSheet } from "./inspection-sheet.js";
 
@@ -118,13 +124,15 @@ export function renderLayerInspection(
   const sprite = project.sprites.find(({ id }) => id === spriteId);
   if (!sprite) throw new RangeError("Sprite does not exist");
   integer(frame, "frame", 0, sprite.frames.length - 1);
-  if (sprite.layers.length > 4096) throw new RangeError("Layer sheet exceeds 4096 sprite layers");
-  const ids = options.layers ?? sprite.layers.map(({ id }) => id);
+  if (exceedsRasterLayerLimit(sprite.layers, 4096))
+    throw new RangeError("Layer sheet exceeds 4096 sprite layers");
+  const drawable = sprite.layers.filter((layer) => layer.pins === undefined);
+  const ids = options.layers ?? drawable.map(({ id }) => id);
   if (ids.length === 0 || ids.length > MAX_LAYERS)
     throw new RangeError("Inspect 1 to 24 layers at a time; supply a smaller layers list");
   const selected = new Set(ids);
   if (selected.size !== ids.length) throw new RangeError("Layer IDs must not repeat");
-  const byId = new Map(sprite.layers.map((layer, index) => [layer.id, { layer, index }]));
+  const byId = new Map(drawable.map((layer, index) => [layer.id, { layer, index }]));
   const layers = ids.map((id) => {
     const entry = byId.get(id);
     if (!entry) throw new RangeError("Layer does not exist in the addressed sprite");

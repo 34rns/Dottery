@@ -19,6 +19,7 @@ import {
 import { encodeNative } from "@dottery/core/formats";
 import { AiReview } from "./ai-review-state.js";
 import { MAX_OUTGOING_PATCH_BYTES, MAX_SNAPSHOT_BYTES } from "./config.js";
+import { ProposalController } from "./proposals.js";
 import type {
   EditorControlState,
   HistoryState,
@@ -81,6 +82,7 @@ export class ProjectSession {
   #path?: string;
   readonly history: History;
   readonly aiReview = new AiReview();
+  readonly proposals = new ProposalController();
   #project: Project;
   #revision = 0;
   #changes: ChangeSummary[] = [];
@@ -228,6 +230,17 @@ export class ProjectSession {
       );
   }
 
+  checkAiScope(patch: Patch, stagedProject: Project): void {
+    try {
+      assertAiScope(this.#project, patch, this.aiReview.state.scope, stagedProject);
+    } catch (cause) {
+      throw Object.assign(
+        new Error(cause instanceof Error ? cause.message : "Edit is outside the AI scope"),
+        { statusCode: 409 },
+      );
+    }
+  }
+
   apply(input: unknown, origin: Origin, options: ApplyOptions = {}): SessionResult {
     const {
       label,
@@ -251,16 +264,7 @@ export class ProjectSession {
     });
     let watchAction: WatchAction | undefined;
     if (stagedPatch.changes.length > 0) {
-      if (origin !== "user") {
-        try {
-          assertAiScope(this.#project, stagedPatch, this.aiReview.state.scope, stagedProject);
-        } catch (cause) {
-          throw Object.assign(
-            new Error(cause instanceof Error ? cause.message : "Edit is outside the AI scope"),
-            { statusCode: 409 },
-          );
-        }
-      }
+      if (origin !== "user") this.checkAiScope(stagedPatch, stagedProject);
       if (requireUndo && stagedHistory.undoCount === 0)
         throw new RangeError(
           "This import exceeds the Undo history limit. Use a smaller image or project.",

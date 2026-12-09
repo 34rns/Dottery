@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-The MCP server exposes 135 tools and 13 prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
+The MCP server exposes 140 tools and 13 prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
 
 ## README: build and connect
 
@@ -276,6 +276,11 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 | `dottery_create_variant` | P,S; `name` | `{"project_id":"p","sprite_id":"s","name":"A – broad shoulders"}` | Creates an independent sprite copy and returns its ID. |
 | `dottery_compare_variants` | P; `variant_ids,frame?=0` | `{"project_id":"p","variant_ids":["a","b"],"frame":0}` | Returns one integer-scale PNG of two or three variants. |
 | `dottery_promote_variant` | P; `variant_id` | `{"project_id":"p","variant_id":"a"}` | Copies the selected variant into its source sprite in one Undo while keeping the variant. |
+| `dottery_get_pins` | P,S; `include_resolved?=false` | `{"project_id":"p","sprite_id":"s"}` | Lists preset review markers in integer sprite coordinates. |
+| `dottery_resolve_pin` | P,S; `pin_id,note?` | `{"project_id":"p","sprite_id":"s","pin_id":"pin-1"}` | Records resolution through shared History. |
+| `dottery_clear_pins` | P,S | `{"project_id":"p","sprite_id":"s"}` | Clears pins on that sprite in one Undo. |
+| `dottery_propose_change` | P,S; `frame?=0,label,operations` | `{"project_id":"p","sprite_id":"s","label":"Refine silhouette","operations":[{"type":"SetPixels","params":{"target":{"spriteId":"s","layerId":"ink","frameIndex":0},"pixels":[{"x":1,"y":2,"color":{"r":255,"g":0,"b":0,"a":255}}]}}]}` | Previews up to 512 scoped pixel commands without writing. The browser decides whether to commit. |
+| `dottery_get_proposal_result` | P; `proposal_id` | `{"project_id":"p","proposal_id":"proposal-1"}` | Reads the proposal decision for an explicit ID. |
 
 `ExportOptions` is strict with optional `scale:integer1..2048`, `frames:integer>=0[]` (1..512), `layerIds:ID[]` (0..4096), `tag:name`, `trim:boolean`, `padding:integer0..4096`, `extrusion:integer0..4096`. Defaults: scale1, all frames or tag cycle, visible layers, no trim/padding/extrusion. Frames/tag are mutually exclusive. Animated sprites therefore need `frames:[F]` for PNG.
 

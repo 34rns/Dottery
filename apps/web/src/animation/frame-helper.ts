@@ -2,6 +2,7 @@ import type { Cel, Palette, Sprite } from "@dottery/core";
 import { type CommandData, MAX_COMMANDS, serializeBuffer } from "@dottery/core/commands";
 import { copyRegion } from "@dottery/core/raster";
 import { boundingBox } from "@dottery/core/vision";
+import { isCelLayer } from "../panels/layers.js";
 
 export function frameRateCommand(spriteId: string, framesPerSecond: number): CommandData {
   if (!Number.isInteger(framesPerSecond) || framesPerSecond < 1 || framesPerSecond > 60)
@@ -155,7 +156,7 @@ export function checkAnimation(
   palette: Palette,
   layerId: string | undefined,
 ): Check[] {
-  const cels = sprite.layers.some(({ id, type }) => id === layerId && type === "image")
+  const cels = isCelLayer(sprite.layers.find(({ id }) => id === layerId))
     ? sprite.cels
         .filter((cel) => cel.layerId === layerId)
         .sort((a, b) => a.frameIndex - b.frameIndex)

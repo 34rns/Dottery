@@ -444,6 +444,6 @@ test.each(["prompt", "resource"])(
       expect(error).toHaveProperty("code");
       expect(Buffer.byteLength(String(error))).toBeLessThan(4096);
     }
-    expect((await client.listTools()).tools).toHaveLength(135);
+    expect((await client.listTools()).tools).toHaveLength(140);
   },
 );

@@ -4,6 +4,7 @@ import { refImageSchema } from "../model/reference.js";
 import {
   artBriefSchema,
   blendModeSchema,
+  canvasPinSchema,
   colorModeSchema,
   dimensionSchema,
   idSchema,
@@ -55,6 +56,13 @@ export const structureParamSchemas = {
     bible: styleBibleSchema,
     spriteIds: z.array(idSchema).min(1).max(4096).optional(),
   }),
+  AddCanvasPin: z.strictObject({ ...sprite, guideId: idSchema, pin: canvasPinSchema }),
+  ResolveCanvasPin: z.strictObject({
+    ...sprite,
+    pinId: idSchema,
+    note: canvasPinSchema.shape.note,
+  }),
+  ClearCanvasPins: z.strictObject(sprite),
   SetSpriteProperties: z.strictObject({
     ...sprite,
     name: spriteBaseSchema.shape.name.optional(),

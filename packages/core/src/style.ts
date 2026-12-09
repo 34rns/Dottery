@@ -2,6 +2,7 @@ import { renderFrames } from "./formats/export.js";
 import { colorKey } from "./image/internal.js";
 import {
   dimensionSchema,
+  exceedsRasterLayerLimit,
   idSchema,
   type Layer,
   type PixelBuffer,
@@ -171,7 +172,8 @@ function guardCompositeWork(
   const { width, height, layers, cels, tilemaps, frames, tags, references } = sprite;
   const area = width * height;
   // These are the compositor's hierarchy bounds, enforced here before export's project parse.
-  if (layers.length > 4096) throw new RangeError("Style check exceeds 4096 layers");
+  if (exceedsRasterLayerLimit(layers, 4096))
+    throw new RangeError("Style check exceeds 4096 layers");
 
   let records = 0;
   const chargeRecords = (count: number, passes = frameCount + 1) => {

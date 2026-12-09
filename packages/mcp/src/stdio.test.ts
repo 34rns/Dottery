@@ -236,7 +236,7 @@ test("built SDK stdio client opens native file, observes AI revisions, atomic ba
     });
     expect(largeBase64.isError).toBe(true);
     expect(JSON.stringify(largeBase64.content)).toContain("canonical base64");
-    expect((await client.listTools()).tools).toHaveLength(135);
+    expect((await client.listTools()).tools).toHaveLength(140);
     expect(
       JSON.stringify([opened, edited, text, preview, changes, exported, stderr]),
     ).not.toContain(daemon.token);

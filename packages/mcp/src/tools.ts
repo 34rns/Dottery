@@ -1,5 +1,6 @@
 import {
   blendModeSchema,
+  canvasProposalSchema,
   cloneProject,
   colorModeSchema,
   createCel,
@@ -1237,6 +1238,104 @@ export function registerTools(
   const commandTypes = Object.keys(registry).filter(
     (type) => type !== "Batch" && !reviewOnlyCommands.some((internal) => internal === type),
   ) as [string, ...string[]];
+  register(
+    "get_pins",
+    "Read canvas review pins in sprite coordinates.",
+    { ...spriteFields, include_resolved: z.boolean().default(false) },
+    async ({ project_id, sprite_id, include_resolved }) => {
+      const current = await view(project_id);
+      const sprite = spriteIn(current.project, sprite_id);
+      const pins = sprite.layers
+        .flatMap((layer) => layer.pins ?? [])
+        .filter(({ resolved }) => include_resolved || !resolved);
+      return result({
+        project_id,
+        sprite_id,
+        revision: current.revision,
+        pending: current.pending,
+        changed: false,
+        pins,
+      });
+    },
+    true,
+  );
+  register(
+    "resolve_pin",
+    "Resolve an explicit sprite pin and optionally leave a short resolution note.",
+    { ...spriteFields, pin_id: id, note: z.string().trim().max(256).optional() },
+    ({ project_id, sprite_id, pin_id, note }) =>
+      edit(project_id, "Resolve canvas pin", () => ({
+        command: {
+          type: "ResolveCanvasPin",
+          params: { spriteId: sprite_id, pinId: pin_id, ...(note === undefined ? {} : { note }) },
+        },
+      })),
+  );
+  register(
+    "clear_pins",
+    "Clear pins on one sprite through shared Undo.",
+    spriteFields,
+    ({ project_id, sprite_id }) =>
+      edit(project_id, "Clear canvas pins", () => ({
+        command: { type: "ClearCanvasPins", params: { spriteId: sprite_id } },
+      })),
+  );
+  register(
+    "propose_change",
+    "Submit detached artwork changes for browser approval; this does not edit committed artwork.",
+    {
+      ...spriteFields,
+      frame: index.default(0),
+      label: z.string().trim().min(1).max(128),
+      operations: z
+        .array(
+          z.strictObject({ type: z.enum(commandTypes), params: z.record(z.string(), z.unknown()) }),
+        )
+        .min(1)
+        .max(512),
+    },
+    async ({ project_id, sprite_id, frame, label, operations }) => {
+      if (batch) throw new Error("Finish staging before proposing a change");
+      const proposal = canvasProposalSchema.parse(
+        await client.json(`${projectPath(project_id)}/proposals`, {
+          type: "propose",
+          spriteId: sprite_id,
+          frame,
+          label,
+          operations,
+          expectedAiEpoch: callAiEpoch,
+        }),
+      );
+      return result({
+        project_id,
+        proposal_id: proposal.id,
+        revision: proposal.baseRevision,
+        decision: proposal.decision,
+        changed: false,
+      });
+    },
+  );
+  register(
+    "get_proposal_result",
+    "Read the outcome of an explicit change proposal.",
+    { ...projectFields, proposal_id: id },
+    async ({ project_id, proposal_id }) => {
+      const proposal = canvasProposalSchema.parse(
+        await client.json(
+          `${projectPath(project_id)}/proposals?id=${encodeURIComponent(proposal_id)}`,
+        ),
+      );
+      return result({
+        project_id,
+        proposal_id: proposal.id,
+        base_revision: proposal.baseRevision,
+        decision: proposal.decision,
+        changed: proposal.decision === "accepted",
+      });
+    },
+    true,
+  );
+
   register(
     "apply_operations",
     "Apply up to 10,000 public core leaf command descriptors in one Undo, within the 1 MiB command limit. Use core camelCase params; nested Batch is excluded. dry_run: true returns the predicted change without queuing or committing it.",

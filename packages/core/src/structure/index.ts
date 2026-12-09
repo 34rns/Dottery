@@ -1,6 +1,7 @@
 import { type Project, projectSchema } from "../model/schemas.js";
 import { deserializeProject, serializeProject } from "../model/serialization.js";
 import { applyCanvasCommand } from "./canvas.js";
+import { applyCanvasPinCommand } from "./canvas-pins.js";
 import { applyCelCommand } from "./cel.js";
 import { applyFrameCommand } from "./frame.js";
 import { applyLayerCommand } from "./layer.js";
@@ -52,6 +53,11 @@ export function applyStructureCommand(project: Project, input: StructureCommandD
   const sprite = project.sprites.find((sprite) => sprite.id === spriteId);
   if (!sprite) throw new RangeError("Sprite does not exist");
   switch (command.type) {
+    case "AddCanvasPin":
+    case "ResolveCanvasPin":
+    case "ClearCanvasPins":
+      applyCanvasPinCommand(project, sprite, command);
+      break;
     case "SetSpriteProperties": {
       const { spriteId: _, ...properties } = command.params;
       Object.assign(sprite, properties);

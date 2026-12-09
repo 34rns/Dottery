@@ -13,6 +13,12 @@ import type { PanelCommand } from "./types.js";
 
 export type LayerAction = { command: CommandData; label: string; selectId?: string };
 
+export function isCelLayer(
+  layer: Layer | undefined,
+): layer is Layer & { type: "image"; pins?: undefined } {
+  return layer?.type === "image" && layer.pins === undefined;
+}
+
 function requireLayer(sprite: Sprite, id: string): Layer {
   const layer = sprite.layers.find((entry) => entry.id === id);
   if (!layer) throw new Error("Layer no longer exists.");

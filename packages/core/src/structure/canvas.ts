@@ -45,7 +45,19 @@ function installBaked(sprite: Sprite, layerId: string, buffers: PixelBuffer[]): 
     sprite.cels.push({ layerId, frameIndex, x: 0, y: 0, buffer });
 }
 
-function shift(sprite: Sprite, dx: number, dy: number): void {
+function transformPins(sprite: Sprite, dx: number, dy: number, scale = 1): void {
+  const guide = sprite.layers.find((layer) => layer.pins !== undefined);
+  if (!guide?.pins) return;
+  guide.pins = guide.pins.flatMap((pin) => {
+    const x = Math.max(0, pin.x * scale + dx);
+    const y = Math.max(0, pin.y * scale + dy);
+    const right = Math.min(sprite.width, (pin.x + pin.width) * scale + dx);
+    const bottom = Math.min(sprite.height, (pin.y + pin.height) * scale + dy);
+    return x < right && y < bottom ? [{ ...pin, x, y, width: right - x, height: bottom - y }] : [];
+  });
+}
+
+function resize(sprite: Sprite, width: number, height: number, dx: number, dy: number): void {
   for (const cel of sprite.cels) {
     if (!Number.isSafeInteger(cel.x + dx) || !Number.isSafeInteger(cel.y + dy))
       throw new RangeError("Cel offset exceeds safe integer range");
@@ -54,6 +66,9 @@ function shift(sprite: Sprite, dx: number, dy: number): void {
     cel.x += dx;
     cel.y += dy;
   }
+  sprite.width = width;
+  sprite.height = height;
+  transformPins(sprite, dx, dy);
 }
 
 export function applyCanvasCommand(project: Project, sprite: Sprite, command: CanvasCommand): void {
@@ -66,6 +81,8 @@ export function applyCanvasCommand(project: Project, sprite: Sprite, command: Ca
       const lower = siblings[siblings.indexOf(upper) - 1];
       if (upper.type !== "image" || lower?.type !== "image")
         throw new RangeError("MergeDown requires an immediately lower image sibling");
+      if (upper.pins !== undefined || lower.pins !== undefined)
+        throw new Error("MergeDown cannot include the canvas pin guide");
       if (Boolean(upper.isGuide) !== Boolean(lower.isGuide))
         throw new Error("MergeDown cannot mix guide and artwork layers; keep guides separate");
       const buffers = bake(project, sprite, [lower.id, upper.id]);
@@ -82,7 +99,7 @@ export function applyCanvasCommand(project: Project, sprite: Sprite, command: Ca
     }
     case "Flatten": {
       const { layerId, name = "Flattened" } = command.params;
-      if (sprite.layers.some((layer) => layer.isGuide))
+      if (sprite.layers.some((layer) => layer.isGuide && layer.pins === undefined))
         throw new Error("Flatten cannot preserve guide separation; remove guide layers first");
       requireNewIds(project, [layerId]);
       const buffers = bake(project, sprite);
@@ -95,7 +112,9 @@ export function applyCanvasCommand(project: Project, sprite: Sprite, command: Ca
         opacity: 255,
         blendMode: "normal",
       };
-      sprite.layers = [layer];
+      const pinGuide = sprite.layers.find((candidate) => candidate.pins !== undefined);
+      if (pinGuide) delete pinGuide.parentId;
+      sprite.layers = pinGuide ? [layer, pinGuide] : [layer];
       sprite.cels = [];
       installBaked(sprite, layerId, buffers);
       break;
@@ -118,14 +137,8 @@ export function applyCanvasCommand(project: Project, sprite: Sprite, command: Ca
             bottom = Math.max(bottom, y);
           }
       }
-      if (right < 0) {
-        sprite.width = 1;
-        sprite.height = 1;
-      } else {
-        shift(sprite, -left, -top);
-        sprite.width = right - left + 1;
-        sprite.height = bottom - top + 1;
-      }
+      if (right < 0) resize(sprite, 1, 1, 0, 0);
+      else resize(sprite, right - left + 1, bottom - top + 1, -left, -top);
       break;
     }
     case "ResizeCanvas": {
@@ -143,9 +156,7 @@ export function applyCanvasCommand(project: Project, sprite: Sprite, command: Ca
         : anchor.startsWith("bottom")
           ? dy
           : Math.floor(dy / 2);
-      shift(sprite, x, y);
-      sprite.width = width;
-      sprite.height = height;
+      resize(sprite, width, height, x, y);
       break;
     }
     case "ScaleSprite": {
@@ -177,6 +188,7 @@ export function applyCanvasCommand(project: Project, sprite: Sprite, command: Ca
       }
       sprite.width = width;
       sprite.height = height;
+      transformPins(sprite, 0, 0, factor);
       break;
     }
   }

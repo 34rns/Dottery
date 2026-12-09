@@ -1,4 +1,5 @@
 import {
+  type CanvasPin,
   createProject,
   type EditorAction,
   extractReferencePalette,
@@ -54,7 +55,11 @@ import { BeginnerTour, type TourAction, useBeginnerTour } from "./beginner/Tour.
 import { Welcome, type WelcomeAction } from "./beginner/Welcome.js";
 import { BriefPanel } from "./brief/BriefPanel.js";
 import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/CanvasView.js";
-import { EditorCompositor } from "./canvas/composite.js";
+import { type DirtyRect, EditorCompositor } from "./canvas/composite.js";
+import { PinDialog } from "./canvas/PinDialog.js";
+import { ProposalReview } from "./canvas/ProposalReview.js";
+import { createPinTool } from "./canvas/pins.js";
+import { type ProposalPreviewMode, readProposalImages } from "./canvas/proposal-preview.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
 import { createDemoProject } from "./demo.js";
 import { SharedProjectExistsError } from "./document/protocol.js";
@@ -70,6 +75,7 @@ import { AiReviewControls } from "./panels/AiReviewPanel.js";
 import { ColorPanel, PalettePanel } from "./panels/ColorPalettePanels.js";
 import { paletteHasIndexedUsers, plainRgba, recentColors } from "./panels/color-palette.js";
 import { LayersPanel } from "./panels/LayersPanel.js";
+import { isCelLayer } from "./panels/layers.js";
 import { PanelDock } from "./panels/PanelDock.js";
 import { PropertiesPanel } from "./panels/PropertiesPanel.js";
 import {
@@ -110,6 +116,7 @@ import type { Tool, ToolSettings } from "./tools/types.js";
 import { useWatchPlayback, type WatchActivity } from "./watch/useWatchPlayback.js";
 import "./settings-theme.css";
 import "./beginner/workspace.css";
+import "./canvas/review.css";
 
 type AppProps = {
   project?: Project;
@@ -126,6 +133,10 @@ type EditorTool = Extract<EditorAction, { type: "tool" }>["tool"];
 type EditorToolOptions = Extract<EditorAction, { type: "tool_options" }>["options"];
 type EditorInput = { action: EditorAction; documentRevision?: number };
 type TimelinePreferences = Pick<PlaybackOptions, "loop" | "tagName"> & { speed: TimelineSpeed };
+type PinEditor = { spriteId: string } & (
+  | { kind: "add"; frame: number; revision: number; region: DirtyRect }
+  | { kind: "manage"; selectedId: string | null }
+);
 type ReferenceSheetSource = {
   id: string;
   name: string;
@@ -133,6 +144,9 @@ type ReferenceSheetSource = {
   mime: ReferenceAsset["mime"];
 };
 const GUIDE: GuideGrid = { enabled: false, spacingX: 8, spacingY: 8, offsetX: 0, offsetY: 0 };
+const noReview = () => null;
+const subscribeNoReview = () => () => {};
+const noPins: readonly CanvasPin[] = [];
 
 function colorHex(color: NonNullable<CanvasStatus["color"]>): string {
   return `#${[color.r, color.g, color.b, color.a].map((value) => value.toString(16).padStart(2, "0")).join("")}`;
@@ -173,6 +187,11 @@ export function App({
   );
   const store = suppliedStore ?? initialStore;
   const document = useSyncExternalStore(store.subscribe, store.getState, store.getState);
+  const reviewView = useSyncExternalStore(
+    store.aiReview?.subscribe ?? subscribeNoReview,
+    store.aiReview?.getState ?? noReview,
+    noReview,
+  );
   const { project, revision, history, lastPatch } = document;
   const remoteActions = useRef<{ store: DocumentStore; queue: EditorInput[] }>({
     store,
@@ -217,7 +236,7 @@ export function App({
   const requestedMoment = useRef<{ revision: number; spriteId: string; frameIndex: number } | null>(
     null,
   );
-  const editable = document.status === "ready" && !document.pending;
+  const documentReady = document.status === "ready" && !document.pending;
   const [sharedEditEpoch, setSharedEditEpoch] = useState(0);
   const compositeRevision = useRef(-1);
   const [compositor] = useState(() => new EditorCompositor());
@@ -278,6 +297,12 @@ export function App({
   const [editError, setEditError] = useState<string | null>(null);
   const [activeTarget, setActiveTarget] = useState<CelTarget | null>(null);
   const [selectedFrame, setSelectedFrame] = useState(0);
+  const [pinMode, setPinMode] = useState(false);
+  const [pinEditor, setPinEditor] = useState<PinEditor | null>(null);
+  const [proposalComparison, setProposalComparison] = useState<{
+    id: string;
+    mode: ProposalPreviewMode;
+  } | null>(null);
   const [timelinePreferences, setTimelinePreferences] = useState<TimelinePreferences>({
     loop: true,
     speed: 1,
@@ -380,6 +405,54 @@ export function App({
     });
   }, [spriteReferences, referenceImages, referencesHidden]);
   const frameIndex = Math.max(0, Math.min(selectedFrame, (sprite?.frames.length ?? 1) - 1));
+  const currentProposal = reviewView?.review?.proposal;
+  const proposal = currentProposal?.decision === "pending" ? currentProposal : null;
+  const proposalTarget = proposal && project.sprites.find(({ id }) => id === proposal.spriteId);
+  const proposalCurrentFrame =
+    !!proposal && proposal.spriteId === sprite?.id && proposal.frame === frameIndex;
+  const proposalAtRevision = proposal?.baseRevision === revision && document.status === "ready";
+  const reviewingFrame = proposalCurrentFrame && proposalAtRevision;
+  const editBlocked = useRef(false);
+  editBlocked.current = reviewingFrame;
+  const editable = documentReady && !reviewingFrame;
+  const mode =
+    proposalComparison && proposalComparison.id === proposal?.id
+      ? proposalComparison.mode
+      : "ghost";
+  const previewBefore = reviewingFrame ? (proposal?.before ?? null) : null;
+  const previewAfter = reviewingFrame ? (proposal?.after ?? null) : null;
+  const spriteWidth = sprite?.width ?? 0;
+  const spriteHeight = sprite?.height ?? 0;
+  const proposalImages = useMemo(
+    () =>
+      readProposalImages({ before: previewBefore, after: previewAfter }, spriteWidth, spriteHeight),
+    [previewBefore, previewAfter, spriteWidth, spriteHeight],
+  );
+  const pinGuide = sprite?.layers.find(({ pins }) => pins !== undefined);
+  const pins = pinGuide?.pins ?? noPins;
+  const pinLayers = sprite?.layers;
+  const framePins = useMemo(() => {
+    void revision;
+    let guideLayer = pinGuide;
+    while (guideLayer) {
+      if (!guideLayer.visible) return noPins;
+      const parentId = guideLayer.parentId;
+      guideLayer = parentId ? pinLayers?.find(({ id }) => id === parentId) : undefined;
+    }
+    return pins.length ? pins.filter(({ frame }) => frame === frameIndex) : noPins;
+  }, [pinGuide, pinLayers, pins, frameIndex, revision]);
+  const activePinEditor =
+    pinEditor?.spriteId === sprite?.id &&
+    (pinEditor?.kind === "manage" ||
+      (pinEditor?.kind === "add" &&
+        pinEditor.frame === frameIndex &&
+        pinEditor.revision === revision &&
+        editable))
+      ? pinEditor
+      : null;
+  useEffect(() => {
+    if (pinEditor && !activePinEditor) setPinEditor(null);
+  }, [pinEditor, activePinEditor]);
   const referencePreviewKey = JSON.stringify([
     sprite?.id,
     selectedReferenceId,
@@ -400,9 +473,43 @@ export function App({
     ? activeTarget.spriteId === sprite?.id
       ? sprite?.layers.find((layer) => layer.id === activeTarget.layerId)
       : undefined
-    : (sprite?.layers.find((layer) => layer.type === "image") ?? sprite?.layers[0]);
+    : (sprite?.layers.find(isCelLayer) ?? sprite?.layers.find(({ pins }) => pins === undefined));
   const viewCursor = useRef({ spriteId: sprite?.id, frameIndex, layer: activeLayer });
   viewCursor.current = { spriteId: sprite?.id, frameIndex, layer: activeLayer };
+  const spriteId = sprite?.id;
+  const openPinDraft = useCallback(
+    (region: DirtyRect) => {
+      const current = store.getState();
+      if (
+        !spriteId ||
+        viewCursor.current.spriteId !== spriteId ||
+        viewCursor.current.frameIndex !== frameIndex ||
+        current.status !== "ready" ||
+        current.pending ||
+        current.revision !== revision ||
+        watchCanvasLocked.current ||
+        editBlocked.current
+      )
+        return;
+      pausePlayback.current();
+      setPinEditor({ kind: "add", spriteId, frame: frameIndex, revision, region });
+    },
+    [store, spriteId, frameIndex, revision],
+  );
+  const pinTool = useMemo(
+    () =>
+      pinMode && editable && spriteId
+        ? createPinTool(spriteWidth, spriteHeight, (region) => {
+            const pin =
+              region.width === 1 &&
+              region.height === 1 &&
+              framePins.find(({ x, y }) => x === region.x && y === region.y);
+            if (pin) setPinEditor({ kind: "manage", spriteId, selectedId: pin.id });
+            else openPinDraft(region);
+          })
+        : null,
+    [pinMode, editable, spriteId, spriteWidth, spriteHeight, framePins, openPinDraft],
+  );
   const palette = project.palettes.find((item) => item.id === sprite?.paletteId);
   const activeMap = sprite?.tilemaps?.find((map) => map.layerId === activeLayer?.id);
   const selectedTile: TileRef = {
@@ -439,14 +546,11 @@ export function App({
       secondary: reconcile(old.secondary),
     }));
   }, [palette, sprite?.colorMode]);
-  const cel =
-    activeLayer?.type === "image"
-      ? sprite?.cels.find(
-          (item) => item.frameIndex === frameIndex && item.layerId === activeLayer.id,
-        )
-      : undefined;
+  const cel = isCelLayer(activeLayer)
+    ? sprite?.cels.find((item) => item.frameIndex === frameIndex && item.layerId === activeLayer.id)
+    : undefined;
   targetRef.current =
-    sprite && activeLayer?.type === "image"
+    sprite && isCelLayer(activeLayer)
       ? { spriteId: sprite.id, layerId: activeLayer.id, frameIndex }
       : null;
   const getTarget = useCallback(() => {
@@ -463,11 +567,13 @@ export function App({
     [store, tourSignal],
   );
   const commit = useCallback(
-    (command: CommandData, label: string) => {
+    (command: CommandData, label: string, expectedRevision?: number) => {
+      if (editBlocked.current)
+        throw new Error("Accept or reject the proposal before editing this frame.");
       pausePlayback.current();
       skipWatch.current();
       const before = store.getState().revision;
-      runAction(command.type, () => store.execute(command, label));
+      runAction(command.type, () => store.execute(command, label, expectedRevision));
       trackTourEdit(tourEditAction(command), before);
       actionVersion.current++;
       setEditError(null);
@@ -581,7 +687,7 @@ export function App({
     actionVersion.current++;
     if (target.spriteId !== viewCursor.current.spriteId) updateTimelinePreferences({ tagName: "" });
     viewCursor.current = { spriteId: target.spriteId, frameIndex: target.frameIndex, layer };
-    targetRef.current = layer?.type === "image" ? target : null;
+    targetRef.current = isCelLayer(layer) ? target : null;
     setStampMode(layer?.type === "tilemap");
     setSelectionTool(null);
     setSelectedFrame(target.frameIndex);
@@ -596,10 +702,10 @@ export function App({
     }
   };
   const selectLayer = (layerId: string) => selectCell(layerId, frameIndex);
-  const panelCommand = (command: CommandData, label: string) => {
+  const panelCommand = (command: CommandData, label: string, expectedRevision?: number) => {
     toolRef.current?.cancel();
     editor.select(null);
-    commit(command, label);
+    commit(command, label, expectedRevision);
   };
   const referencePalette = (id: string) => {
     if (!sprite || !palette || !editable) return;
@@ -831,7 +937,8 @@ export function App({
         : null,
     [baseTool, editor, editable],
   );
-  toolRef.current = tool;
+  const canvasTool = pinMode ? pinTool : tool;
+  toolRef.current = canvasTool;
   useLayoutEffect(() => {
     if (store.getState().mode !== "daemon") return;
     let previous = store.getState();
@@ -881,10 +988,14 @@ export function App({
     return {
       selection: targetRef.current ? editor.selection : null,
       symmetry: symmetryValue(symmetry),
+      pins: framePins,
+      pinDraft:
+        pinTool?.region ?? (activePinEditor?.kind === "add" ? activePinEditor.region : null),
     };
-  }, [editor, symmetry, selectionRevision]);
+  }, [editor, symmetry, selectionRevision, framePins, pinTool, activePinEditor]);
   const chooseSelectionTool = useCallback(
     (name: SelectionToolName | "axis" | "zoom" | null) => {
+      setPinMode(false);
       if (name === "move" && editor.floating) {
         if (selectionTool !== "move") {
           keepFloating.current = true;
@@ -900,6 +1011,7 @@ export function App({
   );
   const navigateHistory = useCallback(
     (redo: boolean) => {
+      if (editBlocked.current) return;
       pausePlayback.current();
       skipWatch.current();
       canvasApi.current?.cancelReferenceGesture();
@@ -964,12 +1076,23 @@ export function App({
   );
   skipWatch.current = watch.skip;
   watchCanvasLocked.current = watch.active && watchPreferences.lockCanvas;
+  const skipWatchPreview = watch.skip;
+  useEffect(() => {
+    if (!reviewingFrame) return;
+    pausePlayback.current();
+    skipWatchPreview();
+  }, [reviewingFrame, skipWatchPreview]);
   const followX = watch.cursor?.x;
   const followY = watch.cursor?.y;
   useEffect(() => {
-    if (watchPreferences.follow && followX !== undefined && followY !== undefined)
+    if (
+      !reviewingFrame &&
+      watchPreferences.follow &&
+      followX !== undefined &&
+      followY !== undefined
+    )
       canvasApi.current?.followPixel(followX, followY);
-  }, [watchPreferences.follow, followX, followY]);
+  }, [watchPreferences.follow, followX, followY, reviewingFrame]);
   const jumpWatch = watch.jump;
   useLayoutEffect(() => {
     const moment = requestedMoment.current;
@@ -1103,7 +1226,7 @@ export function App({
   const editAction = useCallback(
     (action: EditAction) =>
       runAction(editActionIds[action], async () => {
-        if (watchCanvasLocked.current && action !== "copy") return;
+        if ((watchCanvasLocked.current || editBlocked.current) && action !== "copy") return;
         skipWatch.current();
         toolRef.current?.cancel();
         setEditError(null);
@@ -1260,6 +1383,7 @@ export function App({
       return;
     canvasApi.current?.cancelReferenceGesture();
     setReferenceEditingId(null);
+    setPinMode(false);
     setStampMode(name === "tile-stamp");
     if (
       name === "select-rect" ||
@@ -1321,7 +1445,8 @@ export function App({
   }
 
   function activateSprite(next: NonNullable<typeof sprite>, index: number) {
-    const layer = next.layers.find(({ type }) => type === "image") ?? next.layers[0];
+    const layer =
+      next.layers.find(isCelLayer) ?? next.layers.find(({ pins }) => pins === undefined);
     activateCell({ spriteId: next.id, layerId: layer?.id ?? "", frameIndex: index }, layer);
   }
 
@@ -1824,6 +1949,7 @@ export function App({
 
   const editingOnCanvas =
     !referencesHidden &&
+    !pinMode &&
     editable &&
     !playback.playing &&
     referenceEditingId !== null &&
@@ -1840,7 +1966,7 @@ export function App({
     <div
       className="editor-shell"
       onPaste={(event) => {
-        if (watchCanvasLocked.current) return;
+        if (watchCanvasLocked.current || reviewingFrame) return;
         if (
           event.target instanceof Element &&
           event.target.closest("dialog,input,textarea,select,[contenteditable]")
@@ -2210,13 +2336,14 @@ export function App({
         >
           <Icon name="settings" />
         </button>
-        {store.aiReview ? (
+        {store.aiReview && reviewView ? (
           <AiReviewControls
             key={project.id}
             connection={store.aiReview}
+            view={reviewView}
             sprite={sprite}
             sprites={project.sprites}
-            editable={editable}
+            editable={documentReady}
             onStop={watch.skip}
             onViewVariant={(spriteId) =>
               applyEditorAction({ type: "timeline", operation: "scrub", spriteId, frameIndex: 0 })
@@ -2365,11 +2492,11 @@ export function App({
           .map(([icon, label]) => (
             <button
               key={label}
-              className={`tool-button${!stampMode && !selectionTool && settings.name === icon ? " selected" : ""}`}
+              className={`tool-button${!pinMode && !stampMode && !selectionTool && settings.name === icon ? " selected" : ""}`}
               type="button"
               aria-label={label}
               aria-describedby={beginner.mode === "beginner" ? `tool-hint-${icon}` : undefined}
-              aria-pressed={!stampMode && !selectionTool && settings.name === icon}
+              aria-pressed={!pinMode && !stampMode && !selectionTool && settings.name === icon}
               disabled={icon === "pan" ? !sprite : !cel}
               title={beginner.mode === "pro" ? label : undefined}
               {...actionButton("tool", () => applyEditorAction({ type: "tool", tool: icon }))}
@@ -2387,10 +2514,10 @@ export function App({
         {!simple ? (
           <button
             type="button"
-            className={`tool-button${stampMode && activeMap ? " selected" : ""}`}
+            className={`tool-button${!pinMode && stampMode && activeMap ? " selected" : ""}`}
             aria-label="Tile stamp"
             aria-describedby={beginner.mode === "beginner" ? "tool-hint-tile-stamp" : undefined}
-            aria-pressed={stampMode && !!activeMap}
+            aria-pressed={!pinMode && stampMode && !!activeMap}
             disabled={!activeMap}
             title={beginner.mode === "pro" ? "Tile stamp" : undefined}
             {...actionButton("tool", () => applyEditorAction({ type: "tool", tool: "tile-stamp" }))}
@@ -2421,10 +2548,10 @@ export function App({
             <button
               key={name}
               type="button"
-              className={`tool-button${selectionTool === name ? " selected" : ""}`}
+              className={`tool-button${!pinMode && selectionTool === name ? " selected" : ""}`}
               aria-label={label}
               aria-describedby={beginner.mode === "beginner" ? `tool-hint-${name}` : undefined}
-              aria-pressed={selectionTool === name}
+              aria-pressed={!pinMode && selectionTool === name}
               title={beginner.mode === "pro" ? label : undefined}
               disabled={!cel}
               {...actionButton("tool", () => applyEditorAction({ type: "tool", tool: name }))}
@@ -2439,6 +2566,24 @@ export function App({
               ) : null}
             </button>
           ))}
+        <button
+          type="button"
+          className={`tool-button${pinMode ? " selected" : ""}`}
+          aria-label="Pin tool"
+          aria-pressed={pinMode}
+          title="Pin tool"
+          disabled={!sprite || !editable}
+          {...actionButton("canvasPinView", () => {
+            pausePlayback.current();
+            skipWatch.current();
+            canvasApi.current?.cancelReferenceGesture();
+            setReferenceEditingId(null);
+            canvasTool?.cancel();
+            setPinMode((previous) => !previous);
+          })}
+        >
+          <Icon name="pin" />
+        </button>
         <span className="rail-spacer" />
         {beginner.mode === "beginner" ? (
           <button
@@ -2501,18 +2646,24 @@ export function App({
           dirty={rendered.dirty}
           managedShortcuts
           displayImage={
-            !playback.playing && referencePreview?.key === referencePreviewKey
-              ? referencePreview.image
-              : onionImage.image
+            reviewingFrame
+              ? (proposalImages?.[mode] ?? null)
+              : !playback.playing && referencePreview?.key === referencePreviewKey
+                ? referencePreview.image
+                : onionImage.image
           }
-          watchImage={watch.image}
-          watchCursor={watch.cursor}
+          watchImage={reviewingFrame ? null : watch.image}
+          watchCursor={reviewingFrame ? null : watch.cursor}
           pixelGrid={pixelGrid}
           guide={guide}
           onStatus={onStatus}
-          tool={playback.playing || editingOnCanvas || watchCanvasLocked.current ? null : tool}
-          overlay={overlay}
-          references={canvasReferences}
+          tool={
+            reviewingFrame || playback.playing || editingOnCanvas || watchCanvasLocked.current
+              ? null
+              : canvasTool
+          }
+          overlay={reviewingFrame ? undefined : overlay}
+          references={reviewingFrame ? undefined : canvasReferences}
           selectedReferenceId={
             editingOnCanvas && !watchCanvasLocked.current ? selectedReferenceId : null
           }
@@ -2546,8 +2697,133 @@ export function App({
           references={spriteReferences ?? []}
           images={referenceImages}
           selectedId={selectedReferenceId}
-          hidden={referencesHidden}
+          hidden={referencesHidden || reviewingFrame}
         />
+        {pinMode && sprite && !proposal ? (
+          <section className="canvas-pin-tools" aria-label="Canvas pin controls">
+            <p>Click a pixel or drag a region. Click a marked corner to review a pin.</p>
+            <button
+              type="button"
+              disabled={!editable}
+              {...actionButton("canvasPinView", () =>
+                openPinDraft({ x: 0, y: 0, width: 1, height: 1 }),
+              )}
+            >
+              Enter coordinates
+            </button>
+            <button
+              type="button"
+              {...actionButton("canvasPinView", () =>
+                setPinEditor({ kind: "manage", spriteId: sprite.id, selectedId: null }),
+              )}
+            >
+              Manage pins{pins.length ? ` (${pins.length})` : ""}
+            </button>
+          </section>
+        ) : null}
+        {proposal && reviewView && store.aiReview ? (
+          <ProposalReview
+            proposal={proposal}
+            target={
+              proposalTarget
+                ? `${proposalTarget.name} · Frame ${proposal.frame + 1}`
+                : "Proposal target unavailable."
+            }
+            preview={proposalImages !== null && rendered.image !== null}
+            mode={mode}
+            activeFrame={proposalCurrentFrame}
+            disabled={
+              !documentReady ||
+              !proposalAtRevision ||
+              !reviewView.connected ||
+              reviewView.pending ||
+              reviewView.stopping ||
+              reviewView.readError !== null
+            }
+            pending={reviewView.pending}
+            error={reviewView.proposalError ?? reviewView.readError}
+            onView={
+              proposalTarget?.frames[proposal.frame]
+                ? () =>
+                    applyEditorAction({
+                      type: "timeline",
+                      operation: "scrub",
+                      spriteId: proposal.spriteId,
+                      frameIndex: proposal.frame,
+                    })
+                : null
+            }
+            onMode={(next) => setProposalComparison({ id: proposal.id, mode: next })}
+            onDecide={(accept) =>
+              void store.aiReview?.send({ type: "decide", id: proposal.id, accept })
+            }
+          />
+        ) : null}
+        {sprite && activePinEditor?.kind === "add" ? (
+          <PinDialog
+            key="add-pin"
+            draft={{
+              region: activePinEditor.region,
+              frame: activePinEditor.frame,
+              width: sprite.width,
+              height: sprite.height,
+            }}
+            disabled={!editable}
+            onClose={() => setPinEditor(null)}
+            onAdd={(pin) => {
+              if (
+                viewCursor.current.spriteId !== sprite.id ||
+                viewCursor.current.frameIndex !== activePinEditor.frame
+              )
+                throw new Error("The sprite changed. Select the pin's region again.");
+              panelCommand(
+                {
+                  type: "AddCanvasPin",
+                  params: {
+                    spriteId: sprite.id,
+                    guideId: pinGuide?.id ?? generateId(),
+                    pin: {
+                      ...pin,
+                      id: generateId(),
+                      frame: activePinEditor.frame,
+                      resolved: false,
+                    },
+                  },
+                },
+                "Add canvas pin",
+                activePinEditor.revision,
+              );
+              setPinEditor(null);
+            }}
+          />
+        ) : sprite && activePinEditor?.kind === "manage" ? (
+          <PinDialog
+            key="manage-pins"
+            pins={pins}
+            selectedId={activePinEditor.selectedId}
+            disabled={!editable}
+            error={editError ?? document.error}
+            onClose={() => setPinEditor(null)}
+            onResolve={(pinId) =>
+              perform(() =>
+                panelCommand(
+                  { type: "ResolveCanvasPin", params: { spriteId: sprite.id, pinId } },
+                  "Resolve canvas pin",
+                  revision,
+                ),
+              )
+            }
+            onClear={() =>
+              perform(() =>
+                panelCommand(
+                  { type: "ClearCanvasPins", params: { spriteId: sprite.id } },
+                  "Clear canvas pins",
+                  revision,
+                ),
+              )
+            }
+          />
+        ) : null}
         {!sprite || rendered.error || onionImage.error ? (
           <div
             className="canvas-empty"

@@ -1,7 +1,7 @@
 import type { Sprite, Tag } from "@dottery/core";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
-import { layerRows } from "../panels/layers.js";
+import { isCelLayer, layerRows } from "../panels/layers.js";
 import {
   deleteCelAction,
   deleteFrameAction,
@@ -171,7 +171,7 @@ export function Timeline(props: TimelineProps) {
   const layer = sprite.layers.find((entry) => entry.id === layerId);
   const activeCel = cels.get(JSON.stringify([layerId, frameIndex]));
   const previousCel = cels.get(JSON.stringify([layerId, frameIndex - 1]));
-  const imageLayer = layer?.type === "image";
+  const imageLayer = isCelLayer(layer);
   const currentTag = sprite.tags.find((tag) => tag.name === editingTag);
   const selectedFrames = selected.filter((index) => index < sprite.frames.length);
   const firstSelected = Math.min(...selectedFrames);

@@ -406,3 +406,7 @@ Accepted on 2026-12-09 for E15. Canonical Markdown guides are packaged as discov
 ## D-079: Shared editor review and stop fences
 
 Accepted on 2026-12-09 for E16. The daemon owns review state, stage decisions and bounded named snapshots. Existing History owns each artwork mutation, including checkpoint reverts, snapshot restores, and variant promotion. Only the approved editor may decide, set scope, or resume AI. STOP moves the project epoch forward; staged or queued edits from a prior epoch cannot commit after Resume. Art batches remain atomic.
+
+## D-080: Guide pins and detached proposal review
+
+Accepted on 2026-12-09 for E17. Pins are integer frame annotations on a metadata-only guide layer, saved with the document and excluded from artwork output. Proposal previews are isolated from committed state, bounded to visible changes in one sprite frame, and tied to the base revision and STOP epoch. Only the approved editor can decide; acceptance enters shared History as one Undo.
