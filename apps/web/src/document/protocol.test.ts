@@ -101,6 +101,13 @@ describe("loopback browser boundary", () => {
     ).toThrow();
   });
 
+  test("AI review notifications invalidate only their project and carry no review data", () => {
+    const message = { type: "ai-review-changed", projectId: "one" };
+    expect(parseServerMessage(message)).toEqual(message);
+    expect(() => parseServerMessage({ ...message, revision: 1 })).toThrow();
+    expect(() => parseServerMessage({ ...message, projectId: " " })).toThrow();
+  });
+
   test("only selection controls can identify their confirmed artwork revision", () => {
     const selection = {
       type: "editor-control",

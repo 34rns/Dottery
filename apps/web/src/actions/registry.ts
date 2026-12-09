@@ -43,9 +43,15 @@ const mcp = {
   copy: ["clipboard_copy"],
   cut: ["clipboard_cut"],
   paste: ["clipboard_paste"],
+  aiRestoreSnapshot: ["restore_snapshot"],
 } as const;
 
 const browser = {
+  aiReview: "Open or refresh the browser's AI status panel.",
+  aiReviewSettings: "Set the user's AI mode, read-only setting, and scope locks.",
+  aiDecideCheckpoint: "Record the user's checkpoint decision.",
+  aiStop: "Immediately stop AI writes on the shared project.",
+  aiResume: "Resume AI writes after the user stops them.",
   menu: "Open a native menu or disclosure.",
   canvasFocus: "Move keyboard focus to the canvas workspace.",
   closeDialog: "Dismiss a native dialog or local draft.",
@@ -74,10 +80,17 @@ const browser = {
   sheetView: "Edit local sheet-slice or packing preview options.",
 } as const;
 
-export type UIActionId = keyof typeof mcp | keyof typeof browser | CommandType;
+const nonRawCommands = [
+  "Batch",
+  "RestoreProject",
+  "PromoteVariant",
+] as const satisfies readonly CommandType[];
+type RawUICommand = Exclude<CommandType, (typeof nonRawCommands)[number]>;
+
+export type UIActionId = keyof typeof mcp | keyof typeof browser | RawUICommand;
 export type ActionRegistration =
   | { kind: "mcp"; tools: readonly string[] }
-  | { kind: "command"; command: CommandType }
+  | { kind: "command"; command: RawUICommand }
   | { kind: "browser"; operation: string };
 
 export const uiActionRegistry = Object.fromEntries([
@@ -86,7 +99,7 @@ export const uiActionRegistry = Object.fromEntries([
     ([id, operation]) => [id, { kind: "browser", operation }] as const,
   ),
   ...Object.keys(registry)
-    .filter((command) => command !== "Batch")
+    .filter((command): command is RawUICommand => !nonRawCommands.some((id) => id === command))
     .map((command) => [command, { kind: "command", command }] as const),
 ]) as Readonly<Record<UIActionId, ActionRegistration>>;
 
@@ -144,9 +157,9 @@ export const shortcutIntents = {
   play: "timeline",
 } as const satisfies Record<ShortcutAction, UIActionId>;
 
-function registration(id: UIActionId): ActionRegistration {
+function registration(id: UIActionId | CommandType): ActionRegistration {
   if (!Object.hasOwn(uiActionRegistry, id)) throw new Error(`Unregistered editor action: ${id}`);
-  return uiActionRegistry[id];
+  return uiActionRegistry[id as UIActionId];
 }
 
 export function actionAttributes(id: UIActionId) {
@@ -156,7 +169,7 @@ export function actionAttributes(id: UIActionId) {
   };
 }
 
-export function runAction<Result>(id: UIActionId, operation: () => Result): Result {
+export function runAction<Result>(id: UIActionId | CommandType, operation: () => Result): Result {
   registration(id);
   return operation();
 }

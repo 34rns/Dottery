@@ -114,7 +114,7 @@ function captureCommandPosts() {
 }
 test("discovers strict tools, reports sprite structure and compact AI origin", async () => {
   const { tools } = await client.listTools();
-  expect(tools.length).toBe(122);
+  expect(tools.length).toBe(135);
   expect(tools.every((tool) => tool.inputSchema.additionalProperties === false)).toBe(true);
   const info = await call("get_sprite_info", scope);
   expect(info).toMatchObject({
@@ -195,6 +195,7 @@ test("forwards watch false only in the drawing alias envelope and retains one Un
   expect(posts).toEqual([
     {
       origin: "ai:test",
+      expectedAiEpoch: 0,
       label: "Draw line",
       expectedRevision: 0,
       watch: false,
@@ -470,8 +471,8 @@ test("counts watch in the staged 1 MiB envelope before changing the pending batc
   const posts = captureCommandPosts();
   await call("begin_batch", { project_id: "p", label: "Ink" });
   // This encoded buffer fits in the nested batch with less than one watch field to spare.
-  const width = 132;
-  const height = 1489;
+  const width = 148;
+  const height = 1328;
   const args = {
     project_id: "p",
     operations: [

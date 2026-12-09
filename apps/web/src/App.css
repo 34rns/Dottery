@@ -114,14 +114,14 @@ h4 {
   height: 100dvh;
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) var(--inspector-width, 256px);
-  grid-template-rows: 36px 36px minmax(0, 1fr) minmax(
+  grid-template-rows: var(--editor-menu-height, 36px) 36px minmax(0, 1fr) minmax(
       80px,
       min(var(--timeline-height, 250px), 48dvh)
     ) 26px;
 }
 .editor-shell[data-panels-hidden="true"] {
   grid-template-columns: 0 minmax(0, 1fr) 0;
-  grid-template-rows: 36px 36px minmax(0, 1fr) 0 26px;
+  grid-template-rows: var(--editor-menu-height, 36px) 36px minmax(0, 1fr) 0 26px;
 }
 .editor-shell[data-panels-hidden="true"] :is(.tool-rail, .view-inspector, .timeline-area) {
   display: none;
@@ -1248,7 +1248,7 @@ h4 {
 @media (max-width: 760px) {
   .editor-shell {
     grid-template-columns: 44px minmax(0, 1fr);
-    grid-template-rows: 36px 36px minmax(0, 1fr) minmax(
+    grid-template-rows: var(--editor-menu-height, 36px) 36px minmax(0, 1fr) minmax(
         80px,
         min(var(--timeline-height, 250px), 42dvh)
       ) 26px;
@@ -1279,7 +1279,7 @@ h4 {
     display: block;
     position: absolute;
     right: 0;
-    top: 72px;
+    top: calc(var(--editor-menu-height, 36px) + 36px);
     bottom: 26px;
     width: var(--inspector-width, 256px);
     max-width: calc(100% - 44px);

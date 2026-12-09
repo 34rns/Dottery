@@ -1,4 +1,5 @@
 import {
+  type AiReviewState,
   createCel,
   createLayer,
   createPalette,
@@ -204,6 +205,122 @@ function remotePatch(source: Project, color = 255, revision = 1) {
 }
 
 describe("daemon DocumentStore", () => {
+  test("coalesces AI review notifications and refreshes missed review changes on reconnect", async () => {
+    vi.useFakeTimers();
+    const initial = {
+      mode: "checkpoints",
+      stopped: false,
+      epoch: 0,
+      scope: { readOnly: false, protectedLayers: [], allowedLayers: null, region: null },
+      status: null,
+      plan: [],
+      layerNotes: [],
+      checkpoint: null,
+      snapshots: [],
+      variants: [],
+    } satisfies AiReviewState;
+    let reply: AiReviewState = initial;
+    let reviewReads = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.endsWith("/editor")) return Response.json({ sequence: 0, actions: [] });
+      expect(url).toBe("http://127.0.0.1:7433/api/projects/project/ai");
+      reviewReads++;
+      return Response.json(reply);
+    });
+    const { store, socket, source } = await remote("dottery-editor-v1");
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.aiReview?.getState().review).toEqual(initial);
+      expect(reviewReads).toBe(1);
+      reply = { ...initial, status: { text: "Blocking in", reason: "Check silhouette" } };
+      const changed = { type: "ai-review-changed", projectId: "project" };
+      socket.receive({ ...changed, projectId: "another-project" });
+      socket.receive({ ...changed, extra: true });
+      await vi.advanceTimersByTimeAsync(500);
+      expect(reviewReads).toBe(1);
+      for (let index = 0; index < 20; index++) socket.receive(changed);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(store.aiReview?.getState().review).toEqual(reply);
+      expect(reviewReads).toBe(2);
+      expect(store.getState()).toMatchObject({ status: "ready", revision: 0 });
+
+      socket.close();
+      reply = { ...reply, stopped: true, epoch: 1 };
+      await vi.advanceTimersByTimeAsync(250);
+      const reconnected = FakeWebSocket.instances.at(-1);
+      if (!reconnected || reconnected === socket) throw new Error("Missing reconnect socket");
+      reconnected.protocol = "dottery-editor-v1";
+      reconnected.open();
+      reconnected.receive(snapshotMessage(source));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.aiReview?.getState().review).toEqual(reply);
+      expect(reviewReads).toBe(3);
+    } finally {
+      store.close();
+    }
+  });
+
+  test("sends STOP on the dedicated route while both an artwork edit and a review edit are pending", async () => {
+    vi.useFakeTimers();
+    const review: AiReviewState = {
+      mode: "autopilot",
+      stopped: false,
+      epoch: 0,
+      scope: { readOnly: false, protectedLayers: [], allowedLayers: null, region: null },
+      status: null,
+      plan: [],
+      layerNotes: [],
+      checkpoint: null,
+      snapshots: [],
+      variants: [],
+    };
+    let finishConfigure: (response: Response) => void = () => {};
+    const configureResponse = new Promise<Response>((resolve) => {
+      finishConfigure = resolve;
+    });
+    const requests: { url: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (url.endsWith("/editor")) return Response.json({ sequence: 0, actions: [] });
+      if (init.method !== "POST") return Response.json(review);
+      const body = JSON.parse(String(init.body));
+      requests.push({ url, body });
+      if (url.endsWith("/ai")) return configureResponse;
+      if (url.endsWith("/ai/stop")) {
+        review.stopped = true;
+        return Response.json(review);
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    const { store } = await remote("dottery-editor-v1");
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      const api = store.aiReview;
+      if (!api) throw new Error("Missing AI review controls");
+      const configure = api.send({ type: "configure", mode: "checkpoints" });
+      store.execute(setPixel(255), "An unacknowledged user edit");
+      expect(store.getState().pending).toBe(true);
+      const stop = api.send({ type: "stop" });
+      expect(requests).toEqual([
+        {
+          url: "http://127.0.0.1:7433/api/projects/project/ai",
+          body: { type: "configure", mode: "checkpoints" },
+        },
+        { url: "http://127.0.0.1:7433/api/projects/project/ai/stop", body: {} },
+      ]);
+      await vi.advanceTimersByTimeAsync(500);
+      await stop;
+      expect(api.getState().review?.stopped).toBe(true);
+      expect(store.getState().pending).toBe(true);
+      review.mode = "checkpoints";
+      finishConfigure(Response.json(review));
+      await vi.advanceTimersByTimeAsync(500);
+      await configure;
+      expect(api.getState().review).toMatchObject({ mode: "checkpoints", stopped: true });
+    } finally {
+      store.close();
+    }
+  });
+
   test("hydrates editor actions, then applies live actions once without changing revision or Watch", async () => {
     const live = { type: "zoom", zoom: 12 };
     const hydrate = { type: "references", visible: false };
@@ -265,7 +382,11 @@ describe("daemon DocumentStore", () => {
       .mockImplementationOnce(() =>
         Promise.resolve(Response.json({ sequence: 2, actions: missed })),
       );
-    vi.stubGlobal("fetch", fetchEditor);
+    vi.stubGlobal("fetch", (url: string) =>
+      url.endsWith("/editor")
+        ? fetchEditor()
+        : Promise.resolve(new Response(null, { status: 404 })),
+    );
     const { store, source, socket } = await remote("dottery-editor-v1");
     try {
       const actions: unknown[] = [];

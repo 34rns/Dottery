@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assertReplacementLocks } from "../ai-variants.js";
 import { getLayerVersion, touchLayer } from "../compositor/versions.js";
 import { referenceAssetIdSchema } from "../model/reference.js";
 import {
@@ -31,6 +32,8 @@ export interface ValueChange {
   path: (string | number)[];
   before: JsonValue;
   after: JsonValue;
+  /** Only emitted for a daemon-authorized whole-checkpoint revert and its inverse. */
+  stageRevert?: "revert" | "undo";
 }
 export interface Patch {
   version: 1;
@@ -78,12 +81,24 @@ const valueChange = z.strictObject({
     .max(32),
   before: z.unknown(),
   after: z.unknown(),
+  stageRevert: z.enum(["revert", "undo"]).optional(),
 });
-const patchSchema = z.strictObject({
-  version: z.literal(1),
-  projectId: z.string().min(1).max(128),
-  changes: z.array(z.discriminatedUnion("kind", [pixelChange, valueChange])).max(65536),
-});
+const patchSchema = z
+  .strictObject({
+    version: z.literal(1),
+    projectId: z.string().min(1).max(128),
+    changes: z.array(z.discriminatedUnion("kind", [pixelChange, valueChange])).max(65536),
+  })
+  .refine(
+    ({ changes }) =>
+      changes.every(
+        (change) =>
+          change.kind !== "value" ||
+          !change.stageRevert ||
+          (changes.length === 1 && change.path.length === 0),
+      ),
+    "Checkpoint revert requires one exact root replacement",
+  );
 
 export function copyPatch(input: unknown): Patch {
   return patchSchema.parse(copyJson(input)) as Patch;
@@ -93,8 +108,11 @@ export function invertPatch(input: unknown): Patch {
   const patch = copyPatch(input);
   patch.changes.reverse();
   for (const change of patch.changes) {
-    if (change.kind === "value") [change.before, change.after] = [change.after, change.before];
-    else
+    if (change.kind === "value") {
+      [change.before, change.after] = [change.after, change.before];
+      if (change.stageRevert)
+        change.stageRevert = change.stageRevert === "revert" ? "undo" : "revert";
+    } else
       for (const pixel of change.pixels) [pixel.before, pixel.after] = [pixel.after, pixel.before];
   }
   return patch;
@@ -130,10 +148,26 @@ function spriteMetadataChanges(before: JsonValue, after: JsonValue): ValueChange
 }
 
 /** Structural commands/transactions retain only their net, canonical snapshot endpoints. */
-export function rootPatch(before: Project, after: Project): Patch {
+export function rootPatch(before: Project, after: Project, stageRevert = false): Patch {
   if (before.id !== after.id) throw new Error("Cannot patch different projects");
   const oldValue = copyJson(JSON.parse(serializeProject(before))) as Record<string, JsonValue>;
   const newValue = copyJson(JSON.parse(serializeProject(after))) as Record<string, JsonValue>;
+  if (stageRevert)
+    return {
+      version: 1,
+      projectId: before.id,
+      changes: equalJson(oldValue, newValue)
+        ? []
+        : [
+            {
+              kind: "value",
+              path: [],
+              before: oldValue,
+              after: newValue,
+              stageRevert: "revert",
+            },
+          ],
+    };
   const changes: ValueChange[] = [];
   const oldAssets = oldValue.assets as Record<string, JsonValue> | undefined;
   const newAssets = newValue.assets as Record<string, JsonValue> | undefined;
@@ -345,9 +379,17 @@ function checkStructuralLocks(before: Project, after: Project): void {
 }
 
 /** Stages all changes and final validation before mutating the caller's project. */
-export function applyPatch(project: Project, input: unknown): void {
+export function applyPatch(
+  project: Project,
+  input: unknown,
+  { allowStageRevert }: { allowStageRevert?: true } = {},
+): void {
   const patch = copyPatch(input);
   if (patch.projectId !== project.id) throw new Error("Patch project ID does not match");
+  const first = patch.changes[0];
+  const stageRevert = first?.kind === "value" ? first.stageRevert : undefined;
+  if (stageRevert && allowStageRevert !== true)
+    throw new Error("Checkpoint revert requires a trusted patch source");
   let working = projectSchema.parse(project);
   const structural = patch.changes.some((change) => change.kind === "value");
   if (structural) {
@@ -363,8 +405,16 @@ export function applyPatch(project: Project, input: unknown): void {
     working = deserializeProject(JSON.stringify(snapshot));
     if (working.id !== project.id)
       throw new Error("Structural patches cannot change project identity");
-    checkStructuralLocks(project, working);
-    checkStructuralLocks(working, project);
+    if (stageRevert) {
+      // Recheck protection from the exact pre-stage endpoint in both replay directions.
+      const baseline = stageRevert === "revert" ? working : project;
+      const staged = stageRevert === "revert" ? project : working;
+      assertReplacementLocks(baseline, staged);
+      checkStructuralLocks(baseline, staged);
+    } else {
+      checkStructuralLocks(project, working);
+      checkStructuralLocks(working, project);
+    }
     const adding = new Set<string>();
     const removing = new Set<string>();
     for (const key of optionalProjectMetadata) {

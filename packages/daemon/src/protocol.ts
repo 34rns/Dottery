@@ -79,6 +79,7 @@ export interface ErrorMessage {
 }
 
 export type ServerMessage =
+  | { type: "ai-review-changed"; projectId: string }
   | SnapshotMessage
   | PatchMessage
   | ResyncMessage

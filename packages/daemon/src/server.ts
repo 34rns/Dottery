@@ -6,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { URL } from "node:url";
 import { TextDecoder } from "node:util";
 import {
+  aiReviewActionSchema,
   createLayer,
   createSprite,
   DEFAULT_REFERENCE_ASSET_BYTES,
@@ -33,6 +34,7 @@ import {
 } from "@dottery/core/formats";
 import { type WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
+import { applyReviewAction } from "./ai-review-route.js";
 import {
   DEFAULT_HOST,
   DEFAULT_PORT,
@@ -77,9 +79,13 @@ const commandBody = z.strictObject({
   command: z.unknown(),
   label: z.string().min(1).max(256).optional(),
   expectedRevision: revisionSchema.optional(),
+  expectedAiEpoch: revisionSchema.optional(),
   watch: watchModeSchema.optional(),
 });
-const historyBody = z.strictObject({ origin: z.unknown() });
+const historyBody = z.strictObject({
+  origin: z.unknown(),
+  expectedAiEpoch: revisionSchema.optional(),
+});
 const editorBody = z.strictObject({
   action: editorActionSchema,
   expectedRevision: revisionSchema.optional(),
@@ -106,6 +112,7 @@ const exportBody = z.strictObject({
 const referenceTarget = {
   spriteId: refImageSchema.shape.id,
   expectedRevision: revisionSchema.optional(),
+  expectedAiEpoch: revisionSchema.optional(),
 };
 const referenceSettings = {
   name: refImageSchema.shape.name.optional(),
@@ -121,6 +128,7 @@ const uploadQuery = z.strictObject({
   ...referenceTarget,
   ...referenceSettings,
   expectedRevision: z.string().regex(/^\d+$/).transform(Number).pipe(revisionSchema).optional(),
+  expectedAiEpoch: z.string().regex(/^\d+$/).transform(Number).pipe(revisionSchema).optional(),
   mime: referenceMimeSchema.optional(),
 });
 const adoptInboxBody = z.strictObject({
@@ -197,6 +205,21 @@ function authorize(
   const origin = headerValue(request, "origin");
   if (origin !== undefined) return origins.includes(origin) ? undefined : 403;
   return bearer(request, token) ? undefined : 401;
+}
+
+function trustReviewOrigin(
+  session: ProjectSession,
+  origin: ReturnType<typeof parseOrigin>,
+  editor: boolean,
+  epoch?: number,
+) {
+  if (editor) return;
+  if (epoch !== undefined && epoch !== session.aiReview.epoch)
+    throw Object.assign(new Error("AI was stopped; discard the old edit"), { statusCode: 409 });
+  if (origin === "user" && session.aiReview.active)
+    throw Object.assign(new Error("User edits under AI review require an approved editor"), {
+      statusCode: 403,
+    });
 }
 
 function declaredBodyExceedsLimit(request: IncomingMessage, limit: number): boolean {
@@ -428,7 +451,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
 
   const sendSocket = (socket: WebSocket, message: ServerMessage): void => {
     if (socket.readyState !== socket.OPEN) return;
-    if (message.type === "editor-control" && socket.protocol !== EDITOR_SUBPROTOCOL) return;
+    if (
+      (message.type === "editor-control" || message.type === "ai-review-changed") &&
+      socket.protocol !== EDITOR_SUBPROTOCOL
+    )
+      return;
     if (!supportsWatch(socket)) {
       if (message.type === "watch-state") return;
       if ((message.type === "patch" || message.type === "resync") && message.watch !== undefined) {
@@ -450,13 +477,20 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
     }
   };
 
-  const result = (session: ProjectSession, operation: () => SessionResult): SessionResult => {
-    const output = operation();
-    if (output.message) broadcast(session, output.message);
+  const reviewChanged = (session: ProjectSession) =>
+    broadcast(session, { type: "ai-review-changed", projectId: session.projectId });
+  const publish = (session: ProjectSession, output: SessionResult) => {
+    if (output.message) {
+      broadcast(session, output.message);
+      if (session.aiReview.active || session.aiReview.state.checkpoint) reviewChanged(session);
+    }
     return output;
   };
+  const result = (session: ProjectSession, operation: () => SessionResult): SessionResult =>
+    publish(session, operation());
 
   const handleSessionMessage = async (client: Client, input: ClientMessage): Promise<void> => {
+    const epoch = client.session.aiReview.epoch;
     const revision = await enqueue(client.session, () => {
       if (client.socket.readyState !== client.socket.OPEN)
         throw new Error("Client disconnected before command execution");
@@ -472,13 +506,18 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
         broadcast(client.session, client.session.setAiPaused(input.paused));
         return client.session.revision;
       }
+      trustReviewOrigin(client.session, input.origin, client.canControlWatch, epoch);
       const operation =
         input.type === "command"
-          ? () => client.session.apply(input.command, input.origin, { label: input.label })
+          ? () =>
+              client.session.apply(input.command, input.origin, {
+                label: input.label,
+                expectedAiEpoch: epoch,
+              })
           : () =>
               input.type === "undo"
-                ? client.session.undo(input.origin)
-                : client.session.redo(input.origin);
+                ? client.session.undo(input.origin, epoch)
+                : client.session.redo(input.origin, epoch);
       return result(client.session, operation).revision;
     });
     if (
@@ -554,9 +593,12 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       // Reserve a project's queue position when headers arrive, before awaiting its body.
       const { pathname } = requestUrl;
       const route = pathname.match(
-        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|editor|vision\/snapshot|references\/(?:file|upload)|inbox\/adopt))?$/,
+        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|editor|ai(?:\/stop)?|vision\/snapshot|references\/(?:file|upload)|inbox\/adopt))?$/,
       );
       const action = route?.[2];
+      const reviewPath = action === "ai" || action === "ai/stop";
+      const editorClient =
+        browserOrigin !== undefined && headerValue(request, "authorization") === undefined;
       const isUpload = action === "references/upload";
       const isFile = action === "references/file";
       const upload = isUpload && request.method === "POST";
@@ -568,6 +610,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       }
       const allowsQuery =
         (visionSnapshot && request.method === "GET") ||
+        (action === "ai" && request.method === "GET") ||
         (isUpload && (request.method === "POST" || request.method === "OPTIONS"));
       if (requestUrl.search && !allowsQuery) {
         send(response, 400, { error: "Invalid request URL" });
@@ -585,13 +628,14 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       try {
         if (route?.[1]) {
           const projectId = decodeURIComponent(route[1]);
-          if (visionSnapshot) modelId.parse(projectId);
+          if (visionSnapshot || reviewPath) modelId.parse(projectId);
           queuedSession = projects.get(projectId);
         }
       } catch {
         send(response, 400, { error: "Invalid request URL" });
         return;
       }
+      const arrivalEpoch = queuedSession?.aiReview.epoch;
       if (upload) {
         if (!queuedSession) {
           sendErrorAndClose(response, 404, "Project does not exist");
@@ -671,6 +715,68 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             response.end();
             return;
           }
+          if (reviewPath && (request.method === "GET" || request.method === "POST")) {
+            const session = queuedSession;
+            if (!session)
+              throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
+            if (!editorClient && !bearer(request, token))
+              throw Object.assign(new Error("AI review requires local authorization"), {
+                statusCode: 403,
+              });
+            response.setHeader("cache-control", "no-store");
+            if (request.method === "GET" && action === "ai") {
+              const query = requestUrl.searchParams;
+              if (query.size === 0) {
+                const state = session.aiReview.state;
+                const ids = new Set(session.project.sprites.map(({ id }) => id));
+                send(response, 200, {
+                  ...state,
+                  variants: state.variants.filter(
+                    ({ id, sourceId }) => ids.has(id) && ids.has(sourceId),
+                  ),
+                });
+              } else if (query.size === 1 && query.get("epoch") === "1") {
+                send(response, 200, { epoch: session.aiReview.epoch });
+              } else {
+                if (query.size !== 1 || !query.has("checkpoint"))
+                  throw new Error("Invalid review query");
+                const reply = applyReviewAction(
+                  session,
+                  { type: "decision", id: modelId.parse(query.get("checkpoint")) },
+                  false,
+                  session.aiReview.epoch,
+                  () => {},
+                );
+                send(response, 200, reply);
+              }
+              return;
+            }
+            if (request.method !== "POST") {
+              send(response, 405, { error: "Method not allowed" });
+              return;
+            }
+            if (action === "ai/stop") z.strictObject({}).parse(await parsedBody());
+            const input =
+              action === "ai/stop"
+                ? { type: "stop" as const }
+                : aiReviewActionSchema.parse(await parsedBody());
+            if (
+              input.type !== "stop" &&
+              !editorClient &&
+              ["variant", "restore", "promote", "submit"].includes(input.type)
+            )
+              trustReviewOrigin(session, "ai:review", false, arrivalEpoch);
+            const reply = applyReviewAction(
+              session,
+              input,
+              editorClient,
+              arrivalEpoch ?? session.aiReview.epoch,
+              (output) => publish(session, output),
+            );
+            if (input.type !== "decision" && input.type !== "compare") reviewChanged(session);
+            send(response, 200, reply);
+            return;
+          }
           if (request.method === "GET" && pathname === "/api/inbox") {
             const items = await inbox
               ?.list()
@@ -742,6 +848,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             response.setHeader("cache-control", "no-store");
             if (editorPost) {
               const { action, expectedRevision } = editorBody.parse(await parsedBody());
+              trustReviewOrigin(session, "ai:editor", false, arrivalEpoch);
               const event = session.setEditorAction(action, expectedRevision);
               broadcast(session, event);
               send(response, 200, event);
@@ -760,7 +867,9 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             const origin = bearer(request, token)
               ? parseOrigin(headerValue(request, "x-dottery-origin") ?? "user")
               : "user";
-            session.checkEdit(origin, input.expectedRevision);
+            trustReviewOrigin(session, origin, editorClient, arrivalEpoch);
+            const expectedAiEpoch = input.expectedAiEpoch ?? arrivalEpoch;
+            session.checkEdit(origin, input.expectedRevision, expectedAiEpoch);
             const sprite = session.project.sprites.find(
               (candidate) => candidate.id === input.spriteId,
             );
@@ -803,6 +912,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             const { width, height } = decoded.image;
             const projectId = session.projectId;
             if (closing) throw new Error("Daemon is closing");
+            trustReviewOrigin(session, origin, editorClient, arrivalEpoch);
             if (input.kind === "inbox" && input.mode === "asSprite") {
               const imported = spriteFromImage(
                 decoded.image,
@@ -813,6 +923,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
                 session.apply({ type: "AddSprite", params: { sprite: imported } }, origin, {
                   label: "Adopt inbox sprite",
                   requireUndo: true,
+                  expectedAiEpoch,
                 }),
               );
               send(response, 200, { projectId, spriteId: imported.id, revision, width, height });
@@ -826,7 +937,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
               input.kind === "inbox" ? {} : input,
             );
             const { revision } = result(session, () =>
-              session.apply(command, origin, { label: "Add reference", requireUndo: true }),
+              session.apply(command, origin, {
+                label: "Add reference",
+                requireUndo: true,
+                expectedAiEpoch,
+              }),
             );
             send(response, 200, {
               projectId,
@@ -853,7 +968,10 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             const session = projects.get(id);
             if (!session)
               throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
-            send(response, 200, session.snapshot());
+            send(response, 200, {
+              ...session.snapshot(),
+              ...(session.aiReview.epoch ? { aiEpoch: session.aiReview.epoch } : {}),
+            });
             return;
           }
           const commandProject = sessionId(pathname, "/commands");
@@ -863,7 +981,13 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
               throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
             const parsed = commandBody.parse(await parsedBody());
             const origin = parseOrigin(parsed.origin);
-            const output = result(session, () => session.apply(parsed.command, origin, parsed));
+            trustReviewOrigin(session, origin, editorClient, arrivalEpoch);
+            const output = result(session, () =>
+              session.apply(parsed.command, origin, {
+                ...parsed,
+                expectedAiEpoch: parsed.expectedAiEpoch ?? arrivalEpoch,
+              }),
+            );
             send(response, 200, {
               revision: output.revision,
               history: output.history,
@@ -880,8 +1004,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
               throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
             const parsed = historyBody.parse(await parsedBody());
             const origin = parseOrigin(parsed.origin);
+            trustReviewOrigin(session, origin, editorClient, arrivalEpoch);
             const output = result(session, () =>
-              historyMatch[2] === "undo" ? session.undo(origin) : session.redo(origin),
+              historyMatch[2] === "undo"
+                ? session.undo(origin, parsed.expectedAiEpoch ?? arrivalEpoch)
+                : session.redo(origin, parsed.expectedAiEpoch ?? arrivalEpoch),
             );
             send(response, 200, {
               revision: output.revision,
@@ -962,7 +1089,8 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
           else send(response, status, { error: errorMessage(error) });
         }
       };
-      void (queuedSession ? enqueue(queuedSession, handle) : handle())
+      const priority = action === "ai/stop" || (action === "ai" && request.method === "GET");
+      void (queuedSession && !priority ? enqueue(queuedSession, handle) : handle())
         .catch((error: unknown) => {
           if (upload) sendErrorAndClose(response, 503, errorMessage(error));
           else send(response, 503, { error: errorMessage(error) });
@@ -1003,7 +1131,9 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
     }
     const target = session;
     // Only upgrades already approved by the editor's Origin allowlist may control Take over.
-    const canControlWatch = headerValue(request, "origin") !== undefined;
+    const canControlWatch =
+      headerValue(request, "origin") !== undefined &&
+      headerValue(request, "authorization") === undefined;
     void enqueue(target, () => {
       if (!socket.destroyed)
         wss.handleUpgrade(request, socket, head, (client) =>

@@ -1,4 +1,6 @@
 import {
+  type AiReviewState,
+  aiReviewStateSchema,
   deserializeProject,
   type EditorControlEvent,
   editorActionSchema,
@@ -17,6 +19,7 @@ export const MAX_TRANSPORT_BYTES = 128 * 1024 * 1024;
 export const MAX_COMMAND_BYTES = 1024 * 1024;
 export const DEFAULT_DAEMON_URL = "http://127.0.0.1:7433";
 const MAX_EDITOR_SNAPSHOT_BYTES = 2 * 1024 * 1024;
+const MAX_AI_REVIEW_BYTES = 2 * 1024 * 1024;
 
 type EditorSnapshot = { sequence: number; actions: EditorControlEvent[] };
 
@@ -162,54 +165,67 @@ function parseEditorEvent(input: unknown): EditorControlEvent {
   };
 }
 
-export async function readEditorSnapshot(
+export async function readBoundedJson(
   response: Response,
-  projectId: string,
-): Promise<EditorSnapshot> {
-  if (!response.body) throw new Error("Missing editor state.");
+  maxBytes: number,
+  description: string,
+): Promise<unknown> {
+  if (!response.body) throw new Error(`Missing ${description}.`);
   const reader = response.body.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0;
   let json = "";
   try {
-    if (!response.ok) throw new Error("The daemon editor state is unavailable.");
     for (;;) {
       const part = await reader.read();
       if (part.done) break;
       size += part.value.byteLength;
-      if (size > MAX_EDITOR_SNAPSHOT_BYTES)
-        throw new Error("The editor state exceeds its size limit.");
+      if (size > maxBytes) throw new Error(`The ${description} exceeds its size limit.`);
       json += decoder.decode(part.value, { stream: true });
     }
-    const { sequence: watermark, actions } = object(JSON.parse(json + decoder.decode()), [
-      "sequence",
-      "actions",
-    ]);
-    if (!Array.isArray(actions) || actions.length > 128)
-      throw new Error("Invalid editor state actions.");
-    const sequence = count(watermark);
-    let previous = 0;
-    return {
-      sequence,
-      actions: actions.map((input) => {
-        const event = parseEditorEvent(input);
-        if (
-          event.projectId !== projectId ||
-          event.sequence <= previous ||
-          event.sequence > sequence
-        )
-          throw new Error("Invalid editor state action sequence or project.");
-        previous = event.sequence;
-        return event;
-      }),
-    };
+    return JSON.parse(json + decoder.decode());
   } finally {
     await reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
 }
 
-export function parseServerMessage(input: unknown): ServerMessage | EditorControlEvent {
+export async function readEditorSnapshot(
+  response: Response,
+  projectId: string,
+): Promise<EditorSnapshot> {
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error("The daemon editor state is unavailable.");
+  }
+  const { sequence: watermark, actions } = object(
+    await readBoundedJson(response, MAX_EDITOR_SNAPSHOT_BYTES, "editor state"),
+    ["sequence", "actions"],
+  );
+  if (!Array.isArray(actions) || actions.length > 128)
+    throw new Error("Invalid editor state actions.");
+  const sequence = count(watermark);
+  let previous = 0;
+  return {
+    sequence,
+    actions: actions.map((input) => {
+      const event = parseEditorEvent(input);
+      if (event.projectId !== projectId || event.sequence <= previous || event.sequence > sequence)
+        throw new Error("Invalid editor state action sequence or project.");
+      previous = event.sequence;
+      return event;
+    }),
+  };
+}
+
+export async function readAiReview(response: Response): Promise<AiReviewState> {
+  const input = await readBoundedJson(response, MAX_AI_REVIEW_BYTES, "AI review state");
+  const result = aiReviewStateSchema.safeParse(input);
+  if (!result.success) throw new Error("The daemon returned invalid AI review state.");
+  return result.data;
+}
+
+export function parseServerMessage(input: unknown): ServerMessage {
   const type = (input as { type?: unknown } | null)?.type;
   if (type === "ack") {
     const value = object(input, ["type", "requestId", "revision"]);
@@ -230,6 +246,10 @@ export function parseServerMessage(input: unknown): ServerMessage | EditorContro
     return { type, projectId: boundedId(value.projectId), paused: boolean(value.paused) };
   }
   if (type === "editor-control") return parseEditorEvent(input);
+  if (type === "ai-review-changed") {
+    const value = object(input, ["type", "projectId"]);
+    return { type, projectId: boundedId(value.projectId) };
+  }
   if (type !== "snapshot" && type !== "patch" && type !== "resync")
     throw new Error("Unknown server message.");
   const value = object(

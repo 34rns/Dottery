@@ -6,6 +6,13 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E16 shared AI review and scope locks
+
+- Added the chat-free AI Status panel, checkpoint decisions, named snapshot previews and independent variants, plus 13 MCP tools. Daemon review state protects exact scoped pixels and fences queued/detached edits on STOP. Restore and promotion enter shared History as undoable commands.
+- Focused SDK and browser scenarios exercised checkpoint decisions, exact restores, stale Resume, stop during a detached batch, scope and reachable STOP with panels hidden. Inspected desktop and 375px Chromium captures.
+- Review repairs fence edits waiting in the MCP dispatcher, restrict snapshot restore and promotion to explicit review routes, support exact checkpoint reversion of stage-added locks, and allow scoped paint on sparse frames. The reviewed build passed 2,896 coverage tests, all 151 Chromium cases, 135 exact MCP schemas, and the offline installed SDK smoke. The final preview refinement uses the painted frame for checkpoint thumbnails.
+- Final: 2,897 coverage tests in 149 files (97.95% core lines), lint (459 files), typecheck, `pnpm pack:local` (five builds), and `node scripts/check-mcp-contract.mjs` (135 contracts) passed. `pnpm --filter @dottery/web exec playwright test e2e/ai-review.spec.ts e2e/live-sync.spec.ts --workers=2` passed all 11 targeted cases. `node scripts/check-headless.mjs` passed from a fresh offline Windows install, including named snapshot discovery. Other browser engines were not run; the Vite chunk warning persists. E17 awaits advancement.
+
 ## 2026-12-09: E15 art process library and style presets
 
 - Added eight original guides under `docs/art-knowledge/`, validated presets in `packages/core/src/style-presets.ts`, and five staged MCP prompts in `packages/mcp/src/art-process.ts`. Packaged the discoverable guide resources and updated the playbook. Review clarified preset ID reuse, attaching the approved style to a winning concept, transition-tile checks, and short overlapping animation strips.

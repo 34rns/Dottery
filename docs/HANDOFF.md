@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E15 verified locally; E16 awaits advancement
+description: E16 verified locally; E17 awaits advancement
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -48,7 +48,12 @@ E14 is reviewed and verified locally: deterministic art critique across all ten 
 
 E15 is reviewed and verified: eight original MCP art guides, six validated StyleBible JSON templates, and five staged prompts (13 total). Review clarified shared style IDs, winner style attachment, transition-tile joins, and oversized filmstrips. The final `pnpm test --maxWorkers=4` passed 2,849 tests in 144 files. Lint, typecheck, `pnpm pack:local`, and all 122 existing tool schemas passed. A fresh offline Windows install verified the eight guides byte-for-byte, all six presets, and 13-prompt discovery. No browser suite was rerun; the installed Watch smoke passed. No model-driven art run was performed.
 
-Extension commits remain local on `dottery-extension`. E16 awaits the user's next instruction.
+E16 is reviewed and verified: read-only AI status, checklist and layer notes; checkpoint decisions with before/after images; named snapshot history, independent variants and promotion; and editor-controlled scope and priority STOP. Review fixes fence queued and detached edits, protect scope including linked placements, allow narrowly scoped sparse cel creation, and undo exact stage-added locks without overwriting user edits. Review history and controls are daemon-session state; variant artwork is native document data.
+
+- Final `pnpm test:coverage --maxWorkers=4`: 2,897 passing tests in 149 files, 97.95% core lines. `pnpm lint` (459 files), `pnpm typecheck`, `pnpm pack:local` (five builds), and `node scripts/check-mcp-contract.mjs` (135 exact schemas and examples) passed. E15's 122 tool schemas are unchanged.
+- All 151 Chromium cases passed before the painted-frame thumbnail refinement; the final build passed all 11 AI review and live-sync cases. `node scripts/check-headless.mjs` passed on a fresh offline Windows install, including the installed named snapshot tools. Desktop and 375px screenshots were inspected. Other browser engines were not run; the existing Vite chunk warning persists.
+
+Extension commits stay local on `dottery-extension`. E17 awaits the user's next instruction.
 
 ## Published product baseline
 

@@ -1,3 +1,4 @@
+import { prepareProjectReplacement } from "../ai-variants.js";
 import { applyImportSpriteSheet } from "../formats/slice.js";
 import { cloneProject } from "../model/clone.js";
 import { MAX_DIMENSION, type PixelBuffer, type Project, projectSchema } from "../model/schemas.js";
@@ -30,6 +31,8 @@ import {
   type CommandData,
   type CommandType,
   decodeBuffer,
+  isProjectReplacement,
+  isStageRevert,
   type LeafCommandData,
   parseCommand,
   type StructureCommandData,
@@ -61,6 +64,7 @@ function isStructural(data: CommandData): boolean {
         data.type === "SetTilemap" ||
         data.type === "SetTile" ||
         data.type === "StampTiles" ||
+        isProjectReplacement(data) ||
         isStructuralColorCommand(data) ||
         isStructureCommand(data);
 }
@@ -113,7 +117,7 @@ export function prepareCommand(
   data: CommandData,
 ): { working: Project; patch: Patch } {
   const structural = isStructural(data);
-  const working = structural ? cloneProject(project) : projectSchema.parse(project);
+  let working = structural ? cloneProject(project) : projectSchema.parse(project);
   const copied = new Set<PixelBuffer["data"]>();
   const touched = new Map<string, { target: CelTarget; indices: Set<number> }>();
   const bulk = data.type === "Batch" && data.params.bulk === true;
@@ -131,6 +135,16 @@ export function prepareCommand(
   const run = (command: CommandData): void => {
     if (command.type === "Batch") {
       for (const child of command.params.commands) run(child);
+      return;
+    }
+    if (isProjectReplacement(command)) {
+      if (isStageRevert(command) && command !== data)
+        throw new Error("Checkpoint revert must be a standalone History command");
+      working = prepareProjectReplacement(
+        data.type === "Batch" ? project : working,
+        working,
+        command,
+      );
       return;
     }
     if (command.type === "ImportSpriteSheet") {
@@ -271,7 +285,7 @@ export function prepareCommand(
   run(data);
   projectSchema.parse(working);
   if (structural) {
-    const patch = rootPatch(project, working);
+    const patch = rootPatch(project, working, isStageRevert(data));
     return { working, patch };
   }
   const patch: Patch = { version: 1, projectId: project.id, changes: [] };
@@ -298,7 +312,15 @@ export function prepareCommand(
   return { working, patch: copyPatch(patch) };
 }
 
+function containsProjectReplacement(data: CommandData): boolean {
+  return data.type === "Batch"
+    ? data.params.commands.some(containsProjectReplacement)
+    : isProjectReplacement(data);
+}
+
 function applyCommand(project: Project, data: CommandData): Patch {
+  if (containsProjectReplacement(data))
+    throw new Error("Project replacement commands require History with Undo");
   const { working, patch } = prepareCommand(project, data);
   if (patch.changes.length) {
     if (patch.changes.some((change) => change.kind === "value")) applyPatch(project, patch);
@@ -327,6 +349,8 @@ export function deserializeCommand(json: string): Command {
 }
 
 export const registry: Readonly<Record<CommandType, (params: unknown) => Command>> = Object.freeze({
+  RestoreProject: (params: unknown) => createCommand({ type: "RestoreProject", params }),
+  PromoteVariant: (params: unknown) => createCommand({ type: "PromoteVariant", params }),
   SetArtBrief: (params: unknown) => createCommand({ type: "SetArtBrief", params }),
   SetStyleBible: (params: unknown) => createCommand({ type: "SetStyleBible", params }),
   SetTilemap: (params: unknown) => createCommand({ type: "SetTilemap", params }),

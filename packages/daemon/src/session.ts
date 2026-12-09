@@ -1,10 +1,12 @@
 import {
+  assertAiScope,
   cloneProject,
   deserializeProject,
   type EditorAction,
   type EditorControlEvent,
   type PixelBuffer,
   type Project,
+  reviewOnlyCommands,
   serializeProject,
 } from "@dottery/core";
 import {
@@ -15,6 +17,7 @@ import {
   type Patch,
 } from "@dottery/core/commands";
 import { encodeNative } from "@dottery/core/formats";
+import { AiReview } from "./ai-review-state.js";
 import { MAX_OUTGOING_PATCH_BYTES, MAX_SNAPSHOT_BYTES } from "./config.js";
 import type {
   EditorControlState,
@@ -52,6 +55,8 @@ type ApplyOptions = {
   label?: string;
   requireUndo?: boolean;
   expectedRevision?: number;
+  expectedAiEpoch?: number;
+  trustedReview?: true;
   watch?: WatchMode;
 };
 
@@ -65,10 +70,17 @@ const MAX_WATCH_POINTS = 1024;
 const MAX_EDITOR_NAVIGATION = 32;
 const MISSING_TIMELINE_TAG = "Editor timeline tag does not exist";
 
+function hasReviewCommand(command: CommandData): boolean {
+  return command.type === "Batch"
+    ? command.params.commands.some(hasReviewCommand)
+    : reviewOnlyCommands.some((type) => command.type === type);
+}
+
 export class ProjectSession {
   readonly projectId: string;
   #path?: string;
   readonly history: History;
+  readonly aiReview = new AiReview();
   #project: Project;
   #revision = 0;
   #changes: ChangeSummary[] = [];
@@ -196,7 +208,15 @@ export class ProjectSession {
     return event;
   }
 
-  checkEdit(origin: Origin, expectedRevision?: number): void {
+  checkEdit(origin: Origin, expectedRevision?: number, expectedAiEpoch?: number): void {
+    if (origin !== "user") {
+      if (expectedAiEpoch !== undefined && expectedAiEpoch !== this.aiReview.epoch)
+        throw Object.assign(
+          new Error("AI was stopped; discard the old edit and inspect the current project"),
+          { statusCode: 409 },
+        );
+      this.aiReview.assertWrite();
+    }
     if (this.#aiPaused && origin !== "user")
       throw Object.assign(new Error("AI edits are paused; resume AI in Watch mode to continue"), {
         statusCode: 409,
@@ -209,9 +229,21 @@ export class ProjectSession {
   }
 
   apply(input: unknown, origin: Origin, options: ApplyOptions = {}): SessionResult {
-    const { label, requireUndo, expectedRevision, watch = "auto" } = options;
-    this.checkEdit(origin, expectedRevision);
+    const {
+      label,
+      requireUndo,
+      expectedRevision,
+      expectedAiEpoch,
+      trustedReview,
+      watch = "auto",
+    } = options;
+    this.checkEdit(origin, expectedRevision, expectedAiEpoch);
     const command = createCommand(input);
+    if (!trustedReview && hasReviewCommand(command))
+      throw Object.assign(
+        new Error("Use the named review actions for snapshot restore or variant promotion"),
+        { statusCode: 403 },
+      );
     const stagedProject = cloneProject(this.#project);
     const stagedHistory = new History(stagedProject);
     const stagedPatch = stagedHistory.execute(command, {
@@ -219,25 +251,57 @@ export class ProjectSession {
     });
     let watchAction: WatchAction | undefined;
     if (stagedPatch.changes.length > 0) {
+      if (origin !== "user") {
+        try {
+          assertAiScope(this.#project, stagedPatch, this.aiReview.state.scope, stagedProject);
+        } catch (cause) {
+          throw Object.assign(
+            new Error(cause instanceof Error ? cause.message : "Edit is outside the AI scope"),
+            { statusCode: 409 },
+          );
+        }
+      }
       if (requireUndo && stagedHistory.undoCount === 0)
         throw new RangeError(
           "This import exceeds the Undo history limit. Use a smaller image or project.",
         );
       createSnapshotMessage(stagedProject, this.projectId, this.#revision + 1, stagedHistory);
       if (origin !== "user") watchAction = identifyWatchAction(this.#project, command);
+      if (origin !== "user") {
+        const painted = stagedPatch.changes.find((change) => change.kind === "pixels");
+        this.aiReview.beforeAi(this.#project, painted?.target);
+      }
     }
     const patch = this.history.execute(command, { ...(label === undefined ? {} : { label }) });
     return this.finish(patch, origin, watch, label ?? command.type, watchAction);
   }
 
-  undo(origin: Origin): SessionResult {
-    this.checkEdit(origin);
+  undo(origin: Origin, epoch?: number): SessionResult {
+    this.checkEdit(origin, undefined, epoch);
+    if (this.history.undoCount) this.beforeHistory(origin);
     return this.finish(this.history.undo(), origin, "auto", "Undo");
   }
 
-  redo(origin: Origin): SessionResult {
-    this.checkEdit(origin);
+  redo(origin: Origin, epoch?: number): SessionResult {
+    this.checkEdit(origin, undefined, epoch);
+    if (this.history.redoCount) this.beforeHistory(origin);
     return this.finish(this.history.redo(), origin, "auto", "Redo");
+  }
+
+  private beforeHistory(origin: Origin): void {
+    if (origin === "user") return;
+    const scope = this.aiReview.state.scope;
+    if (
+      scope.readOnly ||
+      scope.protectedLayers.length ||
+      scope.allowedLayers !== null ||
+      scope.region
+    )
+      throw Object.assign(
+        new Error("AI history edits are unavailable while a scope is restricted"),
+        { statusCode: 409 },
+      );
+    this.aiReview.beforeAi(this.#project);
   }
 
   private finish(
@@ -258,6 +322,8 @@ export class ProjectSession {
       };
     }
     this.#revision++;
+    if (origin === "user") this.aiReview.afterUser();
+    else this.aiReview.afterAi(this.#project, this.#revision, label);
     const change = summarizePatch(this.#project, actual, this.#revision, origin);
     // A structural patch can replace a cel while leaving its address and dimensions intact.
     if (change.structural) this.#editorSelection = undefined;
@@ -278,7 +344,10 @@ export class ProjectSession {
           }
         : {}),
     };
-    const resync = !fitsPatchMessage(actual, envelope);
+    // Review-authorized lock reversal is never sent as a raw patch to browser replay clients.
+    const resync =
+      actual.changes.some((change) => change.kind === "value" && change.stageRevert) ||
+      !fitsPatchMessage(actual, envelope);
     return {
       revision: this.#revision,
       history,

@@ -329,6 +329,9 @@ describe("commands and deterministic sparse patches", () => {
         "LockReference",
         "ReorderReferences",
         "ReplaceReferenceAsset",
+        // Project replacement commands have their own fixtures in ai-variants.test.ts.
+        "RestoreProject",
+        "PromoteVariant",
       ].sort(),
     );
     for (const input of inputs) {

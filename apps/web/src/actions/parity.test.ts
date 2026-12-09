@@ -53,11 +53,24 @@ test("every remappable shortcut reaches a registered action, and dispatch reject
   expect(() => runAction("missing" as UIActionId, () => null)).toThrow(/unregistered/i);
 });
 
+test("AI review commands are not registered as generic editor actions", () => {
+  for (const id of ["RestoreProject", "PromoteVariant"] as const) {
+    expect(uiActionRegistry).not.toHaveProperty(id);
+    expect(() => runAction(id, () => null)).toThrow(`Unregistered editor action: ${id}`);
+  }
+  expect(uiActionRegistry.aiRestoreSnapshot).toEqual({ kind: "mcp", tools: ["restore_snapshot"] });
+});
+
 test("browser-only controls require an explicit parity exception", () => {
   const browserOnly = Object.entries(uiActionRegistry).filter(
     ([, action]) => action.kind === "browser",
   );
   expect(browserOnly.map(([id]) => id).sort()).toEqual([
+    "aiDecideCheckpoint",
+    "aiResume",
+    "aiReview",
+    "aiReviewSettings",
+    "aiStop",
     "cancelFloating",
     "canvasFocus",
     "closeDialog",

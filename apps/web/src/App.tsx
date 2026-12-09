@@ -66,6 +66,7 @@ import { NewSpriteDialog } from "./files/NewSpriteDialog.js";
 import { Icon } from "./Icon.js";
 import { IntegerField } from "./IntegerField.js";
 import { SpriteSheetImport } from "./import/SpriteSheetImport.js";
+import { AiReviewControls } from "./panels/AiReviewPanel.js";
 import { ColorPanel, PalettePanel } from "./panels/ColorPalettePanels.js";
 import { paletteHasIndexedUsers, plainRgba, recentColors } from "./panels/color-palette.js";
 import { LayersPanel } from "./panels/LayersPanel.js";
@@ -2209,6 +2210,19 @@ export function App({
         >
           <Icon name="settings" />
         </button>
+        {store.aiReview ? (
+          <AiReviewControls
+            key={project.id}
+            connection={store.aiReview}
+            sprite={sprite}
+            sprites={project.sprites}
+            editable={editable}
+            onStop={watch.skip}
+            onViewVariant={(spriteId) =>
+              applyEditorAction({ type: "timeline", operation: "scrub", spriteId, frameIndex: 0 })
+            }
+          />
+        ) : null}
       </header>
 
       <div className="document-bar">

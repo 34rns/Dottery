@@ -1,5 +1,16 @@
 export const version = "0.0.0";
 
+export {
+  type AiReviewAction,
+  type AiReviewState,
+  type AiScope,
+  aiReviewActionSchema,
+  aiReviewStateSchema,
+  reviewOnlyCommands,
+} from "./ai-review.js";
+export { assertAiScope } from "./ai-scope.js";
+export { buildVariant } from "./ai-variants.js";
+
 export { composeWithReferences } from "./compositor/index.js";
 export {
   type EditorAction,

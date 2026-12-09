@@ -402,3 +402,7 @@ Accepted on 2026-12-09 for E14. Scene context, declared style rules, and reprodu
 ## D-078: Read-only art knowledge, preset templates, and process prompts
 
 Accepted on 2026-12-09 for E15. Canonical Markdown guides are packaged as discoverable MCP resources. Preset JSON includes a validated StyleBible and separate guidance for technical limits that require manual checks. Prompts return staged instructions with quality gates; edits still use existing tools and shared History. Concept exploration uses ordinary sprites with independent IDs.
+
+## D-079: Shared editor review and stop fences
+
+Accepted on 2026-12-09 for E16. The daemon owns review state, stage decisions and bounded named snapshots. Existing History owns each artwork mutation, including checkpoint reverts, snapshot restores, and variant promotion. Only the approved editor may decide, set scope, or resume AI. STOP moves the project epoch forward; staged or queued edits from a prior epoch cannot commit after Resume. Art batches remain atomic.

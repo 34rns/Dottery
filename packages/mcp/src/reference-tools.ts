@@ -289,6 +289,7 @@ export function registerReferenceTools(server: McpServer, context: Context) {
         placement: args.placement,
         fit: args.fit,
         expectedRevision: current.revision,
+        expectedAiEpoch: current.aiEpoch ?? 0,
       };
       const route = `${projectPath(args.project_id)}/references`;
       let response: unknown;
@@ -305,6 +306,7 @@ export function registerReferenceTools(server: McpServer, context: Context) {
           placement: fields.placement,
           fit: fields.fit,
           expectedRevision: String(fields.expectedRevision),
+          expectedAiEpoch: String(fields.expectedAiEpoch),
           mime: args.source.mime,
         });
         if (fields.name !== undefined) query.set("name", fields.name);
@@ -609,6 +611,7 @@ export function registerReferenceTools(server: McpServer, context: Context) {
             itemId: args.item_id,
             mode: args.mode,
             expectedRevision: current.revision,
+            expectedAiEpoch: current.aiEpoch ?? 0,
           },
           MAX_INTAKE_RESULT_BYTES,
           origin,

@@ -1,4 +1,10 @@
-import { blendModeSchema, editorActionSchema, MAX_DIMENSION, rgbaSchema } from "@dottery/core";
+import {
+  blendModeSchema,
+  editorActionSchema,
+  MAX_DIMENSION,
+  reviewOnlyCommands,
+  rgbaSchema,
+} from "@dottery/core";
 import { registry } from "@dottery/core/commands";
 import { MAX_COORDINATE } from "@dottery/core/raster";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
@@ -339,7 +345,9 @@ export function registerEditorViews({ register, client, view, result, toolNames 
         changed: false,
         wire_version: 1,
         tools: toolNames().map((name) => ({ name, version: 1 })),
-        core_commands: Object.keys(registry).sort(),
+        core_commands: Object.keys(registry)
+          .filter((type) => !reviewOnlyCommands.some((internal) => internal === type))
+          .sort(),
         limits: {
           max_canvas_side: MAX_DIMENSION,
           max_batch_operations: 10000,

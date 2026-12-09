@@ -13,7 +13,7 @@ import {
   rootPatch,
 } from "./patch.js";
 import { commandData, prepareCommand } from "./registry.js";
-import type { CommandData } from "./schemas.js";
+import { type CommandData, isProjectReplacement, isStageRevert } from "./schemas.js";
 import { resolveTarget, targetKey } from "./target.js";
 
 const nonnegative = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -49,6 +49,7 @@ function requiresUndo(command: CommandData): boolean {
   return (
     command.type === "SetArtBrief" ||
     command.type === "SetStyleBible" ||
+    isProjectReplacement(command) ||
     (command.type === "ImportSpriteSheet" && command.params.requireUndo === true)
   );
 }
@@ -148,6 +149,9 @@ export class History {
   execute(input: unknown, options: ExecuteOptions = {}): Patch {
     const settings = executeOptionsSchema.parse(copyJson(options));
     const data = commandData(input);
+    const stageRevert = isStageRevert(data);
+    if (stageRevert && this.#pending)
+      throw new Error("Checkpoint revert must be a standalone History command");
     const { working: staged, patch } = prepareCommand(this.#project, data);
     const structural =
       this.#pending?.structural === true || patch.changes.some((change) => change.kind === "value");
@@ -190,7 +194,8 @@ export class History {
       this.#pending.requireUndo ||= requiresUndo(data);
     } else {
       const retained = this.#retain(patch, settings.label ?? data.type, stroke, requiresUndo(data));
-      if (patch.changes.some((change) => change.kind === "value")) applyPatch(this.#project, patch);
+      if (patch.changes.some((change) => change.kind === "value"))
+        applyPatch(this.#project, patch, stageRevert ? { allowStageRevert: true } : undefined);
       else commitPixels(this.#project, patch, staged);
       this.#undo = retained.undo;
       this.#redo = [];
@@ -207,7 +212,7 @@ export class History {
       return undefined;
     }
     const inverse = invertPatch(expandPatch(entry.patch));
-    applyPatch(this.#project, inverse);
+    applyPatch(this.#project, inverse, { allowStageRevert: true });
     this.#undo.pop();
     this.#redo.push(entry);
     this.#mergeOpen = false;
@@ -222,7 +227,7 @@ export class History {
       return undefined;
     }
     const patch = expandPatch(entry.patch);
-    applyPatch(this.#project, patch);
+    applyPatch(this.#project, patch, { allowStageRevert: true });
     this.#redo.pop();
     this.#undo.push(entry);
     this.#mergeOpen = false;

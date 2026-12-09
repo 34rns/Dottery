@@ -12,6 +12,7 @@ import {
   type PixelBuffer,
   type Project,
   type RGBA,
+  reviewOnlyCommands,
   type Sprite,
   serializeProject,
 } from "@dottery/core";
@@ -50,6 +51,7 @@ import {
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { registerAiReviewTools } from "./ai-review-tools.js";
 import { registerArtDirection } from "./art-direction.js";
 import { type DaemonClient, MAX_COMMAND_BYTES } from "./daemon-client.js";
 import { registerEditorEdits } from "./editor-edits.js";
@@ -102,6 +104,7 @@ const historySchema = z.object({
   redoLabel: z.string().optional(),
 });
 const snapshotSchema = z.object({
+  aiEpoch: index.optional(),
   projectId: id,
   revision: index,
   snapshot: z.string(),
@@ -184,7 +187,7 @@ function mergeWatch(previous?: WatchMode, next?: WatchMode): WatchMode | undefin
 }
 
 const projectPath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}`;
-export type View = { project: Project; revision: number; pending: boolean };
+export type View = { project: Project; revision: number; pending: boolean; aiEpoch?: number };
 export type Edit = {
   command: CommandData;
   details?: Record<string, unknown>;
@@ -423,6 +426,7 @@ export function registerTools(
   let tail: Promise<unknown> = Promise.resolve();
   // The serialized handler owns this preference until its async work finishes.
   let callWatch: WatchMode | undefined;
+  let callAiEpoch: number | undefined;
   const result = (
     data: Record<string, unknown>,
     extra: CallToolResult["content"] = [],
@@ -444,6 +448,7 @@ export function registerTools(
     return {
       project: deserializeProject(value.snapshot),
       revision: value.revision,
+      aiEpoch: callAiEpoch ?? value.aiEpoch ?? 0,
       pending: false,
     };
   };
@@ -452,11 +457,13 @@ export function registerTools(
     label: string,
     expectedRevision: number,
     watch?: WatchMode,
+    expectedAiEpoch = 0,
   ) => ({
     origin,
     command,
     label,
     expectedRevision,
+    expectedAiEpoch,
     ...(watch === undefined ? {} : { watch }),
   });
   const checkCommandBytes = (body: ReturnType<typeof commandBody>, pending = false): void => {
@@ -485,7 +492,13 @@ export function registerTools(
     const commands = batch ? [...batch.commands, command] : [command];
     const watch = batch ? mergeWatch(batch.watch, callWatch) : callWatch;
     const combined = batch ? stagedBatchCommand(commands, batch.raw || raw !== undefined) : command;
-    const body = commandBody(combined, batch?.label ?? label, current.revision, watch);
+    const body = commandBody(
+      combined,
+      batch?.label ?? label,
+      current.revision,
+      watch,
+      current.aiEpoch,
+    );
     checkCommandBytes(body, batch !== undefined);
     if (raw?.dry_run) {
       const summary = previewRawChange(current.project, command, body.label);
@@ -566,8 +579,32 @@ export function registerTools(
         },
       },
       async (args: Record<string, unknown>) => {
+        // Read the server epoch at ingress, independently of older operations in this MCP queue.
+        const projectId = args.project_id;
+        const fence =
+          !readOnly &&
+          toolName !== "create_project" &&
+          typeof projectId === "string" &&
+          projectId.length > 0 &&
+          projectId.length <= 128
+            ? client
+                .json(`${projectPath(projectId)}/ai?epoch=1`)
+                .then((data) => ({ epoch: z.object({ epoch: index }).parse(data).epoch }))
+                .catch((error: unknown) => ({ error }))
+            : undefined;
         const run = async (): Promise<CallToolResult> => {
           try {
+            const receipt = await fence;
+            if (receipt && "error" in receipt) {
+              if (toolName === "end_batch" && batch?.projectId !== projectId)
+                throw new Error("No batch is open for this project");
+              if (batch && batch.projectId !== projectId)
+                throw new Error(
+                  "A batch is open for another project; end_batch for that project first",
+                );
+              throw receipt.error;
+            }
+            callAiEpoch = receipt?.epoch;
             if (!supportsWatch) return await handler(schema.parse(args));
             const { watch, ...toolArgs } = args;
             callWatch = watchSchema.parse(watch);
@@ -587,6 +624,7 @@ export function registerTools(
             return compactToolError(origin, message);
           } finally {
             callWatch = undefined;
+            callAiEpoch = undefined;
           }
         };
         const pending = tail.then(run);
@@ -1120,7 +1158,10 @@ export function registerTools(
       async (args) => {
         if (batch) throw new Error("End the batch before changing shared history");
         const output = mutationSchema.parse(
-          await client.json(`${projectPath(args.project_id)}/${operation}`, { origin }),
+          await client.json(`${projectPath(args.project_id)}/${operation}`, {
+            origin,
+            expectedAiEpoch: callAiEpoch,
+          }),
         );
         return result({
           project_id: args.project_id,
@@ -1177,6 +1218,7 @@ export function registerTools(
         pending.label,
         pending.revision,
         callWatch ?? pending.watch,
+        pending.view.aiEpoch,
       );
       checkCommandBytes(body);
       const summary = pending.raw
@@ -1192,10 +1234,9 @@ export function registerTools(
       });
     },
   );
-  const commandTypes = Object.keys(registry).filter((type) => type !== "Batch") as [
-    string,
-    ...string[],
-  ];
+  const commandTypes = Object.keys(registry).filter(
+    (type) => type !== "Batch" && !reviewOnlyCommands.some((internal) => internal === type),
+  ) as [string, ...string[]];
   register(
     "apply_operations",
     "Apply up to 10,000 public core leaf command descriptors in one Undo, within the 1 MiB command limit. Use core camelCase params; nested Batch is excluded. dry_run: true returns the predicted change without queuing or committing it.",
@@ -1519,6 +1560,15 @@ export function registerTools(
     true,
   );
   registerArtDirection({ register, view, edit, result });
+  registerAiReviewTools({
+    register,
+    client,
+    result,
+    epoch: () => callAiEpoch,
+    requireNoBatch() {
+      if (batch) throw new Error("Finish the current batch before changing review history");
+    },
+  });
   registerQualityTools({ register, view, edit, result });
   registerPerceptionTools({ register, client, view, readBuffer: visionBuffer, result });
   registerHelperTools({ register, view, edit, result, pixelColor });

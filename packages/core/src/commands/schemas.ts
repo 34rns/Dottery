@@ -127,6 +127,16 @@ const shapeParams = z.strictObject({
   options: shape.optional(),
 });
 export const paramSchemas = {
+  RestoreProject: z.strictObject({
+    snapshot: z.string().min(1),
+    stageRevert: z.literal(true).optional(),
+  }),
+  PromoteVariant: z
+    .strictObject({ sourceId: idSchema, variantId: idSchema })
+    .refine(
+      ({ sourceId, variantId }) => sourceId !== variantId,
+      "Source and variant IDs must be distinct",
+    ),
   SetTilemap: z.strictObject({ spriteId: idSchema, map: serializedTilemapSchema }),
   StampTiles: z.strictObject({
     spriteId: idSchema,
@@ -262,8 +272,13 @@ export type DrawingCommandData = Exclude<
   | StructuralColorCommandData
   | PixelColorCommandData
   | ImportSpriteSheetCommandData
+  | ProjectReplacementCommandData
   | { type: "Transform" | "SetPixelsRaw" }
   | TilemapCommandData
+>;
+export type ProjectReplacementCommandData = Extract<
+  LeafCommandData,
+  { type: "RestoreProject" | "PromoteVariant" }
 >;
 export type TilemapCommandData = Extract<
   LeafCommandData,
@@ -275,6 +290,15 @@ export type CommandData =
   | LeafCommandData
   | { type: "Batch"; params: { commands: CommandData[]; requireUndo?: true; bulk?: true } };
 export type CommandType = CommandData["type"];
+
+export function isProjectReplacement(data: CommandData): data is ProjectReplacementCommandData {
+  return data.type === "RestoreProject" || data.type === "PromoteVariant";
+}
+
+export function isStageRevert(data: CommandData): boolean {
+  return data.type === "RestoreProject" && data.params.stageRevert === true;
+}
+
 const envelope = z.strictObject({ type: z.string(), params: z.unknown() });
 const batchParams = z.strictObject({
   commands: z.array(z.unknown()).max(MAX_COMMANDS),

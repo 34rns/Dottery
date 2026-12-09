@@ -75,6 +75,8 @@ In `dottery_render_filmstrip`, use `onion` to compare spacing, `motion_path` wit
 
 ## Verification before reporting done
 
+- For live review, keep the editor informed with `dottery_set_status` and the plan tools. Submit a checkpoint after a stage, then read or wait for its decision. Continue after approval or a skipped checkpoint; for Needs changes, get the revision request in the user's AI app. Respect STOP and the editor's scope. After a stop, re-read the project and rebuild any uncommitted work before submitting it again.
+
 - **Quality gate:** Before presenting final artwork, run `dottery_critique_sprite` on the intended sprite and frames. Inspect high-severity findings and correct confirmed problems, then run it again. Stop when there are no high-severity findings or after five passes. Report remaining findings, rules that were not evaluated, and intentional exceptions honestly. The scores measure pixel patterns and declared rules; use your own and the user's judgment for taste.
 - Use a cel-local critique (`scope.layer`) to obtain `safe_repairs`. Verify the coordinates and apply only confirmed repairs through `dottery_auto_fix`, using the revision returned by the critique. Reinspect on a stale revision. Uncertain contour, shading, palette, reference or pose findings are prompts to look closer, not permission to rewrite pixels.
 

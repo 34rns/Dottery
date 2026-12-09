@@ -8,6 +8,8 @@ updated: 2026-12-09
 
 ## Extension checks
 
+E16: `packages/core/src/ai-{scope,variants}.test.ts` covers exact placements, locks, independent byte ownership and undoable restoration. `packages/daemon/src/ai-review*.test.ts` and `packages/mcp/src/ai-review-tools.test.ts` exercise simulated reviews, stale Resume, scope and staged batch STOP, snapshots, and variants. `apps/web/e2e/ai-review.spec.ts` verifies live review controls, preview loading, and reachable STOP at narrow widths.
+
 E15: `packages/core/src/style-presets.test.ts` validates preset templates, and the MCP prompt suites verify stage guidance, exact discoverable resources and preset attachment through shared history. `node scripts/check-headless.mjs` verifies the installed launcher's guides byte-for-byte, preset schemas and prompt inventory.
 
 E14: `packages/core/src/quality*.test.ts` covers clean and intentionally flawed raster, palette and animation fixtures, style/reference aggregation, conservative repair detection, and protection of placed tile edges. `packages/mcp/src/quality-tools.test.ts` verifies read-only critique, exact cel coordinates, atomic rejection, one-step Undo, and staged/stale-revision rejection against a real daemon.

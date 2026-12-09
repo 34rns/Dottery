@@ -205,6 +205,20 @@ try {
         console.log(
           "Installed art library: eight exact guides, six valid presets, and 13 prompts.",
         );
+        const saved = await client.callTool({
+          name: "dottery_save_snapshot",
+          arguments: { project_id: initial.id, name: "Verified red pixels" },
+        });
+        assert.notEqual(saved.isError, true, JSON.stringify(saved.content));
+        assert.equal(saved.structuredContent.revision, 1);
+        const listed = await client.callTool({
+          name: "dottery_list_snapshots",
+          arguments: { project_id: initial.id },
+        });
+        assert.notEqual(listed.isError, true, JSON.stringify(listed.content));
+        assert.equal(listed.structuredContent.snapshots[0].id, saved.structuredContent.snapshot.id);
+        assert.equal(listed.structuredContent.snapshots[0].revision, 1);
+        console.log("Installed AI review: named snapshot saved and listed at revision one.");
       }
       const exported = await client.callTool({
         name: "dottery_export_png",

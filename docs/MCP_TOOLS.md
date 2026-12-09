@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-The MCP server exposes 122 tools and 13 prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
+The MCP server exposes 135 tools and 13 prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
 
 ## README: build and connect
 
@@ -263,6 +263,19 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 | `dottery_color_report` | P,S; `layer?`, `frame?`, `region?` | `{"project_id":"p","sprite_id":"s","layer":"ink","frame":0}` | Exact color counts with a ramp swatch PNG and near-duplicate candidates. An image layer can report native palette indices. |
 | `dottery_critique_sprite` | P; `scope:{sprite_id,layer?,frames?,reference_id?}`, `rubric?` | `{"project_id":"p","scope":{"sprite_id":"s","frames":[0]},"rubric":{"categories":["readability","palette","style"],"colorLimit":8}}` | Coordinate findings with severities, scores, and suggested inspection calls. Explicit image-layer reads can suggest exact repairs. Read only. |
 | `dottery_auto_fix` | P; `scope:{sprite_id,layer,frames?}`, `expected_revision`, `issues:[{kind,frame,x,y}]` | `{"project_id":"p","scope":{"sprite_id":"s","layer":"ink"},"expected_revision":0,"issues":[{"kind":"orphan","frame":0,"x":0,"y":0}]}` | Revalidates explicit `orphan`, `duplicate_color` or `jaggy` candidates at the stated revision. Applies all in one Undo or rejects the request without changes. |
+| `dottery_set_status` | P; `text`, `reason?` | `{"project_id":"p","text":"Blocking the silhouette","reason":"Check the pose at native size first"}` | Read-only editor status and rationale. |
+| `dottery_set_plan` | P; `steps:[{id,title,state}]` | `{"project_id":"p","steps":[{"id":"pose","title":"Verify the silhouette","state":"active"}]}` | Replaces the checklist. Step states are `pending`, `active`, or `done`. |
+| `dottery_update_plan_step` | P; `step_id,state` | `{"project_id":"p","step_id":"pose","state":"done"}` | Changes an existing step. |
+| `dottery_note_layer` | P,L; `note` | `{"project_id":"p","layer":"ink","note":"Outline and interior accents"}` | Shows a description for a layer; empty note removes it. |
+| `dottery_submit_checkpoint` | P; `stage,summary` | `{"project_id":"p","stage":"Silhouette","summary":"The leading hand clears the torso."}` | Submits a stage for editing review or labels the pending step in Step-by-step mode. |
+| `dottery_get_checkpoint_decision` | P; `checkpoint_id` | `{"project_id":"p","checkpoint_id":"review1"}` | Reads the exact checkpoint outcome. |
+| `dottery_wait_for_checkpoint` | P; `checkpoint_id,timeout_ms?` | `{"project_id":"p","checkpoint_id":"review1","timeout_ms":5000}` | Waits up to 10 seconds; `timed_out` signals that it is still pending. |
+| `dottery_save_snapshot` | P; `name` | `{"project_id":"p","name":"Before highlights"}` | Captures committed artwork in named, bounded review history. |
+| `dottery_list_snapshots` | P | `{"project_id":"p"}` | Lists snapshot metadata and available variant associations. |
+| `dottery_restore_snapshot` | P; `snapshot_id` | `{"project_id":"p","snapshot_id":"baseline"}` | Restores through shared Undo and honors editor locks. |
+| `dottery_create_variant` | P,S; `name` | `{"project_id":"p","sprite_id":"s","name":"A – broad shoulders"}` | Creates an independent sprite copy and returns its ID. |
+| `dottery_compare_variants` | P; `variant_ids,frame?=0` | `{"project_id":"p","variant_ids":["a","b"],"frame":0}` | Returns one integer-scale PNG of two or three variants. |
+| `dottery_promote_variant` | P; `variant_id` | `{"project_id":"p","variant_id":"a"}` | Copies the selected variant into its source sprite in one Undo while keeping the variant. |
 
 `ExportOptions` is strict with optional `scale:integer1..2048`, `frames:integer>=0[]` (1..512), `layerIds:ID[]` (0..4096), `tag:name`, `trim:boolean`, `padding:integer0..4096`, `extrusion:integer0..4096`. Defaults: scale1, all frames or tag cycle, visible layers, no trim/padding/extrusion. Frames/tag are mutually exclusive. Animated sprites therefore need `frames:[F]` for PNG.
 
@@ -275,6 +288,12 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 `StyleBible` requires `id`, `name`, and a palette of 1–256 unique RGBA values. Optional fields are `ramps` (ordered dark to light, using palette colors once each), `outlineRule`, `outlineColors` (required for `colored`), `lightDirection`, `shadingLevels` (maximum distinct used colors in a ramp per frame), `maxClustersPer100Pixels`, and `clusterRules:{minPixels?,connectivity?:4/8}`. Lighting and shading rules require declared ramps. Lighting compares adjacent colors in the same ramp. Palette and cluster checks use exact visible RGBA. The report excludes hidden layers, guides and references. It counts every matching violation and returns up to 128 locations. `unevaluated` explains where a selected rule lacks a usable sample. Set `rule` to `palette`, `outline`, `lightDirection`, `shadingLevels`, `clusterSize`, or `detailDensity` to focus on one rule. Check at most 256 frames and 4,194,304 source pixels at a time; aggregate compositing and indexed scanning have separate work caps. Use `frame` for larger animations.
 
 ## Exact vision coordinates and limits
+
+### E16 live review
+
+Status, plan, notes, checkpoint decisions, named snapshots and variant associations belong to the running daemon session. Sprite copies are ordinary document sprites and survive a native save. Restore and promotion are shared, undoable operations. Browser controls are the authority for review decisions, STOP, mode, and scope. The default is Autopilot with unrestricted AI editing. Checkpoints pauses after a submission; Step-by-step pauses after each committed AI edit. Revert is available only while the exact stage is current and no user edits would be overwritten. Needs changes leaves the current art available; discuss the requested changes in the AI app.
+
+Scope regions are in integer sprite coordinates. Layer and region restrictions apply to actual changed pixels (including linked placements), and may reject structural or history operations when they cannot be confined. STOP fences outstanding edits and detached MCP batches. An already committed atomic edit remains intact and undoable. Resuming AI never replays a stopped batch.
 
 ### E14 art quality
 

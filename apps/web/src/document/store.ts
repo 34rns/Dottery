@@ -12,6 +12,7 @@ import {
   serializeCommand,
 } from "@dottery/core/commands";
 import type { HistoryState, Origin, WatchHint } from "@dottery/daemon/protocol";
+import { type AiReviewConnection, createAiReviewConnection } from "./ai-review.js";
 import { createInboxConnection, type InboxConnection } from "./inbox.js";
 import {
   boundedId,
@@ -43,6 +44,7 @@ export interface DocumentState {
 }
 
 export interface DocumentStore {
+  aiReview?: AiReviewConnection;
   inbox?: InboxConnection;
   setAiPaused?(paused: boolean): void;
   getState(): DocumentState;
@@ -157,6 +159,7 @@ export async function connectDaemonStoreWithSignal(
 ): Promise<DocumentStore> {
   const base = daemonBaseUrl(baseUrl);
   boundedId(projectId);
+  const aiReview = createAiReviewConnection(base, projectId);
   const events = subscriptions();
   type EditorInput = Pick<EditorControlEvent, "action" | "documentRevision">;
   type EditorListener = (action: EditorAction, documentRevision?: number) => void;
@@ -276,6 +279,7 @@ export async function connectDaemonStoreWithSignal(
     if (closed) return;
     clearDeadline();
     discardEditorSelections();
+    aiReview.disconnect();
     const uncertain = pending !== undefined || adopting;
     pending = undefined;
     resyncWatch = undefined;
@@ -346,7 +350,7 @@ export async function connectDaemonStoreWithSignal(
     };
     current.onmessage = (event) => {
       if (closed || socket !== current) return;
-      let editorMessage = false;
+      let messageType: unknown;
       try {
         if (
           typeof event.data !== "string" ||
@@ -355,8 +359,12 @@ export async function connectDaemonStoreWithSignal(
         )
           throw new Error("Invalid daemon message size.");
         const input: unknown = JSON.parse(event.data);
-        editorMessage = (input as { type?: unknown } | null)?.type === "editor-control";
-        if (editorMessage && current.protocol !== editorSocketProtocol) return;
+        messageType = (input as { type?: unknown } | null)?.type;
+        if (
+          (messageType === "editor-control" || messageType === "ai-review-changed") &&
+          current.protocol !== editorSocketProtocol
+        )
+          return;
         const message = parseServerMessage(input);
         if (message.type === "error") {
           if (!state) {
@@ -395,6 +403,10 @@ export async function connectDaemonStoreWithSignal(
           }
           return;
         }
+        if (message.type === "ai-review-changed") {
+          if (message.projectId === projectId) aiReview.invalidate();
+          return;
+        }
         if (message.projectId !== projectId) throw new Error("Daemon project ID does not match.");
         if (message.type === "watch-state") {
           if (state?.watchSupported && !awaitingSnapshot) update({ aiPaused: message.paused });
@@ -429,7 +441,9 @@ export async function connectDaemonStoreWithSignal(
               30_000,
             );
           events.emit();
-          if (current.protocol === editorSocketProtocol) synchronizeEditor(current);
+          const supportsEditor = current.protocol === editorSocketProtocol;
+          if (supportsEditor) synchronizeEditor(current);
+          aiReview.connect(supportsEditor);
           resolveInitial(store);
           return;
         }
@@ -456,9 +470,10 @@ export async function connectDaemonStoreWithSignal(
           error: null,
         });
       } catch (cause) {
-        if (editorMessage) {
+        if (messageType === "editor-control") {
           if (state && !awaitingSnapshot && !editorRequest) synchronizeEditor(current);
-        } else resync(`Could not synchronize the shared project. ${errorMessage(cause)}`);
+        } else if (messageType !== "ai-review-changed")
+          resync(`Could not synchronize the shared project. ${errorMessage(cause)}`);
       }
     };
   }
@@ -499,6 +514,7 @@ export async function connectDaemonStoreWithSignal(
   }
   const inbox = createInboxConnection(base, projectId);
   const store: DocumentStore = {
+    aiReview: aiReview.connection,
     setAiPaused: (paused) => {
       if (!state?.watchSupported) throw new Error("The daemon does not support Watch controls.");
       send({ type: "watch-control", paused });
@@ -551,6 +567,7 @@ export async function connectDaemonStoreWithSignal(
       clearTimeout(timer);
       clearDeadline();
       cancelEditorSync();
+      aiReview.disconnect();
       pending = undefined;
       signal?.removeEventListener("abort", cancel);
       const current = socket;
