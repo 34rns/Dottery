@@ -33,6 +33,7 @@ export {
   refImageSchema,
 } from "./model/reference.js";
 export type {
+  ArtBrief,
   BlendMode,
   Cel,
   CelLink,
@@ -47,11 +48,13 @@ export type {
   RGBA,
   RgbaBuffer,
   Sprite,
+  StyleBible,
   Tag,
   Tilemap,
   TileRef,
 } from "./model/schemas.js";
 export {
+  artBriefSchema,
   blendModeSchema,
   celLinkSchema,
   celSchema,
@@ -69,6 +72,7 @@ export {
   rgbaSchema,
   SCHEMA_VERSION,
   spriteSchema,
+  styleBibleSchema,
   tagSchema,
   tilemapSchema,
   tileRefSchema,
@@ -98,3 +102,10 @@ export {
   referenceGridSuggestion,
 } from "./references/index.js";
 export { prepareReferenceSheet } from "./references/sheet.js";
+export {
+  checkStyle,
+  type StyleReport,
+  type StyleRule,
+  type StyleViolation,
+  styleRuleIds,
+} from "./style.js";

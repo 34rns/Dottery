@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E10 and E11 verified locally; E12 awaits advancement
+description: E12 verified locally; E13 authorized next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -26,14 +26,16 @@ E9 Beginner mode is reviewed and verified: 2,496 tests in 121 files (98.34% core
 
 E10 `a01575c` is reviewed and verified: 2,564 tests in 124 files (98.29% core lines), 145 Chromium cases, lint/typecheck/five builds, and all 74 MCP schemas. Real browser checks covered editable Walk/FPS/Undo, exact Phaser atlas downloads and ordered reference-frame imports. Engine sidecars and supported import instructions are in [[SHEET_MAKER]]; destination engine imports were not run.
 
-E11 is reviewed and verified locally: 107 MCP tools, a single UI action registry, separate negotiated editor controls, one-Undo batches up to 10,000 leaves with dry runs, and lossless raw pixel runs. Review repairs fence stale selections, bound bulk raster work, avoid misleading staged revision predictions, and align sparse targets, onion ranges and guide offsets with the browser. [[CAPABILITY_MATRIX]] describes the browser-local presentation exceptions.
+E11 `5a90076` is reviewed and verified locally: 107 MCP tools, a single UI action registry, separate negotiated editor controls, one-Undo batches up to 10,000 leaves with dry runs, and lossless raw pixel runs. Review repairs fence stale selections, bound bulk raster work, avoid misleading staged revision predictions, and align sparse targets, onion ranges and guide offsets with the browser. [[CAPABILITY_MATRIX]] describes the browser-local presentation exceptions.
 
 - `pnpm lint` (404 files), `pnpm typecheck`, and `pnpm test:coverage --maxWorkers=4` (2,630 tests in 128 files; 98.07% core lines) passed.
 - `pnpm pack:local` built all five workspaces. `node scripts/check-mcp-contract.mjs --write` and `node scripts/check-mcp-contract.mjs` verified all 107 live schemas and examples. All 74 E10 tool names remain; only `dottery_apply_operations` changed its existing schema.
 - `pnpm --filter @dottery/web exec playwright test` passed all 146 Chromium cases. The compiled stdio bridge drove the browser without an artwork revision or Undo entry. A fresh offline Windows install of the tarball passed `node scripts/check-headless.mjs`, including byte-exact headless/Watch PNG, sheet and GIF exports, typed scripts, and reference/Inbox intake.
 - The existing Vite main-chunk size warning persists. Other browser engines and destination-engine imports were not run.
 
-The extension commits are local to `dottery-extension`. E12 (Art brief and style bible) is the next unchecked prompt and awaits the user's next instruction. Start with the session-start protocol and [[EXTENSION_PROMPT_PACK]] E12 when authorized.
+E12 is reviewed and verified locally: one saved project brief, reusable styles attached by ID, and exact style reports. Independent review led to guarded brief updates, Undo retention, rule-specific reports and work limits, and draft preservation. Final: `pnpm lint` (412 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,671 tests in 131 files; 98.05% core lines), `pnpm pack:local` (five builds), `node scripts/check-mcp-contract.mjs` (112 exact live schemas and examples), and all 149 Chromium cases passed. The 375px Brief panel was visually inspected; other browser engines were not run. The Vite main-chunk warning remains.
+
+The extension commits are local to `dottery-extension`. The user requested E12 and E13 in order. Begin [[EXTENSION_PROMPT_PACK]] E13 (AI perception upgrade) now that E12 is verified. E14 awaits the user's next instruction.
 
 ## Published product baseline
 

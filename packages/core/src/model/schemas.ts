@@ -27,6 +27,98 @@ export const paletteSchema = z.strictObject({
 });
 export type Palette = z.infer<typeof paletteSchema>;
 
+const artText = z.string().trim().min(1).max(256);
+const artNote = z.string().trim().min(1).max(2048);
+const outlineRule = z.enum(["none", "black", "colored", "selective"]);
+const lightDirection = z.enum([
+  "top",
+  "top-right",
+  "right",
+  "bottom-right",
+  "bottom",
+  "bottom-left",
+  "left",
+  "top-left",
+]);
+const shadingLevels = positive.max(32);
+export const artBriefSchema = z.strictObject({
+  subject: artText.optional(),
+  purpose: z.enum(["game-character", "tile", "icon", "ui", "vfx"]).optional(),
+  canvasSize: z.strictObject({ width: dimensionSchema, height: dimensionSchema }).optional(),
+  colorLimit: positive.max(256).optional(),
+  stylePreset: artText.optional(),
+  lightDirection: lightDirection.optional(),
+  mood: artText.optional(),
+  outlineRule: outlineRule.optional(),
+  shadingLevels: shadingLevels.optional(),
+  ditheringAllowed: z.boolean().optional(),
+  cameraAngle: z.enum(["side", "three-quarter", "top-down", "isometric"]).optional(),
+  animationNeeds: artNote.optional(),
+  doNotes: artNote.optional(),
+  dontNotes: artNote.optional(),
+});
+export type ArtBrief = z.infer<typeof artBriefSchema>;
+
+function colorKey({ r, g, b, a }: RGBA) {
+  return ((r * 256 + g) * 256 + b) * 256 + a;
+}
+
+export const styleBibleSchema = z
+  .strictObject({
+    id: idSchema,
+    name: nameSchema,
+    palette: z.array(rgbaSchema).min(1).max(256),
+    ramps: z.array(z.array(rgbaSchema).min(2).max(32)).max(32).optional(),
+    outlineRule: outlineRule.optional(),
+    outlineColors: z.array(rgbaSchema).min(1).max(32).optional(),
+    lightDirection: lightDirection.optional(),
+    shadingLevels: shadingLevels.optional(),
+    maxClustersPer100Pixels: positive.max(100).optional(),
+    clusterRules: z
+      .strictObject({
+        minPixels: positive.max(64).optional(),
+        connectivity: z.literal([4, 8]).optional(),
+      })
+      .optional(),
+  })
+  .superRefine((style, ctx) => {
+    const palette = new Set(style.palette.map(colorKey));
+    if (palette.size !== style.palette.length)
+      issue(ctx, ["palette"], "Style palette colors must be unique");
+    if (style.outlineRule === "colored" && !style.outlineColors)
+      issue(ctx, ["outlineColors"], "A colored outline requires at least one outline color");
+    if (
+      (style.lightDirection !== undefined || style.shadingLevels !== undefined) &&
+      !style.ramps?.length
+    )
+      issue(ctx, ["ramps"], "Lighting and shading rules require at least one color ramp");
+    for (const [index, color] of (style.outlineColors ?? []).entries())
+      if (!color.a || !palette.has(colorKey(color)))
+        issue(
+          ctx,
+          ["outlineColors", index],
+          "Outline colors must be visible colors from the style palette",
+        );
+
+    const used = new Set<number>();
+    for (const [rampIndex, ramp] of (style.ramps ?? []).entries()) {
+      let previousValue = -1;
+      for (const [index, color] of ramp.entries()) {
+        const path = ["ramps", rampIndex, index];
+        const key = colorKey(color);
+        // Rec. 709 weights in integer units; the common divisor does not change ordering.
+        const value = color.r * 2126 + color.g * 7152 + color.b * 722;
+        if (!color.a || !palette.has(key))
+          issue(ctx, path, "Ramp colors must be visible colors from the style palette");
+        if (used.has(key)) issue(ctx, path, "A color may appear in only one ramp position");
+        if (value <= previousValue) issue(ctx, path, "Ramp colors must go from dark to light");
+        used.add(key);
+        previousValue = value;
+      }
+    }
+  });
+export type StyleBible = z.infer<typeof styleBibleSchema>;
+
 export const rgbaBufferSchema = z
   .strictObject({
     colorMode: z.literal("rgba"),
@@ -211,6 +303,7 @@ export const spriteBaseSchema = z.strictObject({
   frames: z.array(frameSchema).min(1),
   tags: z.array(tagSchema),
   paletteId: idSchema,
+  styleBibleId: idSchema.optional(),
   pixelAspect: z.strictObject({ x: positive, y: positive }),
   gridSettings: z.strictObject({
     w: dimensionSchema,
@@ -344,6 +437,11 @@ export const spriteSchema = spriteShape
     return sprite;
   });
 
+export const artDirectionFields = {
+  artBrief: artBriefSchema.optional(),
+  styleBibles: z.array(styleBibleSchema).min(1).max(32).optional(),
+} as const;
+
 export const projectBaseSchema = z.strictObject({
   schemaVersion: z.literal(SCHEMA_VERSION),
   id: idSchema,
@@ -351,6 +449,7 @@ export const projectBaseSchema = z.strictObject({
   palettes: z.array(paletteSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+  ...artDirectionFields,
 });
 export const projectSchema = projectBaseSchema
   .extend({
@@ -371,10 +470,17 @@ export const projectSchema = projectBaseSchema
     };
     for (const [index, palette] of project.palettes.entries())
       unique(palette.id, ["palettes", index, "id"]);
+    const styleIds = new Set<string>();
+    for (const [index, bible] of (project.styleBibles ?? []).entries()) {
+      unique(bible.id, ["styleBibles", index, "id"]);
+      styleIds.add(bible.id);
+    }
     const palettes = new Map(project.palettes.map((palette) => [palette.id, palette]));
     const ownedData: ByteRanges = new Map();
     for (const [index, sprite] of project.sprites.entries()) {
       unique(sprite.id, ["sprites", index, "id"]);
+      if (sprite.styleBibleId !== undefined && !styleIds.has(sprite.styleBibleId))
+        issue(ctx, ["sprites", index, "styleBibleId"], "Sprite style bible does not exist");
       for (const [layerIndex, layer] of sprite.layers.entries())
         unique(layer.id, ["sprites", index, "layers", layerIndex, "id"]);
       for (const [referenceIndex, reference] of (sprite.references ?? []).entries()) {

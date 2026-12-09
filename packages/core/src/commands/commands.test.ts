@@ -113,6 +113,14 @@ describe("commands and deterministic sparse patches", () => {
 
   test("all registry factories produce JSON-replayable commands", () => {
     const inputs = [
+      { type: "SetArtBrief", params: { brief: { subject: "River courier" } } },
+      {
+        type: "SetStyleBible",
+        params: {
+          bible: { id: "river", name: "River", palette: [{ r: 1, g: 4, b: 7, a: 255 }] },
+          spriteIds: ["sprite"],
+        },
+      },
       pixels(),
       {
         type: "SetPixelsRaw",

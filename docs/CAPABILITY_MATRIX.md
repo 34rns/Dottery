@@ -10,7 +10,7 @@ Dottery has no chat box. Connect your AI app to the local MCP server. `dottery_g
 
 **Named** uses a dedicated MCP tool; the table omits the `dottery_` prefix. **Raw** uses an explicit leaf descriptor with `dottery_apply_operations`. **View** targets a connected editor without changing the artwork revision. **File transfer** passes equivalent content through MCP instead of a browser file chooser or download prompt.
 
-The central registry is `apps/web/src/actions/registry.ts`. It covers 217 actionable buttons and menu controls and all 51 remappable shortcuts. `apps/web/src/actions/parity.test.ts` checks the named actions against live SDK discovery and the raw actions against the advertised leaf descriptors. It lists 25 browser-local action IDs explicitly.
+The central registry is `apps/web/src/actions/registry.ts`. It covers 219 actionable buttons and menu controls and all 51 remappable shortcuts. `apps/web/src/actions/parity.test.ts` checks the named actions against live SDK discovery and the raw actions against the advertised leaf descriptors. It lists 25 browser-local action IDs explicitly.
 
 | Editor control | MCP or core path | Mode and scope |
 | --- | --- | --- |
@@ -37,6 +37,7 @@ The central registry is `apps/web/src/actions/registry.ts`. It covers 217 action
 | Tilemap view, stamp, set tile pixels, palette/tile settings and export | `get_tilemaps`, `set_tile`, `stamp_tiles`, `export_tilemap`; raw `SetTilemap`, `StampTiles`, `SetTile` | Named / Raw. Shared tile definitions and exact placement. |
 | PNG, APNG, GIF and image-sequence export; Sprite Sheet Maker row/grid/packed, scale and padding, per-tag engine presets | `export_png`, `export_apng`, `export_gif`, `export_image_sequence`, `export_spritesheet`, `create_spritesheet_from_tags`, `export_sheet_maker` | Named / File transfer. Downloads are returned as MCP content. |
 | Undo, Redo, named groups, Stage and inspect | `undo`, `redo`, `begin_batch`, `end_batch`, `apply_operations`, `get_changes_since` | Named. Existing confirmed history semantics. |
+| Brief panel; reusable style definitions and coordinate checks | `get_art_brief`, `set_art_brief`, `get_style_bible`, `set_style_bible`, `check_style`; raw `SetArtBrief`, `SetStyleBible` | Named / Raw. One brief per project; one style definition can be attached to multiple sprites. |
 | Theme, text size, reduced motion, tool/selection and reference view preferences | `get_editor_settings`, `set_editor_settings`, `set_active_tool`, `set_tool_options`, `show_references`, `set_onion_skin` | View. Credential-free settings subset only. |
 | Remapped keyboard shortcuts, welcome/tour and local help, native clipboard permissions, browser recovery, UI layout | Existing registered editor actions and equivalent named/raw workflows above | Presentation and browser-local controls keep their own lifecycle. MCP does not change the browser's shortcut bindings, request operating-system permissions or read IndexedDB recovery records. |
 

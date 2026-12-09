@@ -327,6 +327,8 @@ export function deserializeCommand(json: string): Command {
 }
 
 export const registry: Readonly<Record<CommandType, (params: unknown) => Command>> = Object.freeze({
+  SetArtBrief: (params: unknown) => createCommand({ type: "SetArtBrief", params }),
+  SetStyleBible: (params: unknown) => createCommand({ type: "SetStyleBible", params }),
   SetTilemap: (params: unknown) => createCommand({ type: "SetTilemap", params }),
   StampTiles: (params: unknown) => createCommand({ type: "StampTiles", params }),
   SetTile: (params: unknown) => createCommand({ type: "SetTile", params }),

@@ -382,3 +382,9 @@ Sprite Sheet Maker uses one core layout for both the preview and downloaded art.
 ## D-074: External AI communication through MCP
 
 Accepted on 2026-12-09 for E11. Dottery has no chat box; AI communication is MCP only. Use the AI app of your choice and connect it to Dottery's local MCP bridge. Document edits from every client use the same command registry, history and revision checks. Browser view actions have a separate, sanitized control path and do not create artwork revisions.
+
+## D-075: Art direction is saved project metadata
+
+Accepted on 2026-12-09 for E12. A project has one optional, editable art brief. Optional fields identify questions that have yet to be answered. Its canvas size is a target, separate from the current sprite geometry. A project holds reusable style definitions by ID, and a sprite can point to one. A pair of shared History commands changes the brief, definitions and attachments. The browser and MCP can require the previously read brief in the same command. Mixed batches that cannot retain Undo reject before committing. Old documents omit these fields and continue to load; native and snapshot version 2 and Patch1 remain in use.
+
+Style checks read exported artwork in sprite space. They report exact palette membership and explicit outline and cluster rules. Lighting is a local check between colors of the same declared ramp. Narrative brief fields and artistic intent are for the artist and the AI in the external chat. [[MCP_TOOLS]] records the data and wire contracts.

@@ -132,9 +132,10 @@ export const projectSnapshotSchema = projectBaseSchema
 export type ProjectSnapshot = z.infer<typeof projectSnapshotSchema>;
 
 const legacyProjectSnapshotSchema = projectBaseSchema
+  .omit({ artBrief: true, styleBibles: true })
   .extend({
     schemaVersion: z.literal(1),
-    sprites: z.array(snapshotSpriteSchema.omit({ references: true })),
+    sprites: z.array(snapshotSpriteSchema.omit({ references: true, styleBibleId: true })),
   })
   .superRefine((snapshot, ctx) => validateTilemapTotals(snapshot.sprites, ctx));
 

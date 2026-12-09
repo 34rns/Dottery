@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-The MCP server exposes 107 tools and eight prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
+The MCP server exposes 112 tools and eight prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
 
 ## README: build and connect
 
@@ -248,10 +248,21 @@ No-ops retain revision. Open/save report `changed:false` because their filesyste
 | `dottery_export_image_sequence` | P,S; `options?` | `{"project_id":"p","sprite_id":"s","options":{"frames":[0,1],"scale":2}}` | Returns ordered PNG frame files, combined payload capped at 256 KiB. |
 | `dottery_export_palette` | P; `palette_id`, `format:hex/gpl/pal/png/json` | `{"project_id":"p","palette_id":"pal","format":"gpl"}` | Returns the exact palette file using the editor's encoder. |
 | `dottery_export_tilemap` | P,S; `layer`, `format:png/json/csv/tiled` | `{"project_id":"p","sprite_id":"s","layer":"tiles","format":"tiled"}` | Returns exact grid or tileset data, including the PNG companion when needed. |
+| `dottery_get_art_brief` | P | `{"project_id":"p"}` | Returns the project-wide brief, or `brief:null`. |
+| `dottery_set_art_brief` | P; `brief:ArtBrief/null`, `expected_brief?:ArtBrief/null` | `{"project_id":"p","brief":{"subject":"River courier","purpose":"game-character","canvasSize":{"width":32,"height":32}},"expected_brief":null}` | Replace the saved brief in one Undo. `expected_brief` rejects a stale update; `brief:null` clears it. The target size does not resize artwork. |
+| `dottery_get_style_bible` | P; at most one of `style_id`, `sprite_id` | `{"project_id":"p","sprite_id":"s"}` | Reads an explicit or attached style. Without either selector, lists styles and attachment counts. |
+| `dottery_set_style_bible` | P; `bible:StyleBible`, `sprite_ids?` | `{"project_id":"p","bible":{"id":"river","name":"River","palette":[{"r":0,"g":0,"b":0,"a":255}]},"sprite_ids":["s"]}` | Creates or replaces one reusable rule set and optionally attaches it to the listed sprites in one Undo. |
+| `dottery_check_style` | P,S; `style_id?`, `frame?`, `rule?` | `{"project_id":"p","sprite_id":"s","frame":0}` | Checks the attached or explicit style and reports zero-based sprite-space coordinates. Filter by rule to inspect its findings on their own. Read only. |
 
 `ExportOptions` is strict with optional `scale:integer1..2048`, `frames:integer>=0[]` (1..512), `layerIds:ID[]` (0..4096), `tag:name`, `trim:boolean`, `padding:integer0..4096`, `extrusion:integer0..4096`. Defaults: scale1, all frames or tag cycle, visible layers, no trim/padding/extrusion. Frames/tag are mutually exclusive. Animated sprites therefore need `frames:[F]` for PNG.
 
 `SheetOptions` adds `layout?:horizontal/vertical/grid/packed/by-tag=horizontal`, `columns?:integer1..16384`, `spacing?:integer0..16384=0`, `metadata?:array/hash=array`. `GifOptions` adds `repeat?:integer>=0` (core maximum65536; default tag repeat or0), `alphaThreshold?:integer0..255=127`. Unsupported keys reject.
+
+## Project art direction
+
+`ArtBrief` fields are optional so unanswered questions remain unset: `subject`, `purpose` (`game-character`, `tile`, `icon`, `ui`, `vfx`), `canvasSize:{width,height}` (integer sides 1–2048), `colorLimit` (1–256), `stylePreset`, `lightDirection` (eight compass directions such as `top-left`), `mood`, `outlineRule` (`none`, `black`, `colored`, `selective`), `shadingLevels` (1–32), `ditheringAllowed`, `cameraAngle` (`side`, `three-quarter`, `top-down`, `isometric`), `animationNeeds`, `doNotes`, and `dontNotes`. Preserve confirmed fields when editing a partial brief.
+
+`StyleBible` requires `id`, `name`, and a palette of 1–256 unique RGBA values. Optional fields are `ramps` (ordered dark to light, using palette colors once each), `outlineRule`, `outlineColors` (required for `colored`), `lightDirection`, `shadingLevels` (maximum distinct used colors in a ramp per frame), `maxClustersPer100Pixels`, and `clusterRules:{minPixels?,connectivity?:4/8}`. Lighting and shading rules require declared ramps. Lighting compares adjacent colors in the same ramp. Palette and cluster checks use exact visible RGBA. The report excludes hidden layers, guides and references. It counts every matching violation and returns up to 128 locations. `unevaluated` explains where a selected rule lacks a usable sample. Set `rule` to `palette`, `outline`, `lightDirection`, `shadingLevels`, `clusterSize`, or `detailDensity` to focus on one rule. Check at most 256 frames and 4,194,304 source pixels at a time; aggregate compositing and indexed scanning have separate work caps. Use `frame` for larger animations.
 
 ## Exact vision coordinates and limits
 

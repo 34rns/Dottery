@@ -1,7 +1,7 @@
 import { type ReactNode, useRef, useState } from "react";
 import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
 
-type DockPanel = { id: string; title: string; content: ReactNode };
+type DockPanel = { id: string; title: string; content: ReactNode; keepMounted?: boolean };
 export function PanelDock({ panels, simple = false }: { panels: DockPanel[]; simple?: boolean }) {
   const [order, setOrder] = useState(() => panels.map(({ id }) => id));
   const [heights, setHeights] = useState<Record<string, number>>({});
@@ -18,9 +18,9 @@ export function PanelDock({ panels, simple = false }: { panels: DockPanel[]; sim
   return (
     <div className="panel-dock">
       {order.map((id, index) => {
-        if (simple && id !== "layers" && id !== "color") return null;
+        const hidden = simple && id !== "layers" && id !== "color";
         const panel = panels.find((entry) => entry.id === id);
-        if (!panel?.content) return null;
+        if (!panel?.content || (hidden && !panel.keepMounted)) return null;
         const closed = collapsed.includes(id);
         return (
           <section
@@ -28,6 +28,7 @@ export function PanelDock({ panels, simple = false }: { panels: DockPanel[]; sim
             aria-label={`${panel.title} dock`}
             className="dock-panel"
             data-panel={id}
+            hidden={hidden}
             onDragOver={(event) => {
               if (dragging.current) event.preventDefault();
             }}

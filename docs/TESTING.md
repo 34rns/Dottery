@@ -8,6 +8,8 @@ updated: 2026-12-09
 
 ## Extension checks
 
+E12: run `packages/core/src/{art-direction,style}.test.ts` for optional metadata save/Undo/Redo with reference assets, unchanged artwork output, and intentional rule violations. `packages/mcp/src/art-direction.test.ts` exercises all five tools through the SDK and a temporary daemon. `apps/web/e2e/brief.spec.ts` tests the 375px Beginner inspector, draft retention under More, native save, and shared edit/conflict behavior.
+
 E11: `pnpm --filter @dottery/web exec playwright test e2e/live-sync.spec.ts --grep 'MCP editor controls'` exercises the compiled stdio bridge, tool options, zoom/pan/grid (including guide offsets at ±1,000,000), sparse target selection, playback and safe preferences without adding history. Run SDK cases in `packages/mcp/src/{editor-edits,editor-workflows,raw-tools}.test.ts` and web `src/actions/parity.test.ts` for advertised IDs, raw leaf commands, 10,000-operation execution and Undo, RLE round trips, clipboard destinations, tile operations and export file shapes. [[CAPABILITY_MATRIX]] records browser-local presentation and OS boundaries.
 
 E10: `pnpm --filter @dottery/web exec playwright test e2e/animation-maker.spec.ts` checks the six-frame Walk entry, grouped FPS edits and Undo, literal Phaser PNG/JSON downloads, and reference-sheet reordering and timing in a native save. Core `timeline/quick-start.test.ts`, `formats/sheet-maker.test.ts`, and `commands/import.test.ts` cover deterministic pixels, documented sidecar shapes, bounded sheet geometry, stored reference imports, and one-step Undo. Engine imports are documented in [[SHEET_MAKER]].

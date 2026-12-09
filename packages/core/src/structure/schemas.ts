@@ -2,6 +2,7 @@ import { z } from "zod";
 import { decodeBase64 } from "../model/base64.js";
 import { refImageSchema } from "../model/reference.js";
 import {
+  artBriefSchema,
   blendModeSchema,
   colorModeSchema,
   dimensionSchema,
@@ -9,6 +10,7 @@ import {
   layerSchema,
   MAX_BUFFER_BYTES,
   spriteBaseSchema,
+  styleBibleSchema,
   tagSchema,
 } from "../model/schemas.js";
 import { projectSnapshotSchema, serializedReferenceAssetSchema } from "../model/serialization.js";
@@ -45,6 +47,14 @@ const buffer = z
   });
 
 export const structureParamSchemas = {
+  SetArtBrief: z.strictObject({
+    brief: artBriefSchema.nullable(),
+    expectedBrief: artBriefSchema.nullable().optional(),
+  }),
+  SetStyleBible: z.strictObject({
+    bible: styleBibleSchema,
+    spriteIds: z.array(idSchema).min(1).max(4096).optional(),
+  }),
   SetSpriteProperties: z.strictObject({
     ...sprite,
     name: spriteBaseSchema.shape.name.optional(),

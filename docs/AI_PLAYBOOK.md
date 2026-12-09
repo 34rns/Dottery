@@ -2,7 +2,7 @@
 name: dottery-pixel-art
 description: Draw, inspect, repair, and animate exact pixel art in Dottery through its local MCP tools. Use for Dottery character, tile, icon, scene, and animation work.
 tags: [dottery, ai, pixel-art]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Dottery AI playbook
 
@@ -14,6 +14,12 @@ Use this guide when making or repairing art with Dottery's MCP server. Tool name
 2. Use explicit project, sprite, layer, and frame IDs. Image-layer edits and raw image-layer vision use integer cel-local coordinates, top-left origin, x right, y down. Composite previews use sprite space. Account for cel offsets; never substitute another layer when a target disappears.
 3. Read the current palette with `dottery_get_palette` or the sprite palette resource. Choose a limited palette before drawing, including transparent index zero for indexed sprites. Add needed indexed colors deliberately; never assume a hex color already exists.
 4. Inspect existing art with `dottery_render_preview` (integer zoom, grid on) and `dottery_get_region_text` for a small region. Respect locked layers, the requested subject, size, style, and existing artwork.
+
+## Confirm the art brief
+
+- Before drawing, read `dottery_get_art_brief`. If it is empty or too vague for the requested work, ask the user the missing questions in their own chat app. Record their answers with `dottery_set_art_brief` before drawing. Pass the previously read `brief` as `expected_brief` (including `null`) and carry forward confirmed fields. Canvas size expresses the target; it does not resize the current sprite.
+- Use `dottery_get_style_bible` with the sprite ID to read its attached style. Reuse an approved style across related sprites instead of deriving a new palette and lighting rule for each sprite. `dottery_set_style_bible` can attach one definition to several explicit sprites.
+- After drawing a pass, use `dottery_check_style` to locate mismatched colors, outline pixels, ramp lighting and shading, and small or dense clusters. Coordinates are sprite-space, so subtract the addressed cel's offset before editing. Inspect the finding before changing art; lighting and outline checks are narrow rules, and detail density is a measured threshold.
 
 ## Build readable clusters in layers
 

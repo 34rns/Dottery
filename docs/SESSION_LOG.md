@@ -6,6 +6,13 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E12 art brief and style bible
+
+- Added project art direction to native files, two undoable core commands, the Brief panel, five MCP tools, and the before-drawing rule in the packaged playbook. Core style fixtures cover actual composited colors and reported coordinates.
+- Independent review reproduced stale named brief writes, a mixed batch that could lose Undo, hidden drafts, and style-report coverage and work gaps. Added the expected-brief guard, mandatory Undo retention, mounted-but-hidden drafts, per-rule reports and tighter preflight. The shared browser test now deserializes the wire snapshot before checking its values. Inspected the rendered 375px inspector.
+- Final source gates: `pnpm lint` (412 files), `pnpm typecheck`, and `pnpm test:coverage --maxWorkers=4` (2,671 tests in 131 files, 98.05% core lines) passed. `pnpm pack:local` built all five workspaces, and `node scripts/check-mcp-contract.mjs` verified 112 exact schemas and examples.
+- `pnpm --filter @dottery/web exec playwright test` passed all 149 Chromium cases. Other browser engines were not run. E13 is authorized next.
+
 ## 2026-12-09: E11 MCP editing and safe editor control
 
 - Added the web action registry, capability matrix, negotiated live browser controls, exact selection/transform/clipboard/tile tools, project and preset workflows, matching export formats, 10,000-leaf batch support and dry runs, and exact RLE pixels. No chat UI. Key paths: `apps/web/src/actions/`, `packages/core/src/editor-controls.ts`, `packages/daemon/src/session.ts`, and `packages/mcp/src/editor-*.ts` and `tools.ts`.

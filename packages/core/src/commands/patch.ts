@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getLayerVersion, touchLayer } from "../compositor/versions.js";
 import { referenceAssetIdSchema } from "../model/reference.js";
 import {
+  artDirectionFields,
   type Cel,
   celKey,
   type Project,
@@ -99,21 +100,31 @@ export function invertPatch(input: unknown): Patch {
   return patch;
 }
 
-function referenceListChanges(before: JsonValue, after: JsonValue): ValueChange[] | undefined {
+const optionalSpriteMetadata = ["references", "styleBibleId"] as const;
+const optionalArtMetadata = Object.keys(artDirectionFields);
+const optionalProjectMetadata = ["assets", ...optionalArtMetadata];
+
+function spriteMetadataChanges(before: JsonValue, after: JsonValue): ValueChange[] | undefined {
   if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length)
     return undefined;
   const changes: ValueChange[] = [];
   for (let index = 0; index < before.length; index++) {
-    const { references: previous = null, ...oldArt } = before[index] as Record<string, JsonValue>;
-    const { references: next = null, ...newArt } = after[index] as Record<string, JsonValue>;
+    const oldArt = { ...(before[index] as Record<string, JsonValue>) };
+    const newArt = { ...(after[index] as Record<string, JsonValue>) };
+    for (const field of optionalSpriteMetadata) {
+      const previous = oldArt[field] ?? null;
+      const next = newArt[field] ?? null;
+      if (!equalJson(previous, next))
+        changes.push({
+          kind: "value",
+          path: ["sprites", index, field],
+          before: previous,
+          after: next,
+        });
+      delete oldArt[field];
+      delete newArt[field];
+    }
     if (!equalJson(oldArt, newArt)) return undefined;
-    if (!equalJson(previous, next))
-      changes.push({
-        kind: "value",
-        path: ["sprites", index, "references"],
-        before: previous,
-        after: next,
-      });
   }
   return changes;
 }
@@ -126,14 +137,21 @@ export function rootPatch(before: Project, after: Project): Patch {
   const changes: ValueChange[] = [];
   const oldAssets = oldValue.assets as Record<string, JsonValue> | undefined;
   const newAssets = newValue.assets as Record<string, JsonValue> | undefined;
-  if (oldAssets || newAssets) {
-    for (const [key, value] of Object.entries(oldValue)) {
-      const next = newValue[key];
-      if (key === "assets" || next === undefined || equalJson(value, next)) continue;
-      const compact = key === "sprites" ? referenceListChanges(value, next) : undefined;
-      if (compact) changes.push(...compact);
-      else changes.push({ kind: "value", path: [key], before: value, after: next });
+  const coreChanges: ValueChange[] = [];
+  for (const key of new Set([...Object.keys(oldValue), ...Object.keys(newValue)])) {
+    if (key === "assets") continue;
+    const previous = oldValue[key] ?? null;
+    const next = newValue[key] ?? null;
+    if (equalJson(previous, next)) continue;
+    const compact = key === "sprites" ? spriteMetadataChanges(previous, next) : undefined;
+    if (compact) changes.push(...compact);
+    else {
+      const change = { kind: "value" as const, path: [key], before: previous, after: next };
+      (optionalArtMetadata.includes(key) ? changes : coreChanges).push(change);
     }
+  }
+  if (oldAssets || newAssets) {
+    changes.push(...coreChanges);
     if (oldAssets && newAssets) {
       const assetIds = new Set([...Object.keys(oldAssets), ...Object.keys(newAssets)]);
       for (const id of [...assetIds].sort()) {
@@ -150,9 +168,12 @@ export function rootPatch(before: Project, after: Project): Patch {
         after: newAssets ?? null,
       });
     }
-  } else if (!equalJson(oldValue, newValue)) {
-    changes.push({ kind: "value", path: [], before: oldValue, after: newValue });
-  }
+  } else if (coreChanges.length)
+    return {
+      version: 1,
+      projectId: before.id,
+      changes: [{ kind: "value", path: [], before: oldValue, after: newValue }],
+    };
   return { version: 1, projectId: before.id, changes };
 }
 
@@ -188,8 +209,11 @@ function replaceValue(snapshot: JsonValue, change: ValueChange): JsonValue {
     )
       throw new Error("Value path must reference an existing own JSON member");
     const container = current as Record<string | number, JsonValue>;
-    const optionalReferenceField =
-      (index === 0 && change.path.length === 1 && key === "assets") ||
+    const optionalField =
+      (index === 0 &&
+        change.path.length === 1 &&
+        typeof key === "string" &&
+        optionalProjectMetadata.includes(key)) ||
       (index === 1 &&
         change.path.length === 2 &&
         change.path[0] === "assets" &&
@@ -198,14 +222,14 @@ function replaceValue(snapshot: JsonValue, change: ValueChange): JsonValue {
         change.path.length === 3 &&
         change.path[0] === "sprites" &&
         typeof change.path[1] === "number" &&
-        key === "references");
+        (key === "references" || key === "styleBibleId"));
     const present = Object.hasOwn(container, key);
-    if (!present && !optionalReferenceField)
+    if (!present && !optionalField)
       throw new Error("Value path must reference an existing own JSON member");
     const value = present ? (container[key] as JsonValue) : null;
     if (index === change.path.length - 1) {
       if (!equalJson(value, change.before)) throw new Error("Value patch old-value conflict");
-      if (optionalReferenceField && change.after === null) delete container[key];
+      if (optionalField && change.after === null) delete container[key];
       else container[key] = copyJson(change.after);
     } else current = value;
   }
@@ -341,29 +365,34 @@ export function applyPatch(project: Project, input: unknown): void {
       throw new Error("Structural patches cannot change project identity");
     checkStructuralLocks(project, working);
     checkStructuralLocks(working, project);
-    const assetDescriptor = Object.getOwnPropertyDescriptor(project, "assets");
-    const addingAssets = working.assets !== undefined && assetDescriptor === undefined;
-    const removingAssets = working.assets === undefined && assetDescriptor !== undefined;
-    if (
-      (addingAssets && !Object.isExtensible(project)) ||
-      (removingAssets && !assetDescriptor?.configurable)
-    )
-      throw new Error("Structural patches require an editable reference asset store");
+    const adding = new Set<string>();
+    const removing = new Set<string>();
+    for (const key of optionalProjectMetadata) {
+      const descriptor = Object.getOwnPropertyDescriptor(project, key);
+      if (Object.hasOwn(working, key) && !descriptor) adding.add(key);
+      if (!Object.hasOwn(working, key) && descriptor) {
+        if (!descriptor.configurable)
+          throw new Error("Structural patches require editable project metadata");
+        removing.add(key);
+      }
+    }
+    if (adding.size && !Object.isExtensible(project))
+      throw new Error("Structural patches require editable project metadata");
     for (const key of Object.keys(working)) {
-      if (key === "assets" && addingAssets) continue;
+      if (adding.has(key)) continue;
       const descriptor = Object.getOwnPropertyDescriptor(project, key);
       if (!descriptor || !("value" in descriptor) || !descriptor.writable)
         throw new Error("Structural patches require writable own project members");
     }
-    if (addingAssets)
-      Object.defineProperty(project, "assets", {
-        value: working.assets,
+    for (const key of adding)
+      Object.defineProperty(project, key, {
+        value: working[key as keyof Project],
         writable: true,
         enumerable: true,
         configurable: true,
       });
     Object.assign(project, working);
-    if (removingAssets) delete project.assets;
+    for (const key of removing) Reflect.deleteProperty(project, key);
   } else {
     const copied = new Set<Uint8Array | Uint8ClampedArray>();
     for (const change of patch.changes)

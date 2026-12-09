@@ -522,6 +522,8 @@
               "type": {
                 "type": "string",
                 "enum": [
+                  "SetArtBrief",
+                  "SetStyleBible",
                   "SetTilemap",
                   "StampTiles",
                   "SetTile",
@@ -872,6 +874,50 @@
         "sprite_id",
         "layer",
         "frame"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_check_style": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "style_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "rule": {
+          "type": "string",
+          "enum": [
+            "palette",
+            "outline",
+            "lightDirection",
+            "shadingLevels",
+            "clusterSize",
+            "detailDensity"
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -3688,6 +3734,23 @@
       "additionalProperties": false
     }
   },
+  "dottery_get_art_brief": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_get_bounding_box": {
     "inputSchema": {
       "type": "object",
@@ -4193,6 +4256,33 @@
       "required": [
         "project_id",
         "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_get_style_bible": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "style_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -6636,6 +6726,258 @@
       "additionalProperties": false
     }
   },
+  "dottery_set_art_brief": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "brief": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "subject": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "purpose": {
+                  "type": "string",
+                  "enum": [
+                    "game-character",
+                    "tile",
+                    "icon",
+                    "ui",
+                    "vfx"
+                  ]
+                },
+                "canvasSize": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2048
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2048
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                },
+                "colorLimit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 256
+                },
+                "stylePreset": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "lightDirection": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "top-right",
+                    "right",
+                    "bottom-right",
+                    "bottom",
+                    "bottom-left",
+                    "left",
+                    "top-left"
+                  ]
+                },
+                "mood": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "outlineRule": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "black",
+                    "colored",
+                    "selective"
+                  ]
+                },
+                "shadingLevels": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32
+                },
+                "ditheringAllowed": {
+                  "type": "boolean"
+                },
+                "cameraAngle": {
+                  "type": "string",
+                  "enum": [
+                    "side",
+                    "three-quarter",
+                    "top-down",
+                    "isometric"
+                  ]
+                },
+                "animationNeeds": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "doNotes": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "dontNotes": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_brief": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "subject": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "purpose": {
+                  "type": "string",
+                  "enum": [
+                    "game-character",
+                    "tile",
+                    "icon",
+                    "ui",
+                    "vfx"
+                  ]
+                },
+                "canvasSize": {
+                  "type": "object",
+                  "properties": {
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2048
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2048
+                    }
+                  },
+                  "required": [
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                },
+                "colorLimit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 256
+                },
+                "stylePreset": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "lightDirection": {
+                  "type": "string",
+                  "enum": [
+                    "top",
+                    "top-right",
+                    "right",
+                    "bottom-right",
+                    "bottom",
+                    "bottom-left",
+                    "left",
+                    "top-left"
+                  ]
+                },
+                "mood": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "outlineRule": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "black",
+                    "colored",
+                    "selective"
+                  ]
+                },
+                "shadingLevels": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32
+                },
+                "ditheringAllowed": {
+                  "type": "boolean"
+                },
+                "cameraAngle": {
+                  "type": "string",
+                  "enum": [
+                    "side",
+                    "three-quarter",
+                    "top-down",
+                    "isometric"
+                  ]
+                },
+                "animationNeeds": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "doNotes": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                },
+                "dontNotes": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "brief"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_set_editor_settings": {
     "inputSchema": {
       "type": "object",
@@ -7174,6 +7516,220 @@
         "region",
         "color_mode",
         "runs"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_style_bible": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "bible": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "palette": {
+              "minItems": 1,
+              "maxItems": 256,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "g": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "a": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                },
+                "required": [
+                  "r",
+                  "g",
+                  "b",
+                  "a"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "ramps": {
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "minItems": 2,
+                "maxItems": 32,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "r": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    },
+                    "g": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    },
+                    "b": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    },
+                    "a": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    }
+                  },
+                  "required": [
+                    "r",
+                    "g",
+                    "b",
+                    "a"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "outlineRule": {
+              "type": "string",
+              "enum": [
+                "none",
+                "black",
+                "colored",
+                "selective"
+              ]
+            },
+            "outlineColors": {
+              "minItems": 1,
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "r": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "g": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "b": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "a": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                },
+                "required": [
+                  "r",
+                  "g",
+                  "b",
+                  "a"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "lightDirection": {
+              "type": "string",
+              "enum": [
+                "top",
+                "top-right",
+                "right",
+                "bottom-right",
+                "bottom",
+                "bottom-left",
+                "left",
+                "top-left"
+              ]
+            },
+            "shadingLevels": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "maxClustersPer100Pixels": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "clusterRules": {
+              "type": "object",
+              "properties": {
+                "minPixels": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 64
+                },
+                "connectivity": {
+                  "type": "number",
+                  "enum": [
+                    4,
+                    8
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "palette"
+          ],
+          "additionalProperties": false
+        },
+        "sprite_ids": {
+          "minItems": 1,
+          "maxItems": 4096,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "bible"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false

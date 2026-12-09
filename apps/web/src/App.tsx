@@ -52,6 +52,7 @@ import { createStarterProject, type WizardOptions } from "./beginner/starter.js"
 import { ToolHint } from "./beginner/ToolHint.js";
 import { BeginnerTour, type TourAction, useBeginnerTour } from "./beginner/Tour.js";
 import { Welcome, type WelcomeAction } from "./beginner/Welcome.js";
+import { BriefPanel } from "./brief/BriefPanel.js";
 import { type CanvasStatus, CanvasView, type CanvasViewHandle } from "./canvas/CanvasView.js";
 import { EditorCompositor } from "./canvas/composite.js";
 import { type GuideGrid, ZOOM_LEVELS } from "./canvas/view.js";
@@ -2921,6 +2922,19 @@ export function App({
                   error={setEditError}
                 />
               ) : null,
+            },
+            {
+              id: "brief",
+              title: "Brief",
+              keepMounted: true,
+              content: (
+                <BriefPanel
+                  key={project.id}
+                  document={document}
+                  getDocument={store.getState}
+                  onCommand={panelCommand}
+                />
+              ),
             },
             {
               id: "references",

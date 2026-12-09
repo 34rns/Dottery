@@ -114,7 +114,7 @@ function captureCommandPosts() {
 }
 test("discovers strict tools, reports sprite structure and compact AI origin", async () => {
   const { tools } = await client.listTools();
-  expect(tools.length).toBe(107);
+  expect(tools.length).toBe(112);
   expect(tools.every((tool) => tool.inputSchema.additionalProperties === false)).toBe(true);
   const info = await call("get_sprite_info", scope);
   expect(info).toMatchObject({

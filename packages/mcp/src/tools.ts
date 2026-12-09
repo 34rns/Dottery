@@ -50,6 +50,7 @@ import {
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { registerArtDirection } from "./art-direction.js";
 import { type DaemonClient, MAX_COMMAND_BYTES } from "./daemon-client.js";
 import { registerEditorEdits } from "./editor-edits.js";
 import { registerEditorViews } from "./editor-views.js";
@@ -1517,6 +1518,7 @@ export function registerTools(
     },
     true,
   );
+  registerArtDirection({ register, view, edit, result });
   registerHelperTools({ register, view, edit, result, pixelColor });
   registerEditorEdits({ register, view, edit, result, client });
   registerEditorViews({ register, client, view, result, toolNames: () => [...toolNames].sort() });

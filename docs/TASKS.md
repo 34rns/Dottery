@@ -43,7 +43,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-E10 and E11 are complete and verified. This run stops at E11; await the user's next instruction before starting E12. The P24 backlog is historical follow-up scope unless an extension prompt covers it. [[HANDOFF]] records verification and publication status.
+The user authorized E12 and E13 in order, with verification at each boundary. This run stops after E13. The P24 backlog is historical follow-up scope unless an extension prompt covers it. [[HANDOFF]] records verification and publication status.
 
 ## Extension pack
 
@@ -61,7 +61,7 @@ E10 and E11 are complete and verified. This run stops at E11; await the user's n
 | [x] | E9 | Beginner mode | |
 | [x] | E10 | Easy animation and sheet maker | |
 | [x] | E11 | Full AI control parity | |
-| [ ] | E12 | Art brief and style bible | |
+| [x] | E12 | Art brief and style bible | |
 | [ ] | E13 | AI perception upgrade (better eyes) | |
 | [ ] | E14 | Art quality engine | |
 | [ ] | E15 | Pro art process library and style presets | |

@@ -78,9 +78,9 @@ const manifestSchema = z
     z.strictObject({
       format: z.literal("dottery"),
       version: z.literal(1),
-      project: projectBaseSchema.extend({
+      project: projectBaseSchema.omit({ artBrief: true, styleBibles: true }).extend({
         schemaVersion: z.literal(1),
-        sprites: z.array(nativeSpriteSchema.omit({ references: true })),
+        sprites: z.array(nativeSpriteSchema.omit({ references: true, styleBibleId: true })),
       }),
     }),
     z.strictObject({
