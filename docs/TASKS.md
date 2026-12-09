@@ -43,7 +43,7 @@ P0 is the documentation bootstrap. Complete and verify one task before moving on
 
 ## Advancement boundary
 
-The user authorized E17–E25 in order, with separate verification before each advance. This run stops before E26. The P24 backlog is historical follow-up scope unless an extension prompt covers it. [[HANDOFF]] records verification and publication status.
+E0–E26 are complete. The user advanced E26 after E25 verification and kept the extension on the local branch. Both backlogs are follow-up work and require separate authorization. [[HANDOFF]] records verification and publication status.
 
 ## Extension pack
 
@@ -75,7 +75,20 @@ The user authorized E17–E25 in order, with separate verification before each a
 | [x] | E23 | Docs site, SEO, live demo | |
 | [x] | E24 | npm, MCP registries, distribution | |
 | [x] | E25 | Release engineering | |
-| [ ] | E26 | Final audit | |
+| [x] | E26 | Final audit | |
+
+## Extension audit backlog
+
+The [extension audit](AUDIT_EXTENSION.md) explains these gaps. P1 is highest priority. Public changes require owner approval.
+
+| ID | Priority | Gap | Evidence needed to close |
+| --- | --- | --- | --- |
+| EB01 | P1 | Public repository metadata, Pages and release verification | After approval, compare GitHub About and topics with [GITHUB_SETUP.md](GITHUB_SETUP.md), deploy and smoke-test the hosted site and `/app/`, and verify hosted CI, live package/provenance and downloaded release checksums. Run the Linux container smoke with a Docker engine. |
+| EB02 | P1 | The full art gate flags intentionally transparent margins on style studies | Define how reference purpose affects comparison, then verify on both the Sedge-style opaque-card case and a faithful tracing case. Preserve good warnings for real mismatches. Run the accepted workflow through a real MCP client and review both poses and the reported gate. |
+| EB03 | P2 | Beginner guide/tour wording and blank playback | Match **New image** on Welcome and have the tour demonstrate two visible poses before Play. Run fresh desktop and narrow tours with a visibly changed loop and decoded export. |
+| EB04 | P2 | Watch latency at larger scale | Extend B13 with a real long-running MCP stream and measure input and presentation timing on large sparse and linked projects. Confirm bounded replay and exact pixels during takeover, Undo and resync. |
+| EB05 | P2 | Cross-client, browser and engine acceptance | Use B11/B12 to verify real desktop MCP hosts and additional engines, then import current sprite-sheet sidecars in the intended game engines. Keep OS permissions, local preferences and recovery exceptions explicit. |
+| EB06 | P3 | Registry, community and launch verification | After release approval, check the registry listing and discovery instructions; verify the Reddit community rules before using either draft. Confirm gallery and Discussions links from the published site. |
 
 ## Backlog
 

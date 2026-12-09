@@ -6,6 +6,12 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E26 extension audit
+
+- Audited E0–E25 in `docs/AUDIT_EXTENSION.md`; recorded DONE/PARTIAL/MISSING checks and ranked follow-up work in `docs/TASKS.md`. Reviewed all brand/media files and the fresh Beginner flow, reran the clean-clone install, and checked public metadata and Pages without changing them.
+- Fresh lint, build, typecheck, 2,955 coverage tests (97.83% core lines), 156 Chromium checks, 140 MCP contracts and 18 local Pages routes passed. Installed output hashes matched in Watch/headless. Lighthouse mobile scored 100/100/100/100 on the home and MCP guide, 98/100/100/100 on the demo. `pnpm audit` returned zero advisories; the only redacted history scan hit was a browser preference key.
+- This assistant used the packed MCP client to draw and review Sedge from an original CC0 reference. Idle/Walk exports passed size, distinct pose, timing and repeat checks. Artwork-only critique passed with zero high findings; the reference-inclusive gate retained 30 high source-background differences. No feature, release or deployment changes. E26 closes the extension pack locally.
+
 ## 2026-12-09: E25 prepared the 0.1.0 release locally
 
 - Added stable-version checks, a gated tag workflow with npm provenance, release notes with screenshots, a headless Docker/Compose setup, and `dottery doctor`. Prepared the CLI tarball, web ZIP and checksums in `dist/release-assets/v0.1.0/`.

@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E0–E25 verified locally; stopped before E26
+description: E0–E26 complete locally; extension audit and backlog recorded
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -69,9 +69,11 @@ E23 `79992ca` is verified: 17 static Pages routes, 30 internal links and a real 
 
 E24 `4958634` is verified locally: the generated npm manifest includes distribution metadata and the matching MCP registry name, a clean `npx --package` render produced a 128 px PNG, and the fresh offline install passed `scripts/check-headless.mjs`. The official Registry schema, 140 MCP tools, lint/typecheck/five builds and 2,955 tests passed. The gallery renders original CC0 artwork and passed the updated 18-route/32-link browser gate. Distribution and launch materials are drafts; Reddit blocked community rule pages, so those drafts are held for live rule review.
 
-E25 is verified locally. `pnpm release:prepare v0.1.0` generated the audited CLI tarball, web ZIP, release notes and `SHA256SUMS` under `dist/release-assets/v0.1.0/`. The npm offline dry run, fresh installed doctor and Watch/headless smoke, extracted web ZIP in Chromium, 18-route site, workflow lint and Compose config passed. Final root gates: lint, typecheck, all five builds, 2,955 coverage tests (97.83% core lines), 156 Chromium cases, and 140 exact MCP contracts. The Docker build context produced the tarball locally; container startup requires a Docker engine. [[RELEASING]] records the verification and remaining hosted checks.
+E25 `8729abf` is verified locally. `pnpm release:prepare v0.1.0` generated the audited CLI tarball, web ZIP, release notes and `SHA256SUMS` under `dist/release-assets/v0.1.0/`. The npm offline dry run, fresh installed doctor and Watch/headless smoke, extracted web ZIP in Chromium, 18-route site, workflow lint and Compose config passed. Final root gates: lint, typecheck, all five builds, 2,955 coverage tests (97.83% core lines), 156 Chromium cases, and 140 exact MCP contracts. The Docker build context produced the tarball locally; container startup requires a Docker engine. [[RELEASING]] records the verification and remaining hosted checks.
 
-**Stop boundary:** E26 is unstarted and awaits explicit advancement. The verified extension commits stay local on `dottery-extension`. No tag, release, deployment, registry entry, or announcement was published. The next authorized session can use `pnpm test --maxWorkers=2`, `pnpm site:build && pnpm site:check`, and `pnpm release:prepare v0.1.0` to recheck the handoff.
+E26 completes the extension pack. [[AUDIT_EXTENSION]] records each result and [[TASKS#Extension audit backlog]] ranks the remaining work. Fresh lint, typecheck, build, 2,955 coverage tests (97.83% core lines), 156 Chromium cases, 140 exact MCP contracts, clean-clone installs, installed Watch/headless export hashes, 18 site routes, local Lighthouse and dependency/credential review are recorded. The assistant's Sedge study uses real MCP and has verified Idle/Walk GIFs; the scoped artwork critique had zero high findings, while full reference comparison retained 30 high background-distance reports. Public About and Pages have not been applied.
+
+**Stop boundary:** No prompts remain. Release, publication, and backlog changes await separate authorization. Extension commits stay local on `dottery-extension`; no tag, release, deployment, registry entry, or announcement was published. Recheck with `pnpm test:coverage --maxWorkers=2`, `pnpm --filter @dottery/web test:e2e`, `node scripts/check-mcp-contract.mjs`, and `pnpm site:build && pnpm site:check`.
 
 ## Published product baseline
 
