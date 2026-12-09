@@ -456,7 +456,7 @@ function SideReference({
   return (
     <section className="reference-preview" aria-label="Side reference">
       <div className="reference-preview-details">
-        <h4>Side preview</h4>
+        <h2>Side preview</h2>
         <p className="reference-preview-name" title={reference.name}>
           {reference.name}
         </p>

@@ -414,3 +414,7 @@ Accepted on 2026-12-09 for E17. Pins are integer frame annotations on a metadata
 ## D-081: Native audit deltas and exact replay
 
 Accepted on 2026-12-09 for E18. The daemon records committed patches with revision, origin, time, label, and available AI rationale. User edits and Undo/Redo are recorded so reconstruction preserves the actual artwork. The bounded log is stored in native saves and kept out of the live artwork patch stream. Replay uses confirmed revision frames. PNG sequence preserves exact RGBA; GIF uses the existing encoder's palette and alpha constraints. Exporting making-of material is a local CLI action.
+
+## D-082: Static documentation and an isolated Pages demo
+
+Accepted on 2026-12-09 for E23. Use Markdown-it 15.0.3 as a build-only renderer and static HTML/CSS in `site/`. This keeps existing Markdown canonical and delivers docs without a client-side router or a UI runtime. Canonicals and the sitemap target the `/Dottery/` GitHub Pages project. Pages deploys from a manually dispatched workflow on `main` when publication is authorized. The separate Vite `site-demo` build loads the native Lantern Trail fixture and ignores daemon URL query parameters; the packaged editor retains its normal startup path.

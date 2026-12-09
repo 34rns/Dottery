@@ -6,7 +6,7 @@ updated: 2026-12-08
 ---
 # MCP tools
 
-The MCP server exposes 140 tools and 13 prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] owns verification and publication status. The official SDK1.32.2stdio process bridges to the daemon, which owns committed projects and history. SDK1.x uses classic MCP through2025-11-25. Tool inputs use strict Zod4schemas.
+The MCP server exposes 140 tools and 13 prompts. [[CAPABILITY_MATRIX]] maps the editor controls to named tools and raw commands. [[HANDOFF]] records verification and publication status. The stdio server uses the official MCP SDK 1.32.2 and connects to the local daemon, which owns committed projects and history. It supports classic MCP through protocol version `2025-11-25`. Tool inputs use strict Zod 4 schemas.
 
 ## README: build and connect
 

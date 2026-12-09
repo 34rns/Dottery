@@ -511,7 +511,6 @@ export function Timeline(props: TimelineProps) {
                     type="button"
                     className="timeline-frame-header"
                     data-scrub-frame={frame.index}
-                    aria-label={`Select frame ${frame.index + 1}, ${frame.durationMs} milliseconds`}
                     aria-pressed={frame.index === frameIndex}
                     {...actionButton("timeline", (event) => {
                       if (event.detail === 0) choose(frame.index, layerId, event.shiftKey);
@@ -542,8 +541,8 @@ export function Timeline(props: TimelineProps) {
                       scrub.current = false;
                     }}
                   >
-                    <span>{frame.index + 1}</span>
-                    <small>{frame.durationMs} ms</small>
+                    <span className="sr-only">Select frame </span>
+                    <span>{frame.index + 1}</span> <small>{frame.durationMs} ms</small>
                   </button>
                   <button
                     {...actionAttributes("MoveFrame")}

@@ -14,6 +14,8 @@
     "build": "pnpm --recursive run build",
     "brand:build": "pnpm --filter @dottery/core --filter @dottery/daemon --filter @dottery/cli --filter @dottery/mcp build && node scripts/brand-build.mjs",
     "screenshots": "pnpm build && node examples/demo-hero/build.mjs && node scripts/screenshots.mjs",
+    "site:build": "node site/build.mjs",
+    "site:check": "node site/check.mjs",
     "pack:local": "pnpm build && node scripts/build-distribution.mjs && npm pack ./dist/release --ignore-scripts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -26,6 +28,7 @@
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.11.0",
+    "markdown-it": "15.0.3",
     "rolldown": "1.3.4",
     "typescript": "7.0.2",
     "vitest": "5.1.2"

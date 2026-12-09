@@ -168,7 +168,7 @@ test("all five sheet layouts download matching pixels and truthful metadata", as
     }
   }
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: /^Select frame 2,/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Select frame 2 / })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 

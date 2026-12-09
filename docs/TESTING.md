@@ -8,6 +8,8 @@ updated: 2026-12-09
 
 ## Extension checks
 
+E23: `pnpm site:build` and `pnpm site:check` serve the production output under `/Dottery/`, verify page metadata and internal links, and open and save the editable demo in Chromium without a daemon. Local Lighthouse results are in [[SEO_PLAN]].
+
 E20: `pnpm screenshots` builds the editor, regenerates the original hero sample, and captures both themes in real Chromium. The generator checks the 2880×1800 PNG dimensions, pixel variation, and all four animated GIF size limits before writing the 22 files. CI regenerates and uploads them for review.
 
 E18: core audit tests verify deterministic committed delta reconstruction and the exact final image. CLI tests check exported files, timing and overwrite protection. `apps/web/e2e/replay.spec.ts` checks actual revisions, playback, downloads and undoable restore on the real daemon.

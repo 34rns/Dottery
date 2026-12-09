@@ -1,0 +1,44 @@
+body.demo-page {
+  display: flex;
+  flex-direction: column;
+}
+.demo-page #root {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.demo-page .editor-shell {
+  height: 100%;
+}
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding: 0.25rem 1rem;
+  background: #2b2a32;
+  color: #fff1de;
+  border-bottom: 2px solid #88d6c5;
+  font-size: 0.875rem;
+}
+.demo-banner div {
+  display: flex;
+  gap: 1rem;
+}
+.demo-banner a {
+  display: inline-grid;
+  align-items: center;
+  min-height: 2rem;
+  color: #88d6c5;
+  text-underline-offset: 0.23em;
+}
+.demo-banner a:focus-visible {
+  outline: 2px solid #ffc980;
+  outline-offset: 2px;
+}
+.demo-loading {
+  padding: 1rem;
+}

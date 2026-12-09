@@ -72,7 +72,7 @@ The user authorized E17–E25 in order, with separate verification before each a
 | [x] | E20 | Demo project and automated screenshots | |
 | [x] | E21 | Professional README | |
 | [x] | E22 | GitHub repo polish | |
-| [ ] | E23 | Docs site, SEO, live demo | |
+| [x] | E23 | Docs site, SEO, live demo | |
 | [ ] | E24 | npm, MCP registries, distribution | |
 | [ ] | E25 | Release engineering | |
 | [ ] | E26 | Final audit | |

@@ -10,6 +10,8 @@ Pixel art editor and sprite sheet maker for manual drawing or AI editing through
 
 **Website**: `https://34rns.github.io/Dottery/` (set after the Pages URL serves the site).
 
+When site publication is approved, select **Settings → Pages → Build and deployment → Source → GitHub Actions**. Run **Docs and browser demo** manually from `main` and confirm the site and `/app/` open before setting the Website field. [Local preview commands](../site/README.md) let you review the same build beforehand.
+
 **Topics** (20):
 
 ```text

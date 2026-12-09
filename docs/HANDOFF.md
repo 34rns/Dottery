@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E22 verified locally; E23 docs site and demo next
+description: E23 site and demo verified locally; E24 distribution preparation next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -63,7 +63,9 @@ E20 `69f46ed` passed `pnpm screenshots`, lint, typecheck, 140 MCP schema checks,
 
 E21 `d8f7c15` is verified locally. A clean local clone passed the frozen install, `pnpm pack:local`, both documented launch modes via the tarball, a detached PNG render and the sample JSON script. Chromium opened Courier Crossing as a shared project; all three README configurations connected via the MCP SDK and discovered 140 tools. All 32 relative paths resolved. `pnpm lint`, `pnpm typecheck`, and `pnpm test --maxWorkers=2` (2,955 tests) passed. The desktop clients themselves were not exercised.
 
-E22 adds the repository policies, issue and PR forms, citation, contributor drafts, label list, dependency updates, CI contract gate and maintainer setup instructions. Lint, build, typecheck, all 2,955 tests, 140 MCP contracts, actionlint, the CFF 1.2 schema, form checks, local links and social preview dimensions passed. Hosted settings, issues, Discussions, and workflows for the extension were not applied. E23 is next.
+E22 `d77bd94` adds the repository policies, issue and PR forms, citation, contributor drafts, label list, dependency updates, CI contract gate and maintainer setup instructions. Lint, build, typecheck, all 2,955 tests, 140 MCP contracts, actionlint, the CFF 1.2 schema, form checks, local links and social preview dimensions passed. Hosted settings, issues, Discussions, and workflows for the extension were not applied.
+
+E23 is verified: 17 static Pages routes, 30 internal links and a real standalone Lantern Trail save with no daemon or upload requests. Lighthouse mobile performance/accessibility/best practices/SEO: home 100/100/100/100, MCP guide 99/100/100/100, demo 95/100/100/100. Heading and frame-label audits passed after repair. The workspace suite passed 2,955 tests before the final label markup; final lint, build, typecheck and all 31 focused Chromium cases passed. Actionlint and 140 MCP schemas passed. Pages was previewed locally. E24 is next.
 
 The user authorized E17–E25 in order and asked to stop before E26. Extension commits stay local; prepare distribution without publishing.
 

@@ -176,4 +176,5 @@ Tool and navigation shortcuts apply when the canvas has focus. See the [full sho
 - **Contributing:** [build, test, and submit a change](CONTRIBUTING.md).
 - **Support and security:** Find help in [SUPPORT.md](SUPPORT.md) and use the private reporting path in [SECURITY.md](SECURITY.md).
 - **Changelog:** [Changes by version](CHANGELOG.md).
+- **Docs site and browser demo:** [Build and preview locally](site/README.md).
 - **License and credits:** [MIT](LICENSE). Thanks to the Dottery contributors. See [example artwork licenses](examples/LICENSES.md), [brand assets](docs/BRAND.md), and [capture credits](docs/media/README.md).

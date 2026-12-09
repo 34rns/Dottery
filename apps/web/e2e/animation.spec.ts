@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 async function frame(page: Page, index: number) {
-  await page.getByRole("button", { name: new RegExp(`^Select frame ${index + 1},`) }).click();
+  await page.getByRole("button", { name: new RegExp(`^Select frame ${index + 1} `) }).click();
   await expect(page.getByTestId("active-frame")).toHaveText(String(index + 1));
 }
 async function paint(page: Page, x: number) {
@@ -128,11 +128,11 @@ test("range duration and tag direction/repeat controls persist through history",
   for (let i = 0; i < 3; i++)
     await page.getByRole("button", { name: "New empty frame", exact: true }).click();
   await frame(page, 0);
-  await page.getByRole("button", { name: /^Select frame 4,/ }).click({ modifiers: ["Shift"] });
+  await page.getByRole("button", { name: /^Select frame 4 / }).click({ modifiers: ["Shift"] });
   await setDuration(page, 180);
-  await expect(page.getByRole("button", { name: /milliseconds$/ })).toHaveCount(4);
+  await expect(page.getByRole("button", { name: /^Select frame \d+ 180 ms$/ })).toHaveCount(4);
   for (const header of await page.getByRole("button", { name: /^Select frame/ }).all())
-    await expect(header).toHaveAccessibleName(/180 milliseconds$/);
+    await expect(header).toHaveAccessibleName(/180 ms$/);
   await page.getByText("Tags and tween offsets", { exact: true }).click();
   await page.getByLabel("Tag name", { exact: true }).fill("Walk");
   await page.getByLabel("Tag from frame", { exact: true }).fill("1");

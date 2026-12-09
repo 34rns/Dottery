@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E23 docs site and local browser demo
+
+- Built static Markdown docs with canonical MCP/playbook sources, individual metadata, sitemap, robots, assistant indexes and a manually gated Pages workflow. The standalone Vite build loads Lantern Trail and ignores daemon query parameters. Desktop and 375 px captures were inspected.
+- `pnpm site:build` and `pnpm site:check` verified 17 routes, 30 internal links, private native download and no daemon requests. Final lint, build, typecheck, actionlint, 140 MCP contracts and 31 focused Chromium cases passed; 2,955 unit tests passed before the final frame-label markup. Lighthouse mobile scored at least 95 in every category, with both accessibility fixes verified. No deployment. E24 is next.
+
 ## 2026-12-09: E22 repository contributor kit
 
 - Added support, security, changelog, citation, GitHub issue/PR/config files and ten scoped issue drafts. Kept the existing code of conduct, expanded the contribution guide, and recorded About, social card, labels, Discussions, reporting, releases and branch protection in `docs/GITHUB_SETUP.md`. CI runs the built MCP contract check.

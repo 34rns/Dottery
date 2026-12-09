@@ -164,7 +164,7 @@ try {
       await tool("Fit canvas").click();
     };
     const frameAt = async (index) => {
-      await page.getByRole("button", { name: new RegExp(`^Select frame ${index + 1},`) }).click();
+      await page.getByRole("button", { name: new RegExp(`^Select frame ${index + 1} `) }).click();
     };
     const call = async (name, args) => {
       const reply = await client.callTool({

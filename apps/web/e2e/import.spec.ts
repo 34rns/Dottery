@@ -49,7 +49,7 @@ test("sheet grid preview appends exact frames with chosen duration and one undo"
   await expect(page.getByLabel("Current frame", { exact: true })).toContainText("/ 4");
   await expect(page.getByLabel("Current frame", { exact: true })).toContainText("175 ms");
   await expect.poll(() => pixel(page)).toEqual([255, 0, 0, 255]);
-  await page.getByRole("button", { name: /^Select frame 4,/ }).click();
+  await page.getByRole("button", { name: /^Select frame 4 / }).click();
   await expect.poll(() => pixel(page)).toEqual([0, 255, 0, 255]);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.getByLabel("Current frame", { exact: true })).toContainText("/ 1");
