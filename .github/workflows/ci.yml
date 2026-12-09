@@ -21,6 +21,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm build
       - run: pnpm typecheck
+      - run: node scripts/check-mcp-contract.mjs
       - run: pnpm test:coverage --maxWorkers=4
       - run: pnpm --filter @dottery/web test:e2e
       - name: Regenerate and verify demo media

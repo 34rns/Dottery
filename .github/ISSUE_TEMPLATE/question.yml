@@ -1,0 +1,22 @@
+name: Usage question
+description: Ask for help with the editor, CLI, or MCP setup.
+title: "Question: "
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: Look through the [support guide](https://github.com/34rns/Dottery/blob/main/SUPPORT.md) before posting. Keep account details and daemon tokens private.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Include your version, mode and OS, and browser or MCP client when relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: attempts
+    attributes:
+      label: What have you tried?
+      description: Include the documentation you followed and any redacted error text.
+    validations:
+      required: true

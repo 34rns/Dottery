@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: If you use Dottery in research, please cite this software.
+type: software
+title: Dottery
+authors:
+  - name: Dottery contributors
+repository-code: https://github.com/34rns/Dottery
+license: MIT
+abstract: A local-first pixel art editor and sprite sheet maker with manual editing and an optional Model Context Protocol server.
+keywords:
+  - pixel art
+  - sprite editor
+  - Model Context Protocol

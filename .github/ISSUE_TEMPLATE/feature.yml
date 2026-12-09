@@ -1,0 +1,24 @@
+name: Feature request
+description: Suggest an improvement to Dottery.
+title: "Feature: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the project or workflow and where you get stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would make this work for you?
+      description: Describe the behavior you would use. Mention manual, MCP, CLI or file format needs where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Workarounds and related issues
+      description: Share what you tried and link any related discussions or issues.

@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E21 verified locally; E22 GitHub repository polish next
+description: E22 verified locally; E23 docs site and demo next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -61,7 +61,9 @@ E19 `b6d372c` brand assets are verified: `pnpm brand:build` draws the source mar
 
 E20 `69f46ed` passed `pnpm screenshots`, lint, typecheck, 140 MCP schema checks, and the 2,955-test startup suite. The local CLI rebuilds Lantern Trail byte-for-byte. All 18 PNGs and four GIFs were inspected; atlas, tileset and wizard shots were recaptured after visual review. CI regenerates and uploads the media without committing; hosted CI has not run on this local branch.
 
-E21 is verified locally. A clean local clone passed the frozen install, `pnpm pack:local`, both documented launch modes via the tarball, a detached PNG render and the sample JSON script. Chromium opened Courier Crossing as a shared project; all three README configurations connected via the MCP SDK and discovered 140 tools. All 32 relative paths resolved. `pnpm lint`, `pnpm typecheck`, and `pnpm test --maxWorkers=2` (2,955 tests) passed. The desktop clients themselves were not exercised. E22 is next.
+E21 `d8f7c15` is verified locally. A clean local clone passed the frozen install, `pnpm pack:local`, both documented launch modes via the tarball, a detached PNG render and the sample JSON script. Chromium opened Courier Crossing as a shared project; all three README configurations connected via the MCP SDK and discovered 140 tools. All 32 relative paths resolved. `pnpm lint`, `pnpm typecheck`, and `pnpm test --maxWorkers=2` (2,955 tests) passed. The desktop clients themselves were not exercised.
+
+E22 adds the repository policies, issue and PR forms, citation, contributor drafts, label list, dependency updates, CI contract gate and maintainer setup instructions. Lint, build, typecheck, all 2,955 tests, 140 MCP contracts, actionlint, the CFF 1.2 schema, form checks, local links and social preview dimensions passed. Hosted settings, issues, Discussions, and workflows for the extension were not applied. E23 is next.
 
 The user authorized E17–E25 in order and asked to stop before E26. Extension commits stay local; prepare distribution without publishing.
 

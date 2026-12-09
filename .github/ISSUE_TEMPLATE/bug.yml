@@ -1,0 +1,40 @@
+name: Bug report
+description: Report behavior you can reproduce in Dottery.
+title: "Bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Use the [security policy](https://github.com/34rns/Dottery/security/policy) for private vulnerability reports. Remove tokens, private artwork, and machine-specific paths from reports.
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Dottery version or commit, OS, and browser or MCP client if relevant.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Standalone editor
+        - Watch
+        - Headless / CLI
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from the bundled demo or attach a small project you can share. Include the sprite, layer, and frame if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: Include pixel coordinates, export dimensions, or exact error text where useful.
+    validations:
+      required: true

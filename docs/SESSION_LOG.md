@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E22 repository contributor kit
+
+- Added support, security, changelog, citation, GitHub issue/PR/config files and ten scoped issue drafts. Kept the existing code of conduct, expanded the contribution guide, and recorded About, social card, labels, Discussions, reporting, releases and branch protection in `docs/GITHUB_SETUP.md`. CI runs the built MCP contract check.
+- Verified the three forms, labels, CFF schema, 1280×640 social card, file links, 10 drafts and workflow syntax. `pnpm lint`, `pnpm build`, `pnpm typecheck`, `pnpm test --maxWorkers=2` (2,955) and the 140-contract check passed. The published main CI was confirmed green; no GitHub settings were changed and the extension has no hosted run. E23 is next.
+
 ## 2026-12-09: E21 professional README
 
 - Replaced `README.md` with the Dottery brand, real editor media, a tarball quick start, a reference walkthrough, three current MCP client configurations, a neutral editor comparison, and format, shortcut and FAQ references. The npm badge is omitted because `dottery` has no published registry version.

@@ -174,5 +174,6 @@ Tool and navigation shortcuts apply when the canvas has focus. See the [full sho
 
 - **Roadmap:** [tasks and open gaps](docs/TASKS.md#backlog), [tested capabilities](docs/CAPABILITY_MATRIX.md), and [current verification](docs/HANDOFF.md).
 - **Contributing:** [build, test, and submit a change](CONTRIBUTING.md).
-- **Security:** The daemon binds to loopback by default. Keep its token outside the repository. For sensitive reports, contact the maintainers through [GitHub Security](https://github.com/34rns/Dottery/security).
+- **Support and security:** Find help in [SUPPORT.md](SUPPORT.md) and use the private reporting path in [SECURITY.md](SECURITY.md).
+- **Changelog:** [Changes by version](CHANGELOG.md).
 - **License and credits:** [MIT](LICENSE). Thanks to the Dottery contributors. See [example artwork licenses](examples/LICENSES.md), [brand assets](docs/BRAND.md), and [capture credits](docs/media/README.md).
