@@ -418,3 +418,7 @@ Accepted on 2026-12-09 for E18. The daemon records committed patches with revisi
 ## D-082: Static documentation and an isolated Pages demo
 
 Accepted on 2026-12-09 for E23. Use Markdown-it 15.0.3 as a build-only renderer and static HTML/CSS in `site/`. This keeps existing Markdown canonical and delivers docs without a client-side router or a UI runtime. Canonicals and the sitemap target the `/Dottery/` GitHub Pages project. Pages deploys from a manually dispatched workflow on `main` when publication is authorized. The separate Vite `site-demo` build loads the native Lantern Trail fixture and ignores daemon URL query parameters; the packaged editor retains its normal startup path.
+
+## D-083: One prepared npm package and local MCP Registry metadata
+
+Accepted on 2026-12-09 for E24, superseding D-061's private-manifest convention for the generated tarball only. Keep all checked-in source workspace manifests private. The staged `dottery` package is publication-ready and carries `mcpName` from `server.json`. Packing and local testing require no release credentials. Registry publication, submissions, and announcement posts remain separate owner-approved actions.

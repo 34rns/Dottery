@@ -44,6 +44,7 @@ try {
     "faq/",
     "contributing/",
     "changelog/",
+    "gallery/",
     "app/",
   ]) {
     assert.ok(published.includes(`https://34rns.github.io/Dottery/${route}`), `Missing ${route}`);
@@ -119,6 +120,13 @@ try {
         href,
       );
   }
+  await page.goto(new URL("gallery/", base).href);
+  const galleryArt = page.getByRole("img", { name: /Lantern keeper on a forest path/i });
+  assert.equal(
+    await galleryArt.evaluate((image) => image.decode().then(() => image.naturalWidth)),
+    384,
+  );
+  assert.ok(await page.getByText("Dottery contributors · CC0-1.0", { exact: true }).isVisible());
 
   const requests = [];
   page.on("request", (request) => requests.push(request));

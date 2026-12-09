@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E24 distribution and art gallery
+
+- Prepared npm manifest metadata and `server.json`; added registry and curated-list instructions and launch drafts. Reddit blocked the two community rules pages; both drafts are explicitly on hold pending a live rules check. Added a folder-fed gallery, verified CC0 artwork, and documented submissions.
+- `pnpm pack:local`, clean `npx` PNG export, offline installed Watch/headless/MCP smoke, official server schema, 140 MCP contracts, lint, typecheck, and 2,955 tests passed. `pnpm site:build` and `pnpm site:check` passed 18 routes and 32 internal links; the gallery was inspected in Chromium. Nothing was submitted. E25 is next.
+
 ## 2026-12-09: E23 docs site and local browser demo
 
 - Built static Markdown docs with canonical MCP/playbook sources, individual metadata, sitemap, robots, assistant indexes and a manually gated Pages workflow. The standalone Vite build loads Lantern Trail and ignores daemon query parameters. Desktop and 375 px captures were inspected.

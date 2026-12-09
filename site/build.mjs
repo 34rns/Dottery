@@ -13,6 +13,7 @@ const origin = "https://34rns.github.io/Dottery/";
 const github = "https://github.com/34rns/Dottery";
 const requireWeb = createRequire(new URL("package.json", web));
 const { build } = await import(pathToFileURL(requireWeb.resolve("vite")).href);
+const { imageSize } = requireWeb("image-size");
 const markdown = new MarkdownIt();
 const escapeHtml = markdown.utils.escapeHtml;
 const sources = new Map(pages.map(([slug, , , file]) => [file, slug]));
@@ -136,6 +137,52 @@ function metadata([slug, label, description]) {
 <meta name="twitter:image:alt" content="Dottery pixel logo and tagline">`;
 }
 
+async function galleryHtml() {
+  const source = new URL("./gallery/", import.meta.url);
+  const directories = (await readdir(source, { withFileTypes: true }))
+    .filter((item) => item.isDirectory())
+    .map((item) => item.name)
+    .sort();
+  const licenses = {
+    "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC-BY-SA-4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+  };
+  const figures = await Promise.all(
+    directories.map(async (slug) => {
+      assert.match(slug, /^[a-z0-9]+(?:-[a-z0-9]+)*$/u, "Invalid gallery folder name");
+      const directory = new URL(`${slug}/`, source);
+      const entry = JSON.parse(await readFile(new URL("entry.json", directory), "utf8"));
+      for (const field of ["title", "author", "alt"]) {
+        assert.ok(
+          typeof entry[field] === "string" && entry[field].trim() && entry[field].length <= 220,
+          `${slug}: invalid ${field}`,
+        );
+      }
+      assert.ok(Object.hasOwn(licenses, entry.license), `${slug}: unsupported license`);
+      assert.match(entry.image, /^[a-z0-9_-]+\.(png|webp)$/u, `${slug}: invalid filename`);
+      const bytes = await readFile(new URL(entry.image, directory));
+      assert.ok(bytes.length <= 256 * 1024, `${slug}: image exceeds 256 KiB`);
+      const { width, height, type } = imageSize(bytes);
+      assert.ok(
+        type === entry.image.split(".").at(-1) &&
+          width > 0 &&
+          height > 0 &&
+          width <= 2048 &&
+          height <= 2048,
+        `${slug}: unsupported image dimensions or type`,
+      );
+      const destination = `assets/gallery/${slug}/`;
+      await mkdir(new URL(destination, output), { recursive: true });
+      await writeFile(new URL(`${destination}${entry.image}`, output), bytes);
+      return `<figure><img src="../${destination}${entry.image}" alt="${escapeHtml(entry.alt)}" width="${width}" height="${height}" loading="lazy"><figcaption><strong>${escapeHtml(entry.title)}</strong><span>${escapeHtml(entry.author)} · <a href="${licenses[entry.license]}">${entry.license}</a></span></figcaption></figure>`;
+    }),
+  );
+  return figures.length
+    ? `<div class="gallery">${figures.join("\n")}</div>`
+    : "<p>There are no published pieces yet.</p>";
+}
+
 function layout(page, content) {
   const [slug, label] = page;
   const prefix = slug ? "../" : "./";
@@ -231,7 +278,11 @@ for (const page of pages) {
   const prefix = slug ? "../" : "./";
   const directory = new URL(slug ? `${slug}/` : "./", output);
   await mkdir(directory, { recursive: true });
-  const content = renderMarkdown(resolveWiki(pageBody(raw.get(slug)), file), file, prefix);
+  let content = renderMarkdown(resolveWiki(pageBody(raw.get(slug)), file), file, prefix);
+  if (slug === "gallery") {
+    const start = content.indexOf("<h2");
+    content = `${content.slice(0, start)}${await galleryHtml()}${content.slice(start)}`;
+  }
   await writeFile(new URL("index.html", directory), layout(page, content));
 }
 

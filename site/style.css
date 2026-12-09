@@ -195,6 +195,28 @@ h1 {
 .compact-nav {
   display: none;
 }
+.gallery {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  max-width: 48rem;
+}
+.gallery figure {
+  margin: 0;
+  padding: 0.85rem;
+  background: var(--slate);
+  border: 1px solid var(--line);
+}
+.gallery figcaption {
+  margin-top: 0.65rem;
+}
+.gallery figcaption span {
+  display: block;
+  color: var(--soft);
+}
+.gallery img {
+  image-rendering: pixelated;
+}
 .prose {
   min-width: 0;
   overflow-wrap: anywhere;

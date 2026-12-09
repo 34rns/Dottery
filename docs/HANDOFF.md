@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E23 site and demo verified locally; E24 distribution preparation next
+description: E24 distribution prepared and verified locally; E25 release engineering next
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -65,7 +65,9 @@ E21 `d8f7c15` is verified locally. A clean local clone passed the frozen install
 
 E22 `d77bd94` adds the repository policies, issue and PR forms, citation, contributor drafts, label list, dependency updates, CI contract gate and maintainer setup instructions. Lint, build, typecheck, all 2,955 tests, 140 MCP contracts, actionlint, the CFF 1.2 schema, form checks, local links and social preview dimensions passed. Hosted settings, issues, Discussions, and workflows for the extension were not applied.
 
-E23 is verified: 17 static Pages routes, 30 internal links and a real standalone Lantern Trail save with no daemon or upload requests. Lighthouse mobile performance/accessibility/best practices/SEO: home 100/100/100/100, MCP guide 99/100/100/100, demo 95/100/100/100. Heading and frame-label audits passed after repair. The workspace suite passed 2,955 tests before the final label markup; final lint, build, typecheck and all 31 focused Chromium cases passed. Actionlint and 140 MCP schemas passed. Pages was previewed locally. E24 is next.
+E23 `79992ca` is verified: 17 static Pages routes, 30 internal links and a real standalone Lantern Trail save with no daemon or upload requests. Lighthouse mobile performance/accessibility/best practices/SEO: home 100/100/100/100, MCP guide 99/100/100/100, demo 95/100/100/100. Heading and frame-label audits passed after repair. The workspace suite passed 2,955 tests before the final label markup; final lint, build, typecheck and all 31 focused Chromium cases passed. Actionlint and 140 MCP schemas passed. Pages was previewed locally.
+
+E24 is verified locally: the generated npm manifest includes distribution metadata and the matching MCP registry name, a clean `npx --package` render produced a 128 px PNG, and the fresh offline install passed `scripts/check-headless.mjs`. The official Registry schema, 140 MCP tools, lint/typecheck/five builds and 2,955 tests passed. The gallery renders original CC0 artwork and passed the updated 18-route/32-link browser gate. Distribution and launch materials are drafts; Reddit blocked community rule pages, so those drafts are held for live rule review. E25 is next; stop before E26.
 
 The user authorized E17–E25 in order and asked to stop before E26. Extension commits stay local; prepare distribution without publishing.
 

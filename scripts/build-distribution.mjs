@@ -4,6 +4,19 @@ import { rolldown } from "rolldown";
 const stage = "dist/release";
 const json = async (path) => JSON.parse(await readFile(path, "utf8"));
 const root = await json("package.json");
+const registry = await json("server.json");
+const repository = "https://github.com/34rns/Dottery";
+const readme = (await readFile("README.md", "utf8")).replace(
+  /(?:\]\(([^\s)]+)\)|(?:src|href)="([^"]+)")/g,
+  (match, markdown, html) => {
+    const path = markdown ?? html;
+    if (/^(?:[\w+.-]+:|[/#])/u.test(path)) return match;
+    const url = /\.(?:png|gif|svg|webp)$/i.test(path)
+      ? `https://raw.githubusercontent.com/34rns/Dottery/main/${path}`
+      : `${repository}/${path.endsWith("/") ? "tree" : "blob"}/main/${path}`;
+    return match.replace(path, url);
+  },
+);
 const dependencies = {};
 for (const name of ["core", "daemon", "mcp", "cli"]) {
   const manifest = await json(`packages/${name}/package.json`);
@@ -39,7 +52,7 @@ await Promise.all([
   ),
   copyFile("packages/mcp/SKILL.md", `${stage}/dist/SKILL.md`),
   cp("docs/art-knowledge", `${stage}/dist/art-knowledge`, { recursive: true }),
-  copyFile("README.md", `${stage}/README.md`),
+  writeFile(`${stage}/README.md`, readme),
   copyFile("LICENSE", `${stage}/LICENSE`),
   writeFile(
     `${stage}/package.json`,
@@ -47,8 +60,24 @@ await Promise.all([
       {
         name: root.name,
         version: root.version,
-        description: "Local pixel-art editor and MCP server",
-        private: true,
+        description:
+          "Free local pixel art editor, sprite sheet maker, CLI, and MCP server for manual and AI-assisted editing.",
+        keywords: [
+          "pixel-art",
+          "pixel-art-editor",
+          "sprite-editor",
+          "spritesheet",
+          "mcp",
+          "mcp-server",
+          "model-context-protocol",
+          "ai",
+          "gamedev",
+          "aseprite-alternative",
+        ],
+        repository: { type: "git", url: `git+${repository}.git` },
+        homepage: `${repository}#readme`,
+        bugs: { url: `${repository}/issues` },
+        mcpName: registry.name,
         type: "module",
         license: root.license,
         engines: root.engines,

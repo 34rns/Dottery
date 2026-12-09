@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.34rns/dottery",
+  "title": "Dottery",
+  "description": "Draw and inspect pixel art with a local editor, shared Undo, sprite sheets, and live Watch mode.",
+  "version": "0.1.0",
+  "repository": { "url": "https://github.com/34rns/Dottery", "source": "github" },
+  "websiteUrl": "https://github.com/34rns/Dottery#readme",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "dottery",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "runtimeArguments": [{ "type": "named", "name": "--yes" }],
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "value": "mcp", "description": "Start Dottery's stdio MCP bridge." }
+      ]
+    }
+  ]
+}

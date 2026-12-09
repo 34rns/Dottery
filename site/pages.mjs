@@ -96,6 +96,12 @@ export const pages = [
     "Follow changes to the Dottery editor, native files, MCP tools, local launcher, and project documentation.",
     "CHANGELOG.md",
   ],
+  [
+    "gallery",
+    "Show your art",
+    "Browse original pixel artwork made with Dottery, and learn how to submit an image to the community gallery.",
+    "site/gallery/README.md",
+  ],
 ];
 
 export const demo = [
