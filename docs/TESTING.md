@@ -8,6 +8,8 @@ updated: 2026-12-09
 
 ## Extension checks
 
+E25: `pnpm release:prepare v0.1.0` checks version alignment and creates the tarball, web ZIP, checksums and release notes. Verify the installed `doctor` and existing headless/Watch checks, compare the archive hashes, and run `npm publish` only in the documented dry-run mode for local verification. See [[RELEASING]] for results and the hosted/Docker boundary.
+
 E24: `pnpm pack:local` produces a publishable manifest while doing only local work. Verify `server.json` against its pinned public schema, export once via `npx --package` in a clean directory, and run the installed launcher smoke. `pnpm site:check` also verifies the gallery, image decode and attribution.
 
 E23: `pnpm site:build` and `pnpm site:check` serve the production output under `/Dottery/`, verify page metadata and internal links, and open and save the editable demo in Chromium without a daemon. Local Lighthouse results are in [[SEO_PLAN]].

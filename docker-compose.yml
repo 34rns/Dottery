@@ -1,0 +1,14 @@
+name: dottery
+services:
+  daemon:
+    build: .
+    init: true
+    command: ["serve", "--headless", "--sample"]
+    volumes:
+      - projects:/projects
+      - config:/home/node/.config/dottery
+      - inbox:/home/node/Dottery/inbox
+volumes:
+  projects:
+  config:
+  inbox:

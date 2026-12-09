@@ -422,3 +422,7 @@ Accepted on 2026-12-09 for E23. Use Markdown-it 15.0.3 as a build-only renderer 
 ## D-083: One prepared npm package and local MCP Registry metadata
 
 Accepted on 2026-12-09 for E24, superseding D-061's private-manifest convention for the generated tarball only. Keep all checked-in source workspace manifests private. The staged `dottery` package is publication-ready and carries `mcpName` from `server.json`. Packing and local testing require no release credentials. Registry publication, submissions, and announcement posts remain separate owner-approved actions.
+
+## D-084: Verified stable tags and loopback-only headless containers
+
+Accepted on 2026-12-09 for E25. Use the root SemVer, a matching changelog/registry manifest, and a verified `v<version>` tag on `main` as the release boundary. Release jobs consume the exact checked tarball and web ZIP; npm uses OIDC provenance where available and requires an enabled, protected environment. Docker runs the same headless launcher as an unprivileged user and keeps daemon loopback inside the container. CLI and stdio MCP can join through Compose without exposing the daemon port.

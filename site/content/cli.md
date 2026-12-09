@@ -7,6 +7,7 @@ Use `dottery` after installing the package or prefix the commands with `npx --ye
 | Launch | `dottery serve --watch --sample` |
 | Headless | `dottery serve --headless --project input.dottery` |
 | MCP stdio | `dottery mcp --name editor-assistant` |
+| Diagnose setup | `dottery doctor --daemon-port 7433` |
 | Render one frame | `dottery render input.dottery --frame 0 --scale 4 --out hero.png` |
 | Export a sprite sheet | `dottery sheet input.dottery --tag Walk --out walk.png` |
 | Export animation | `dottery export input.dottery --format apng --tag Walk --out walk.png` |

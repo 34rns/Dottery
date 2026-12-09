@@ -9,6 +9,7 @@ import { logoRows, tagline } from "../branding/brand-art.mjs";
 import { runCli } from "../packages/cli/dist/index.js";
 import { startDaemon } from "../packages/daemon/dist/index.js";
 import { runMcp } from "../packages/mcp/dist/stdio.js";
+import { DOCTOR_HELP, runDoctor } from "./doctor.mjs";
 
 const HOST = "127.0.0.1";
 const TYPES = {
@@ -209,9 +210,10 @@ const args = process.argv.slice(2);
 const command = args[0];
 try {
   if (command === "mcp") await runMcp(args.slice(1));
+  else if (command === "doctor") process.exitCode = await runDoctor(args.slice(1));
   else if (args.length === 1 && (command === "--help" || command === "-h")) {
     process.stdout.write(
-      `${SERVE_HELP}\nUsage: dottery mcp [--config PATH] [--daemon-url URL] [--name NAME]\n\n${await runCli(["--help"])}`,
+      `${SERVE_HELP}\nUsage: dottery mcp [--config PATH] [--daemon-url URL] [--name NAME]\n${DOCTOR_HELP}\n\n${await runCli(["--help"])}`,
     );
   } else if (CLI_COMMANDS.includes(command)) process.stdout.write(await runCli(args));
   else await launch(command === "serve" ? args.slice(1) : args);

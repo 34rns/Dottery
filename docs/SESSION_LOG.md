@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E25 prepared the 0.1.0 release locally
+
+- Added stable-version checks, a gated tag workflow with npm provenance, release notes with screenshots, a headless Docker/Compose setup, and `dottery doctor`. Prepared the CLI tarball, web ZIP and checksums in `dist/release-assets/v0.1.0/`.
+- Offline npm publish dry run, installed doctor and Watch/headless parity, byte-checked ZIP and Chromium startup, all 18 site routes, actionlint, Compose config, lint, typecheck, five builds, 140 MCP contracts, 2,955 coverage tests (97.83% core lines), and 156 Chromium cases passed. Docker runtime was unavailable locally; live release and deployment were not run. E26 remains unstarted at the user's stop boundary.
+
 ## 2026-12-09: E24 distribution and art gallery
 
 - Prepared npm manifest metadata and `server.json`; added registry and curated-list instructions and launch drafts. Reddit blocked the two community rules pages; both drafts are explicitly on hold pending a live rules check. Added a folder-fed gallery, verified CC0 artwork, and documented submissions.

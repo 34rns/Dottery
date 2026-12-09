@@ -8,7 +8,7 @@ Prepared locally for review on 2026-12-09. The sources and examples below descri
 - **Description:** Free local pixel art editor, sprite sheet maker, CLI, and MCP server for manual and AI-assisted editing.
 - **Keywords:** `pixel-art`, `pixel-art-editor`, `sprite-editor`, `spritesheet`, `mcp`, `mcp-server`, `model-context-protocol`, `ai`, `gamedev`, `aseprite-alternative`.
 - **Build:** `pnpm pack:local` creates the package manifest under `dist/release/` and packs it. The source workspace is private. The tarball contains one executable with the CLI, daemon, and MCP bridge, the production editor, licenses, the AI playbook and art guides, and Courier Crossing. Test it in an empty folder with `npx --yes --package=./dottery-0.1.0.tgz -- dottery serve --watch --sample`.
-- **After separate approval:** Confirm name/ownership using `npm view dottery`, verify the version and archive contents, and follow the [npm publishing guide](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages) and the repository's release instructions. Only advertise `npx --yes dottery@0.1.0 serve --watch --sample` once a fresh npm install succeeds.
+- **After separate approval:** Confirm name/ownership using `npm view dottery`, verify the version and archive contents, and follow the [npm publishing guide](https://docs.npmjs.com/creating-and-publishing-unscoped-public-packages) and [release instructions](RELEASING.md). Only advertise `npx --yes dottery@0.1.0 serve --watch --sample` once a fresh npm install succeeds.
 
 ## Official MCP Registry
 

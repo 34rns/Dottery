@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E24 distribution prepared and verified locally; E25 release engineering next
+description: E0–E25 verified locally; stopped before E26
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -67,9 +67,11 @@ E22 `d77bd94` adds the repository policies, issue and PR forms, citation, contri
 
 E23 `79992ca` is verified: 17 static Pages routes, 30 internal links and a real standalone Lantern Trail save with no daemon or upload requests. Lighthouse mobile performance/accessibility/best practices/SEO: home 100/100/100/100, MCP guide 99/100/100/100, demo 95/100/100/100. Heading and frame-label audits passed after repair. The workspace suite passed 2,955 tests before the final label markup; final lint, build, typecheck and all 31 focused Chromium cases passed. Actionlint and 140 MCP schemas passed. Pages was previewed locally.
 
-E24 is verified locally: the generated npm manifest includes distribution metadata and the matching MCP registry name, a clean `npx --package` render produced a 128 px PNG, and the fresh offline install passed `scripts/check-headless.mjs`. The official Registry schema, 140 MCP tools, lint/typecheck/five builds and 2,955 tests passed. The gallery renders original CC0 artwork and passed the updated 18-route/32-link browser gate. Distribution and launch materials are drafts; Reddit blocked community rule pages, so those drafts are held for live rule review. E25 is next; stop before E26.
+E24 `4958634` is verified locally: the generated npm manifest includes distribution metadata and the matching MCP registry name, a clean `npx --package` render produced a 128 px PNG, and the fresh offline install passed `scripts/check-headless.mjs`. The official Registry schema, 140 MCP tools, lint/typecheck/five builds and 2,955 tests passed. The gallery renders original CC0 artwork and passed the updated 18-route/32-link browser gate. Distribution and launch materials are drafts; Reddit blocked community rule pages, so those drafts are held for live rule review.
 
-The user authorized E17–E25 in order and asked to stop before E26. Extension commits stay local; prepare distribution without publishing.
+E25 is verified locally. `pnpm release:prepare v0.1.0` generated the audited CLI tarball, web ZIP, release notes and `SHA256SUMS` under `dist/release-assets/v0.1.0/`. The npm offline dry run, fresh installed doctor and Watch/headless smoke, extracted web ZIP in Chromium, 18-route site, workflow lint and Compose config passed. Final root gates: lint, typecheck, all five builds, 2,955 coverage tests (97.83% core lines), 156 Chromium cases, and 140 exact MCP contracts. The Docker build context produced the tarball locally; container startup requires a Docker engine. [[RELEASING]] records the verification and remaining hosted checks.
+
+**Stop boundary:** E26 is unstarted and awaits explicit advancement. The verified extension commits stay local on `dottery-extension`. No tag, release, deployment, registry entry, or announcement was published. The next authorized session can use `pnpm test --maxWorkers=2`, `pnpm site:build && pnpm site:check`, and `pnpm release:prepare v0.1.0` to recheck the handoff.
 
 ## Published product baseline
 

@@ -74,7 +74,7 @@ The user authorized E17–E25 in order, with separate verification before each a
 | [x] | E22 | GitHub repo polish | |
 | [x] | E23 | Docs site, SEO, live demo | |
 | [x] | E24 | npm, MCP registries, distribution | |
-| [ ] | E25 | Release engineering | |
+| [x] | E25 | Release engineering | |
 | [ ] | E26 | Final audit | |
 
 ## Backlog

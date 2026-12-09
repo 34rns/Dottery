@@ -17,6 +17,7 @@
     "site:build": "node site/build.mjs",
     "site:check": "node site/check.mjs",
     "pack:local": "pnpm build && node scripts/build-distribution.mjs && npm pack ./dist/release --ignore-scripts",
+    "release:prepare": "pnpm pack:local && node scripts/prepare-release.mjs",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint": "biome check .",
