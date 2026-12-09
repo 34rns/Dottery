@@ -12,9 +12,11 @@ import {
   editorActionSchema,
   extractReferencePalette,
   fitReferenceToCanvas,
+  frameSchema,
   generateId,
   MAX_DIMENSION,
   type Project,
+  projectSchema,
   type RefImage,
   referenceHash,
   referenceMimeSchema,
@@ -60,6 +62,7 @@ import {
 import { readAllowedReference } from "./reference-files.js";
 import { decodeReferenceSource } from "./reference-image.js";
 import { ProjectSession, type SessionResult } from "./session.js";
+import { VisionSnapshots } from "./vision-snapshots.js";
 
 const pathSchema = z
   .string()
@@ -84,6 +87,15 @@ const editorBody = z.strictObject({
 const changesBody = z.strictObject({
   revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
 });
+const modelId = projectSchema.shape.id;
+const visionSnapshotBody = z.strictObject({
+  spriteId: modelId,
+  frameIndex: frameSchema.shape.index,
+});
+const visionSnapshotId = z
+  .string()
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]+$/);
 const saveBody = z.strictObject({ path: pathSchema.optional() });
 const exportBody = z.strictObject({
   format: z.enum(["native", "png", "sheet", "gif", "apng"]),
@@ -117,6 +129,7 @@ const adoptInboxBody = z.strictObject({
   mode: z.enum(["asSprite", "asReference"]),
 });
 const MAX_IN_FLIGHT_UPLOADS = 4; // Each slot reserves up to 16 MiB of incoming image data.
+const MAX_VISION_SNAPSHOT_REQUEST_BYTES = 2048;
 
 export interface StartDaemonOptions {
   host?: string;
@@ -368,6 +381,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
         )
       : undefined;
   const projects = new Map<string, ProjectSession>();
+  const visionSnapshots = new VisionSnapshots();
   const clients = new Set<Client>();
   const queues = new WeakMap<ProjectSession, Promise<void>>();
   const pending = new WeakMap<ProjectSession, number>();
@@ -540,16 +554,22 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       // Reserve a project's queue position when headers arrive, before awaiting its body.
       const { pathname } = requestUrl;
       const route = pathname.match(
-        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|editor|references\/(?:file|upload)|inbox\/adopt))?$/,
+        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|editor|vision\/snapshot|references\/(?:file|upload)|inbox\/adopt))?$/,
       );
       const action = route?.[2];
       const isUpload = action === "references/upload";
       const isFile = action === "references/file";
       const upload = isUpload && request.method === "POST";
-      if (
-        requestUrl.search &&
-        !(isUpload && (request.method === "POST" || request.method === "OPTIONS"))
-      ) {
+      const visionSnapshot =
+        action === "vision/snapshot" && (request.method === "GET" || request.method === "POST");
+      if (visionSnapshot && !bearer(request, token)) {
+        sendErrorAndClose(response, 401, "Unauthorized");
+        return;
+      }
+      const allowsQuery =
+        (visionSnapshot && request.method === "GET") ||
+        (isUpload && (request.method === "POST" || request.method === "OPTIONS"));
+      if (requestUrl.search && !allowsQuery) {
         send(response, 400, { error: "Invalid request URL" });
         return;
       }
@@ -563,7 +583,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       }
       let queuedSession: ProjectSession | undefined;
       try {
-        if (route?.[1]) queuedSession = projects.get(decodeURIComponent(route[1]));
+        if (route?.[1]) {
+          const projectId = decodeURIComponent(route[1]);
+          if (visionSnapshot) modelId.parse(projectId);
+          queuedSession = projects.get(projectId);
+        }
       } catch {
         send(response, 400, { error: "Invalid request URL" });
         return;
@@ -602,7 +626,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
         request.method === "POST" && !upload
           ? body(
               request,
-              pathname === "/api/projects" ? MAX_SNAPSHOT_BYTES : MAX_COMMAND_BYTES,
+              pathname === "/api/projects"
+                ? MAX_SNAPSHOT_BYTES
+                : visionSnapshot
+                  ? MAX_VISION_SNAPSHOT_REQUEST_BYTES
+                  : MAX_COMMAND_BYTES,
             ).then(
               (bytes) => ({ bytes }),
               (error: unknown) => ({ error }),
@@ -688,6 +716,23 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             const initialSnapshot = session.snapshot();
             projects.set(session.projectId, session);
             send(response, 200, initialSnapshot);
+            return;
+          }
+          if (visionSnapshot) {
+            const session = queuedSession;
+            if (!session)
+              throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
+            response.setHeader("cache-control", "no-store");
+            if (request.method === "POST") {
+              const target = visionSnapshotBody.parse(await parsedBody());
+              if (!closing && !response.destroyed)
+                send(response, 200, visionSnapshots.capture(session, target));
+            } else {
+              const query = requestUrl.searchParams;
+              if (query.size !== 1) throw new Error("Expected exactly one snapshot id parameter");
+              const id = visionSnapshotId.parse(query.get("id"));
+              send(response, 200, visionSnapshots.retrieve(session.projectId, id));
+            }
             return;
           }
           if (action === "editor" && (editorPost || request.method === "GET")) {
@@ -989,6 +1034,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
     close: () => {
       if (closePromise) return closePromise;
       closing = true;
+      visionSnapshots.clear();
       inbox?.close();
       for (const client of clients) client.socket.terminate();
       wss.close();

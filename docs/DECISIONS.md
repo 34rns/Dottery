@@ -388,3 +388,9 @@ Accepted on 2026-12-09 for E11. Dottery has no chat box; AI communication is MCP
 Accepted on 2026-12-09 for E12. A project has one optional, editable art brief. Optional fields identify questions that have yet to be answered. Its canvas size is a target, separate from the current sprite geometry. A project holds reusable style definitions by ID, and a sprite can point to one. A pair of shared History commands changes the brief, definitions and attachments. The browser and MCP can require the previously read brief in the same command. Mixed batches that cannot retain Undo reject before committing. Old documents omit these fields and continue to load; native and snapshot version 2 and Patch1 remain in use.
 
 Style checks read exported artwork in sprite space. They report exact palette membership and explicit outline and cluster rules. Lighting is a local check between colors of the same declared ramp. Narrative brief fields and artistic intent are for the artist and the AI in the external chat. [[MCP_TOOLS]] records the data and wire contracts.
+
+## D-076: Deterministic inspection views and temporary vision snapshots
+
+Accepted on 2026-12-09 for E13. The diagnostic tools return an integer-scale, labeled PNG and structured geometry. They inspect confirmed or staged artwork without editing it. Raw image-layer observations keep cel coordinates and duplicate palette indices. Sprite-space inspection excludes reference overlays and guides by default; isolated layer tools can show an explicitly addressed hidden or guide layer.
+
+Vision snapshots are immutable PNGs of one committed sprite frame, stored in a bounded, Bearer-only daemon cache. They have opaque IDs, do not create project revisions or Undo entries, and expire on eviction or daemon restart. Snapshot and reference comparisons are exact on their aligned images; measured differences and overlays are visual evidence, not judgments of taste.

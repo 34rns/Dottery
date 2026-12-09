@@ -6,6 +6,15 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E13 diagnostic views and snapshot comparisons
+
+- Added exact labeled inspection sheets, contextual backgrounds, ruler crops, isolated layers, color swatches and histograms, and optional animation overlays. Added a bounded daemon cache for committed frame comparisons and exposed eight new MCP tools. Updated the packaged playbook with guidance for choosing views.
+- SDK regressions decode actual images and verify guide exclusion, raw state, erase-mask isolation, snapshot stability across edits, and exact replay of an automatic crop outside the source origin. Dedicated daemon tests cover bearer checks, queued capture order and eviction.
+- Independent review identified aggregate layer and legacy filmstrip work, full-canvas rendering for tiny explicit crops, uneven scale between compared poses, and dropped canvas-coverage differences in cropped snapshot diffs. Retained the original plain filmstrip pixels, added bounded inspection paths and matching comparison scale, and added targeted regressions. The byte-budget eviction fixture compresses five high-entropy PNGs; its coverage timeout is now scoped to 15 seconds.
+- Inspected a rendered eight-view contact sheet of the repository sample. It was 401×57 pixels and 1,763 bytes as PNG.
+- `pnpm lint` (427 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,724 tests in 137 files; 97.97% core lines), `pnpm pack:local` (five builds), and `node scripts/check-mcp-contract.mjs` (120 exact live schemas and examples) passed. A compiled SDK stdio probe discovered all 120 tools and decoded exact before/after pixels at revisions 0 and 1.
+- `pnpm --filter @dottery/web exec playwright test` passed all 149 Chromium cases. `node scripts/check-headless.mjs` passed on a fresh offline Windows install. Other browser engines were not run; the Vite chunk warning persists. E14 awaits the user's next instruction.
+
 ## 2026-12-09: E12 art brief and style bible
 
 - Added project art direction to native files, two undoable core commands, the Brief panel, five MCP tools, and the before-drawing rule in the packaged playbook. Core style fixtures cover actual composited colors and reported coordinates.

@@ -191,7 +191,7 @@ function pngContent(image: RasterImage): CallToolResult["content"] {
   return [{ type: "image", mimeType: "image/png", data: Buffer.from(bytes).toString("base64") }];
 }
 
-function artFrame(project: Project, sprite: Sprite, frameIndex: number, bounds?: Rect) {
+export function artFrame(project: Project, sprite: Sprite, frameIndex: number, bounds?: Rect) {
   if (!sprite.frames[frameIndex]) throw new Error("Frame does not exist; call get_sprite_info");
   const artwork = {
     ...sprite,
@@ -204,7 +204,7 @@ function artFrame(project: Project, sprite: Sprite, frameIndex: number, bounds?:
     : compositor.compositeRegion(artwork, frameIndex, bounds, { palette });
 }
 
-async function referenceDraft(
+export async function referenceDraft(
   project: Project,
   args: ReferenceScope,
   width: number,

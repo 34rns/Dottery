@@ -41,7 +41,7 @@ import {
   diffBuffers,
   findColor,
   regionText,
-  renderFilmstrip,
+  renderAnimationInspection,
   renderPreview,
   symmetryMismatches,
   textBuffer,
@@ -57,6 +57,7 @@ import { registerEditorViews } from "./editor-views.js";
 import { registerEditorWorkflows } from "./editor-workflows.js";
 import { compactToolError } from "./errors.js";
 import { registerHelperTools } from "./helper-tools.js";
+import { perceptionPng, registerPerceptionTools } from "./perception.js";
 import { registerPrompts } from "./prompts.js";
 import { registerReferenceTools } from "./reference-tools.js";
 import { registerReferenceWorkflows } from "./reference-workflows.js";
@@ -1482,29 +1483,25 @@ export function registerTools(
   );
   register(
     "render_filmstrip",
-    "Return a labeled horizontal PNG filmstrip, using integer scale and a 1024-pixel side cap. Up to 32 frames; reduce frames or request smaller artwork when scale one cannot fit.",
+    "Return one labeled PNG filmstrip at integer scale, up to 32 frames. Optionally add onion ghosts, track a cel-local anchor across frames, or inspect the final-to-first loop seam.",
     {
       ...spriteFields,
       frames: z.array(index).min(1).max(32),
       scale: z.number().int().min(1).max(2048).optional(),
+      onion: z.boolean().optional(),
+      motion_path: z
+        .strictObject({ layer: id, x: visionRegion.shape.x, y: visionRegion.shape.y })
+        .optional(),
+      loop_seam: z.boolean().optional(),
     },
     async (args) => {
       const current = await view(args.project_id);
-      const sprite = spriteIn(current.project, args.sprite_id);
-      if (args.frames.length * (sprite.width + 1) - 1 > 1024 || sprite.height + 12 > 1024)
-        throw new Error(
-          "Filmstrip exceeds 1024 pixels at scale one; request fewer frames or smaller artwork",
-        );
-      const output = renderFilmstrip(
-        args.frames.map((frame) => ({
-          frame,
-          image: toRgba(visionBuffer(current.project, { sprite_id: args.sprite_id, frame })),
-        })),
-        args.scale === undefined ? undefined : { scale: args.scale },
-      );
-      const bytes = encodePng(output.image);
-      if (bytes.length > MAX_EXPORT_BYTES)
-        throw new Error("Filmstrip exceeds 256 KiB; reduce frames or scale");
+      const output = renderAnimationInspection(current.project, args.sprite_id, args.frames, {
+        ...(args.scale === undefined ? {} : { scale: args.scale }),
+        ...(args.onion === undefined ? {} : { onion: args.onion }),
+        ...(args.motion_path === undefined ? {} : { motionPath: args.motion_path }),
+        ...(args.loop_seam === undefined ? {} : { loopSeam: args.loop_seam }),
+      });
       return result(
         {
           ...readMeta(args, current),
@@ -1512,13 +1509,16 @@ export function registerTools(
           height: output.image.height,
           scale: output.scale,
           frames: output.frames,
+          ...(output.motionPath === undefined ? {} : { motion_path: output.motionPath }),
+          ...(output.loopSeam === undefined ? {} : { loop_seam: output.loopSeam }),
         },
-        [{ type: "image", mimeType: "image/png", data: Buffer.from(bytes).toString("base64") }],
+        perceptionPng(output.image),
       );
     },
     true,
   );
   registerArtDirection({ register, view, edit, result });
+  registerPerceptionTools({ register, client, view, readBuffer: visionBuffer, result });
   registerHelperTools({ register, view, edit, result, pixelColor });
   registerEditorEdits({ register, view, edit, result, client });
   registerEditorViews({ register, client, view, result, toolNames: () => [...toolNames].sort() });

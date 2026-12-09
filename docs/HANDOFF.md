@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E12 verified locally; E13 authorized next
+description: E12 and E13 verified locally; E14 awaits advancement
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -33,9 +33,15 @@ E11 `5a90076` is reviewed and verified locally: 107 MCP tools, a single UI actio
 - `pnpm --filter @dottery/web exec playwright test` passed all 146 Chromium cases. The compiled stdio bridge drove the browser without an artwork revision or Undo entry. A fresh offline Windows install of the tarball passed `node scripts/check-headless.mjs`, including byte-exact headless/Watch PNG, sheet and GIF exports, typed scripts, and reference/Inbox intake.
 - The existing Vite main-chunk size warning persists. Other browser engines and destination-engine imports were not run.
 
-E12 is reviewed and verified locally: one saved project brief, reusable styles attached by ID, and exact style reports. Independent review led to guarded brief updates, Undo retention, rule-specific reports and work limits, and draft preservation. Final: `pnpm lint` (412 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,671 tests in 131 files; 98.05% core lines), `pnpm pack:local` (five builds), `node scripts/check-mcp-contract.mjs` (112 exact live schemas and examples), and all 149 Chromium cases passed. The 375px Brief panel was visually inspected; other browser engines were not run. The Vite main-chunk warning remains.
+E12 `881e2f5` is reviewed and verified locally: one saved project brief, reusable styles attached by ID, and exact style reports. Independent review led to guarded brief updates, Undo retention, rule-specific reports and work limits, and draft preservation. Final: `pnpm lint` (412 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,671 tests in 131 files; 98.05% core lines), `pnpm pack:local` (five builds), `node scripts/check-mcp-contract.mjs` (112 exact live schemas and examples), and all 149 Chromium cases passed. The 375px Brief panel was visually inspected; other browser engines were not run. The Vite main-chunk warning remains.
 
-The extension commits are local to `dottery-extension`. The user requested E12 and E13 in order. Begin [[EXTENSION_PROMPT_PACK]] E13 (AI perception upgrade) now that E12 is verified. E14 awaits the user's next instruction.
+E13 is reviewed and verified locally: single-PNG diagnostic sheets, context, signed ruler crops, isolated layers, color reports, animation overlays and temporary exact snapshot comparisons. Independent review led to aggregate layer and filmstrip work guards, intersection-only crops, matching comparison scales, and exact cropped canvas differences.
+
+- `pnpm lint` (427 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,724 tests in 137 files; 97.97% core lines), `pnpm pack:local` (five builds), and `node scripts/check-mcp-contract.mjs` (120 live schemas and examples) passed.
+- `pnpm --filter @dottery/web exec playwright test` passed all 149 Chromium cases. A compiled MCP stdio probe verified exact before/after PNG pixels and revision identities. A fresh offline Windows install passed `node scripts/check-headless.mjs` for headless/Watch export equality and reference/Inbox intake. The packaged skill is byte-identical to [[AI_PLAYBOOK]].
+- Vision snapshots expire on eviction or daemon restart. Other browser engines were not run; the Vite main-chunk warning persists.
+
+The extension commits stay local to `dottery-extension`. E14 (Art quality engine) is the next unchecked prompt and awaits the user's next instruction.
 
 ## Published product baseline
 

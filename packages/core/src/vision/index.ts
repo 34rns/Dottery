@@ -2,6 +2,19 @@ import { indexedToRgba } from "../image/conversion.js";
 import type { Palette, PixelBuffer, RgbaBuffer } from "../model/schemas.js";
 import { validateBuffer } from "../raster/internal.js";
 
+export { renderAnimationInspection } from "./inspection-animation.js";
+export { colorReport } from "./inspection-colors.js";
+export { renderZoomCropRegions } from "./inspection-crops.js";
+export { renderLayerInspection } from "./inspection-layers.js";
+export { type InspectionSheet, renderInspectionSheet } from "./inspection-sheet.js";
+export {
+  contextBackgroundIds,
+  inspectionViewIds,
+  paletteIndexColor,
+  renderInContext,
+  renderViews,
+  renderZoomCrops,
+} from "./inspection-views.js";
 export type { PixelMatches } from "./internal.js";
 export { boundingBox, colorCounts, diffBuffers, findColor, symmetryMismatches } from "./measure.js";
 export {

@@ -18,6 +18,7 @@
       "@dottery/core/palette": ["../../packages/core/src/palette/index.ts"],
       "@dottery/core/timeline": ["../../packages/core/src/timeline/index.ts"],
       "@dottery/core/compositor": ["../../packages/core/src/compositor/index.ts"],
+      "@dottery/core/vision": ["../../packages/core/src/vision/index.ts"],
       "@dottery/core/formats": ["../../packages/core/src/formats/index.ts"]
     }
   },

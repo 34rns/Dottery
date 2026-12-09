@@ -38,11 +38,21 @@ Use this guide when making or repairing art with Dottery's MCP server. Tool name
 - Check intended symmetry with `dottery_check_symmetry`, bounds with `dottery_get_bounding_box`, and palette use with `dottery_count_colors`. Asymmetry can be intentional; state the intended rule before correcting it.
 - Tiles must join on all requested edges. Compare edge rows/columns as text and inspect repeated placement; mirrored art alone does not prove a seamless tile.
 
+## Pick the right inspection view
+
+- Use `dottery_render_views` to inspect one frame several ways. Check **color** for the overall read, **silhouette** for pose and negative space, and **grayscale** for value contrast. Use **mirrored** to spot unintentional asymmetry and **outline** or **edges** to inspect contours and transitions. Use **alpha** to spot partial transparency and **clusters** to find isolated pixels or busy texture. The **palette-index** view makes exact index usage visible on an indexed image layer.
+- Use `dottery_render_in_context` at 1×, 2×, and 3× to check whether a sprite reads against terrain, shadows, sky, or a UI panel. These are controlled sample backgrounds, so verify against the actual game scene when available.
+- Use `dottery_zoom_crops` when deciding where to change a few pixels. Read the ruler and use `dottery_get_region_text` to confirm the precise bytes. Use `dottery_solo_layer_view` to inspect one layer, or `dottery_layer_breakdown` to locate the layer responsible for an overlap or color change.
+- Before a revision pass, use `dottery_capture_snapshot`. Use `dottery_before_after_strip` to judge what improved, its flicker strip to spot small shifts, or the `diff` view to locate every changed pixel against that snapshot or a reference.
+- Use `dottery_color_report` to find unused swatches and candidate near-duplicates, and check the ramp rows before changing shading. Close colors may be intentional; verify their uses before merging them.
+
 ## Animation
 
 Plan key poses first, then add in-betweens. Use named tags, consistent timing, stable anchors, readable silhouettes, and consistent volume. Walk-cycle scaffolds, idle bob, and bounce/squash-stretch helpers provide deterministic offsets/shapes; they do not invent character poses.
 
 Inspect `dottery_render_filmstrip` and `dottery_render_onion_skin` after each timing or pose step. Check foot contacts, travel, first/last loop transition, and deliberate duration changes. Review the loop in the editor as well as still frames when playback is available. Avoid duplicating turning endpoints accidentally in pingpong cycles. Exported tag direction/repeat and frame timing must match the request.
+
+In `dottery_render_filmstrip`, use `onion` to compare spacing, `motion_path` with a stable cel-local anchor to check drift, and `loop_seam` to inspect the last-to-first transition. Pass frames in intended playback order. A motion path follows offsets for the chosen cel anchor; judge the drawn pose separately.
 
 ## Working from a reference
 
