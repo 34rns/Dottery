@@ -25,6 +25,7 @@ import {
   validateTilemapLayout,
   validateTilemapTotals,
 } from "../model/schemas.js";
+import { auditBaselineHash } from "../model/serialization.js";
 import { inflateExact } from "./codec-private.js";
 import { decodePng, encodePng } from "./png.js";
 import { crc32 } from "./png-container.js";
@@ -78,7 +79,7 @@ const manifestSchema = z
     z.strictObject({
       format: z.literal("dottery"),
       version: z.literal(1),
-      project: projectBaseSchema.omit({ artBrief: true, styleBibles: true }).extend({
+      project: projectBaseSchema.omit({ artBrief: true, styleBibles: true, audit: true }).extend({
         schemaVersion: z.literal(1),
         sprites: z.array(nativeSpriteSchema.omit({ references: true, styleBibleId: true })),
       }),
@@ -130,12 +131,16 @@ function equal(a: Uint8Array | Uint8ClampedArray, b: Uint8Array | Uint8ClampedAr
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
 }
 
-function manifestBytes(value: unknown): Uint8Array {
+function fitManifest(value: unknown): Uint8Array | undefined {
   const text = JSON.stringify(value);
-  if (typeof text !== "string" || text.length > MAX_MANIFEST)
-    throw new Error("Native manifest exceeds 4 MiB");
+  if (typeof text !== "string" || text.length > MAX_MANIFEST) return undefined;
   const bytes = strToU8(text);
-  if (bytes.length > MAX_MANIFEST) throw new Error("Native manifest exceeds 4 MiB");
+  return bytes.length <= MAX_MANIFEST ? bytes : undefined;
+}
+
+function manifestBytes(value: unknown): Uint8Array {
+  const bytes = fitManifest(value);
+  if (!bytes) throw new Error("Native manifest exceeds 4 MiB");
   return bytes;
 }
 
@@ -154,7 +159,7 @@ export function encodeNative(project: Project, options?: NativeSaveOptions): Uin
   )
     throw new Error("Invalid native save options");
   const maxReferenceAssetBytes = referenceAssetLimit(options?.maxReferenceAssetBytes);
-  const { assets: referenceAssets, ...parsed } = projectSchema.parse(project);
+  const { assets: referenceAssets, audit, ...parsed } = projectSchema.parse(project);
   for (const asset of Object.values(referenceAssets ?? {}))
     if (asset.bytes.byteLength > maxReferenceAssetBytes)
       throw new Error("Native reference asset exceeds the per-asset byte limit");
@@ -222,14 +227,31 @@ export function encodeNative(project: Project, options?: NativeSaveOptions): Uin
     assets[referencePath(id)] = bytes;
     referenceMetadata[id] = { mime };
   }
-  const json = manifestBytes({
+  const manifest = {
     format: "dottery",
     version: NATIVE_VERSION,
     project: {
       ...metadata,
       ...(referenceAssets === undefined ? {} : { assets: referenceMetadata }),
     },
-  });
+  };
+  let json = audit && fitManifest({ ...manifest, project: { ...manifest.project, audit } });
+  if (audit && !json) {
+    // A previously saveable document may use almost all manifest space. Retain the latest
+    // metadata and reset the replay base if there is no space for full deltas.
+    const { patch: _, ...latest } = audit.entries[
+      audit.entries.length - 1
+    ] as (typeof audit.entries)[number];
+    const reset = {
+      ...audit,
+      baseRevision: latest.revision,
+      baseHash: auditBaselineHash(project),
+      truncated: true,
+      entries: [latest],
+    };
+    json = fitManifest({ ...manifest, project: { ...manifest.project, audit: reset } });
+  }
+  json ??= manifestBytes(manifest);
   const files = { "project.json": json, ...assets };
   let total = json.length;
   for (const asset of Object.values(assets)) total += asset.length;

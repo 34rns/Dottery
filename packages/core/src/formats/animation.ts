@@ -61,14 +61,22 @@ function prepare(
   return { frames, repeat, alphaThreshold, maxColors };
 }
 
-function preflight(frames: ExportFrame[], counts: number[], format: "gif" | "apng"): void {
-  let count = 0;
-  let pixels = 0;
-  let bound = 128;
+type AnimationFrame = Pick<ExportFrame, "durationMs" | "image">;
+
+function preflight(
+  frames: readonly AnimationFrame[],
+  counts: number[],
+  format: "gif" | "apng",
+  gifPrimer = false,
+): void {
+  let count = gifPrimer ? 1 : 0;
+  let pixels = gifPrimer ? 1 : 0;
+  let bound = 128 + (gifPrimer ? 2051 : 0);
   for (let i = 0; i < frames.length; i++) {
     const n = counts[i] as number;
     count += n;
-    const size = (frames[i] as ExportFrame).image.width * (frames[i] as ExportFrame).image.height;
+    const { width, height } = (frames[i] as AnimationFrame).image;
+    const size = width * height;
     pixels += size * n;
     // Conservative LZW/zlib plus full frame/chunk overhead, checked before codec allocations.
     bound += ((format === "gif" ? 3 : 6) * size + 2048) * n;
@@ -90,39 +98,86 @@ export function exportGif(
   options?: AnimationOptions,
 ): Uint8Array {
   const { frames, repeat, alphaThreshold, maxColors } = prepare(project, spriteId, options, "gif");
+  return encodeGifFrames(frames, repeat, alphaThreshold, maxColors);
+}
+
+/** Internal encoder for prepared, equally sized RGBA frames. */
+export function encodeGifFrames(
+  frames: readonly AnimationFrame[],
+  repeat = 0,
+  alphaThreshold = 127,
+  maxColors = 256,
+): Uint8Array {
   const delays = frames.map((frame) =>
     Math.max(1, Math.floor(frame.durationMs / 10) + (frame.durationMs % 10 >= 5 ? 1 : 0)),
   );
-  preflight(
-    frames,
-    delays.map((delay) => Math.ceil(delay / 65535)),
-    "gif",
-  );
-  const transparent = frames.some((frame) => {
+  const counts = delays.map((delay) => Math.ceil(delay / 65535));
+  preflight(frames, counts, "gif");
+  const transparency = frames.map((frame) => {
     for (let i = 3; i < frame.image.data.length; i += 4)
       if ((frame.image.data[i] as number) <= alphaThreshold) return true;
     return false;
   });
-  // Reserve the same transparent background slot in opaque frames too, so disposal 2 clears it.
+  const hasTransparency = transparency.includes(true);
+  const first = (frames[0] as AnimationFrame).image;
+  const firstOpaque =
+    hasTransparency && !transparency[0]
+      ? gifPixels(first, alphaThreshold, maxColors, false)
+      : undefined;
+  // Some decoders cannot restore a transparent canvas from an opaque first frame. Give
+  // that frame an unused transparent slot when it fits, or initialize a transparent canvas
+  // with a zero-delay, one-pixel block so all its visible colors remain available.
+  const reserveBackground = firstOpaque !== undefined && firstOpaque.palette.length < maxColors;
+  if (firstOpaque && reserveBackground) {
+    firstOpaque.palette.unshift([0, 0, 0]);
+    for (let i = 0; i < firstOpaque.indices.length; i++)
+      firstOpaque.indices[i] = (firstOpaque.indices[i] as number) + 1;
+  }
+  const needsPrimer = firstOpaque !== undefined && !reserveBackground;
+  if (needsPrimer) preflight(frames, counts, "gif", true);
+
   const encoder = GIFEncoder();
+  const gifRepeat = repeat === 1 ? -1 : repeat === 0 ? 0 : repeat - 1;
+  if (needsPrimer)
+    encoder.writeFrame(new Uint8Array(1), 1, 1, {
+      palette: [[0, 0, 0]],
+      transparent: true,
+      transparentIndex: 0,
+      delay: 0,
+      repeat: gifRepeat,
+      dispose: 2,
+    });
   for (let i = 0; i < frames.length; i++) {
-    const { image } = frames[i] as ExportFrame;
-    const { indices, palette } = gifPixels(image, alphaThreshold, maxColors, transparent);
+    const { image } = frames[i] as AnimationFrame;
+    const transparent = transparency[i] === true || (i === 0 && reserveBackground);
+    const { indices, palette } =
+      (i === 0 ? firstOpaque : undefined) ??
+      gifPixels(image, alphaThreshold, maxColors, transparent);
     for (let remaining = delays[i] as number; remaining > 0; remaining -= 65535) {
       encoder.writeFrame(indices, image.width, image.height, {
         palette,
         transparent,
         transparentIndex: 0,
         delay: Math.min(remaining, 65535) * 10,
-        repeat: repeat === 1 ? -1 : repeat === 0 ? 0 : repeat - 1,
-        dispose: 2,
+        repeat: gifRepeat,
+        // A transparent frame clears its full rect. An opaque frame in that sequence restores
+        // the canvas that was blank before it, without reserving one of its 256 palette slots.
+        dispose: hasTransparency && !transparent ? 3 : 2,
       });
       if (encoder.bytesView().length + 1 > MAX_OUTPUT)
         throw new Error("GIF output exceeds 128 MiB");
     }
   }
   encoder.finish();
-  return encoder.bytes();
+  const bytes = encoder.bytes();
+  if (needsPrimer) {
+    // gifenc derives the logical screen from its first block. The transparent primer itself
+    // covers just one pixel, while the screen is the size of the actual animation.
+    const screen = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    screen.setUint16(6, first.width, true);
+    screen.setUint16(8, first.height, true);
+  }
+  return bytes;
 }
 
 /** RGBA8 full-source frames preserve milliseconds as reduced uint16 rational delays. */

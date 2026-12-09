@@ -2,6 +2,7 @@ import type { AiReviewState, AiScope, Sprite } from "@dottery/core";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
 import type { AiReviewConnection, AiReviewView } from "../document/ai-review.js";
+import { ReplayPanel, type ReplaySource } from "./ReplayPanel.js";
 import "./ai-review.css";
 
 const modes = {
@@ -393,6 +394,7 @@ export function AiReviewControls({
   sprite,
   sprites,
   editable,
+  replay,
   onStop,
   onViewVariant,
 }: {
@@ -401,19 +403,24 @@ export function AiReviewControls({
   sprite: Sprite | undefined;
   sprites: readonly Sprite[];
   editable: boolean;
+  replay: (ReplaySource & { onOpen: () => void }) | undefined;
   onStop: () => void;
   onViewVariant: (id: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [drawer, setDrawer] = useState<"review" | "replay" | null>(null);
+  const open = drawer === "review";
+  const replayOpen = drawer === "replay";
   const panelId = useId();
+  const replayId = useId();
   const opener = useRef<HTMLButtonElement>(null);
+  const replayOpener = useRef<HTMLButtonElement>(null);
   const { review, available, connected, pending, stopping, readError, actionError, stopError } =
     view;
   if (!available) return null;
   const disabled = !connected || !editable || pending || stopping || readError !== null;
   const close = () => {
-    setOpen(false);
-    opener.current?.focus();
+    setDrawer(null);
+    (replayOpen ? replayOpener : opener).current?.focus();
   };
   const layers = new Map(
     open && review
@@ -455,15 +462,29 @@ export function AiReviewControls({
           aria-controls={panelId}
           aria-expanded={open}
           data-review-pending={review?.checkpoint?.decision === "pending" || undefined}
-          {...actionButton("aiReview", () => setOpen((value) => !value))}
+          {...actionButton("aiReview", () => setDrawer(open ? null : "review"))}
         >
           {review?.checkpoint?.decision === "pending" ? "Checkpoint" : "AI status"}
         </button>
+        {replay ? (
+          <button
+            ref={replayOpener}
+            type="button"
+            aria-controls={replayId}
+            aria-expanded={replayOpen}
+            {...actionButton("replay", () => {
+              if (!replayOpen) replay.onOpen();
+              setDrawer(replayOpen ? null : "replay");
+            })}
+          >
+            Replay
+          </button>
+        ) : null}
         <span className="sr-only" role="status">
           {stopping ? "Stopping AI…" : connected && review?.stopped ? "AI stopped." : ""}
         </span>
       </section>
-      {!open && stopError ? (
+      {drawer === null && stopError ? (
         <p className="ai-review-stop-error" role="alert">
           {stopError}
         </p>
@@ -650,6 +671,41 @@ export function AiReviewControls({
           </>
         ) : null}
       </aside>
+      {replay ? (
+        <aside
+          id={replayId}
+          className="ai-review-drawer replay-drawer"
+          aria-label="Making-of replay"
+          hidden={!replayOpen}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape") return;
+            event.stopPropagation();
+            runAction("closeDialog", close);
+          }}
+        >
+          {replayOpen ? (
+            <>
+              <div className="ai-review-heading">
+                <h2>Making-of replay</h2>
+                <button type="button" {...actionButton("closeDialog", close)}>
+                  Close
+                </button>
+              </div>
+              {stopError ? (
+                <p className="replay-stop-error" role="alert">
+                  {stopError}
+                </p>
+              ) : null}
+              <ReplayPanel
+                key={JSON.stringify([sprite?.id, replay.frame])}
+                {...replay}
+                editable={editable}
+                sprite={sprite}
+              />
+            </>
+          ) : null}
+        </aside>
+      ) : null}
     </>
   );
 }

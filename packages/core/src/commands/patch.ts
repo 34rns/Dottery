@@ -91,6 +91,18 @@ const patchSchema = z
   })
   .refine(
     ({ changes }) =>
+      changes.every((change) => {
+        if (change.kind !== "value") return true;
+        if (change.path.length) return change.path[0] !== "audit";
+        return [change.before, change.after].every(
+          (endpoint) =>
+            endpoint === null || typeof endpoint !== "object" || !Object.hasOwn(endpoint, "audit"),
+        );
+      }),
+    "Audit metadata is not part of Patch1",
+  )
+  .refine(
+    ({ changes }) =>
       changes.every(
         (change) =>
           change.kind !== "value" ||
@@ -172,8 +184,13 @@ function spriteMetadataChanges(before: JsonValue, after: JsonValue): ValueChange
 /** Structural commands/transactions retain only their net, canonical snapshot endpoints. */
 export function rootPatch(before: Project, after: Project, stageRevert = false): Patch {
   if (before.id !== after.id) throw new Error("Cannot patch different projects");
-  const oldValue = copyJson(JSON.parse(serializeProject(before))) as Record<string, JsonValue>;
-  const newValue = copyJson(JSON.parse(serializeProject(after))) as Record<string, JsonValue>;
+  const oldValue = copyJson(
+    JSON.parse(serializeProject({ ...before, audit: undefined })),
+  ) as Record<string, JsonValue>;
+  const newValue = copyJson(JSON.parse(serializeProject({ ...after, audit: undefined }))) as Record<
+    string,
+    JsonValue
+  >;
   if (stageRevert)
     return {
       version: 1,
@@ -412,7 +429,8 @@ export function applyPatch(
   const stageRevert = first?.kind === "value" ? first.stageRevert : undefined;
   if (stageRevert && allowStageRevert !== true)
     throw new Error("Checkpoint revert requires a trusted patch source");
-  let working = projectSchema.parse(project);
+  let working = projectSchema.parse({ ...project, audit: undefined });
+  delete working.audit;
   const structural = patch.changes.some((change) => change.kind === "value");
   if (structural) {
     let snapshot = copyJson(JSON.parse(serializeProject(working)));
@@ -439,7 +457,7 @@ export function applyPatch(
     }
     const adding = new Set<string>();
     const removing = new Set<string>();
-    for (const key of optionalProjectMetadata) {
+    for (const key of [...optionalProjectMetadata, "audit"]) {
       const descriptor = Object.getOwnPropertyDescriptor(project, key);
       if (Object.hasOwn(working, key) && !descriptor) adding.add(key);
       if (!Object.hasOwn(working, key) && descriptor) {
@@ -503,11 +521,15 @@ export function commitPixels(project: Project, patch: Patch, working: Project): 
     for (const layerId of layers)
       if (getLayerVersion(sprite, layerId) === Number.MAX_SAFE_INTEGER)
         throw new RangeError("Layer revision exceeds safe integer");
+  const audit = writes.length ? Object.getOwnPropertyDescriptor(project, "audit") : undefined;
+  if (audit?.configurable === false) throw new Error("Project audit attachment must be removable");
   const ignored = new Set<number>();
   for (const { change, live, staged } of writes)
     for (const pixel of change.pixels) write(live, pixel.index, read(staged, pixel.index), ignored);
   for (const [sprite, layers] of revisions)
     for (const layerId of layers) touchLayer(sprite, layerId);
+  // A detached edit cannot keep an attachment anchored to the previous artwork.
+  if (audit) delete project.audit;
 }
 
 /** Coalesce pixel-only command patches, retaining earliest-before and latest-after. */

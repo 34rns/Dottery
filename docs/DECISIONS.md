@@ -410,3 +410,7 @@ Accepted on 2026-12-09 for E16. The daemon owns review state, stage decisions an
 ## D-080: Guide pins and detached proposal review
 
 Accepted on 2026-12-09 for E17. Pins are integer frame annotations on a metadata-only guide layer, saved with the document and excluded from artwork output. Proposal previews are isolated from committed state, bounded to visible changes in one sprite frame, and tied to the base revision and STOP epoch. Only the approved editor can decide; acceptance enters shared History as one Undo.
+
+## D-081: Native audit deltas and exact replay
+
+Accepted on 2026-12-09 for E18. The daemon records committed patches with revision, origin, time, label, and available AI rationale. User edits and Undo/Redo are recorded so reconstruction preserves the actual artwork. The bounded log is stored in native saves and kept out of the live artwork patch stream. Replay uses confirmed revision frames. PNG sequence preserves exact RGBA; GIF uses the existing encoder's palette and alpha constraints. Exporting making-of material is a local CLI action.

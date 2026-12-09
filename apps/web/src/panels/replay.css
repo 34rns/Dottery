@@ -1,0 +1,82 @@
+.ai-review-drawer.replay-drawer {
+  width: min(380px, calc(100vw - 16px));
+}
+
+.replay-stop-error {
+  padding: 8px 12px 0;
+}
+
+.ai-review-content.replay-content {
+  align-content: start;
+  gap: 8px;
+}
+
+.ai-review-image.replay-image {
+  height: clamp(88px, 22dvh, 164px);
+}
+
+.replay-playback label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.replay-drawer .replay-playback label select {
+  width: auto;
+}
+
+.replay-audit,
+.replay-files {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+}
+
+.replay-audit {
+  max-height: min(224px, 32dvh);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.replay-audit button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  width: 100%;
+  min-height: 44px;
+  gap: 1px;
+  padding: 5px 8px;
+  text-align: start;
+}
+
+.replay-audit button[aria-current="true"] {
+  border-inline-start: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--workspace));
+}
+
+.replay-audit time {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.replay-files a {
+  display: inline-block;
+  padding-block: 5px;
+  color: var(--text);
+}
+
+.replay-files a:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+@media (max-width: 360px) {
+  .ai-review-toolbar:has([data-browser-action="replay"]) {
+    gap: 3px;
+  }
+  .ai-review-toolbar:has([data-browser-action="replay"]) button:not(.ai-review-stop) {
+    padding-inline: 4px;
+  }
+}

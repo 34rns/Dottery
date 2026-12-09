@@ -8,6 +8,7 @@ import { RecoveryConflictError, writeRecoveryRecord } from "./storage.js";
 export type RecoveryAutosaveOptions = {
   project: Project;
   revision: number;
+  getPersistedProject?: ((revision: number) => Project | undefined) | undefined;
   intervalSeconds: number;
   onError: (message: string) => void;
 };
@@ -15,6 +16,7 @@ export type RecoveryAutosaveOptions = {
 export function useRecoveryAutosave({
   project,
   revision,
+  getPersistedProject,
   intervalSeconds,
   onError,
 }: RecoveryAutosaveOptions): void {
@@ -22,15 +24,15 @@ export function useRecoveryAutosave({
   // Without a gate, writes still require an empty slot and cannot replace an unanswered file.
   const standalone = useRef<RecoveryAccess>({ enabled: true, expectedId: undefined });
   const access = context ?? standalone.current;
-  const latest = useRef({ project, revision, onError });
+  const latest = useRef({ project, revision, getPersistedProject, onError });
   const saved = useRef({ project, revision });
   const pending = useRef<AbortController | null>(null);
 
   useLayoutEffect(() => {
     if (latest.current.project !== project || latest.current.revision !== revision)
       pending.current?.abort();
-    latest.current = { project, revision, onError };
-  }, [project, revision, onError]);
+    latest.current = { project, revision, getPersistedProject, onError };
+  }, [project, revision, getPersistedProject, onError]);
 
   useEffect(() => {
     let interval: number;
@@ -56,11 +58,11 @@ export function useRecoveryAutosave({
       const controller = new AbortController();
       pending.current = controller;
       try {
-        const record = await encodeRecoveryRecord(
-          captured.project,
-          captured.revision,
-          controller.signal,
-        );
+        const persisted = captured.getPersistedProject
+          ? captured.getPersistedProject(captured.revision)
+          : captured.project;
+        if (!persisted) return;
+        const record = await encodeRecoveryRecord(persisted, captured.revision, controller.signal);
         if (
           !active ||
           latest.current.project !== captured.project ||

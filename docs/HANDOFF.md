@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E16 verified locally; E17 in progress under E17–E25 authorization
+description: E17 verified locally; E18 audit and replay in progress
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -53,7 +53,9 @@ E16 is reviewed and verified: read-only AI status, checklist and layer notes; ch
 - Final `pnpm test:coverage --maxWorkers=4`: 2,897 passing tests in 149 files, 97.95% core lines. `pnpm lint` (459 files), `pnpm typecheck`, `pnpm pack:local` (five builds), and `node scripts/check-mcp-contract.mjs` (135 exact schemas and examples) passed. E15's 122 tool schemas are unchanged.
 - All 151 Chromium cases passed before the painted-frame thumbnail refinement; the final build passed all 11 AI review and live-sync cases. `node scripts/check-headless.mjs` passed on a fresh offline Windows install, including the installed named snapshot tools. Desktop and 375px screenshots were inspected. Other browser engines were not run; the existing Vite chunk warning persists.
 
-E17 is reviewed and verified: 2,928 coverage tests at two workers, lint/typecheck/five builds, 140 exact MCP schemas, and four final AI review Chromium cases. The initial full 153-case Chromium suite passed before review fixes. Pins persist on export-excluded guides, and detached proposals require editor approval. The user authorized E17–E25 in order and asked to stop before E26. E18 is next. Extension commits stay local; prepare distribution without publishing.
+E17 `4b259d3` is reviewed and verified: 2,928 coverage tests at two workers, lint/typecheck/five builds, 140 exact MCP schemas, and four final AI review Chromium cases. The initial full 153-case Chromium suite passed before review fixes. Pins persist on export-excluded guides, and detached proposals require editor approval.
+
+E18 is reviewed and verified: 2,955 tests, three focused Chromium replay cases, lint, typecheck, local build and all 140 MCP schemas. The final audit-retention reader also passed 11 targeted tests. Native save/replay reconstitutes exact PNG pixels, standalone edits continue audited files, and restore checks the displayed revision. Earlier entries can become metadata-only as the bounded replay window advances. E19 is next. The user authorized E17–E25 in order and asked to stop before E26. Extension commits stay local; prepare distribution without publishing.
 
 ## Published product baseline
 

@@ -261,6 +261,7 @@ export function App({
   useRecoveryAutosave({
     project,
     revision,
+    getPersistedProject: store.getPersistedProject,
     intervalSeconds: document.mode === "standalone" ? preferences.autosaveSeconds : 0,
     onError: setRecoveryError,
   });
@@ -1337,18 +1338,21 @@ export function App({
     },
     [editor],
   );
-  const saveNative = useCallback(() => {
+  const saveNative = useCallback(async () => {
     pausePlayback.current();
     toolRef.current?.cancel();
     editor.cancel();
     actionVersion.current++;
     try {
-      downloadNativeProject(project);
+      const archive = store.exportNative ? await store.exportNative() : undefined;
+      const persisted = store.getPersistedProject ? store.getPersistedProject() : project;
+      if (!persisted) throw new Error("The project is closed.");
+      downloadNativeProject(persisted, archive);
       setEditError(null);
     } catch (cause) {
       setEditError(cause instanceof Error ? cause.message : "Could not save project.");
     }
-  }, [project, editor]);
+  }, [project, editor, store]);
   useEffect(() => {
     if (playback.playing) tourSignal("play");
   }, [playback.playing, tourSignal]);
@@ -1696,7 +1700,7 @@ export function App({
     if (!replaceProject || !editable || nativeJob.current) return false;
     return (
       document.mode !== "standalone" ||
-      (revision === 0 && !protectInitialProject) ||
+      (document.origin === null && !protectInitialProject) ||
       window.confirm(
         "Replace this local project? Download a .dottery copy first if you want to keep the current work.",
       )
@@ -1829,7 +1833,7 @@ export function App({
           openFileDialog("settings");
           break;
         case "save":
-          saveNative();
+          void saveNative();
           break;
         case "copy":
         case "cut":
@@ -2116,7 +2120,7 @@ export function App({
               <button
                 type="button"
                 {...actionButton("saveProject", (event) => {
-                  saveNative();
+                  void saveNative();
                   event.currentTarget.closest("details")?.removeAttribute("open");
                 })}
               >
@@ -2344,6 +2348,18 @@ export function App({
             sprite={sprite}
             sprites={project.sprites}
             editable={documentReady}
+            replay={
+              store.audit
+                ? {
+                    connection: store.audit,
+                    connected: document.status === "ready",
+                    documentRevision: document.revision,
+                    frame: frameIndex,
+                    preferReducedMotion: beginner.reducedMotion,
+                    onOpen: () => pausePlayback.current(),
+                  }
+                : undefined
+            }
             onStop={watch.skip}
             onViewVariant={(spriteId) =>
               applyEditorAction({ type: "timeline", operation: "scrub", spriteId, frameIndex: 0 })

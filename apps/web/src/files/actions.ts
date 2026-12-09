@@ -47,24 +47,27 @@ export function newSpriteAction(
   return { command, target: { spriteId: sprite.id, layerId: layer.id, frameIndex: 0 } };
 }
 
-export function nativeProjectFile(project: Project): { filename: string; data: Uint8Array } {
+function nativeFilename(project: Project): string {
   const name =
     project.name
       // biome-ignore lint/suspicious/noControlCharactersInRegex: Download names must exclude control bytes.
       .replace(/[<>:"/\\|?*\u0000-\u001f]/gu, "_")
       .replace(/^[. ]+|[. ]+$/gu, "")
       .slice(0, 120) || "project";
-  return { filename: `${name}.dottery`, data: encodeNative(project) };
+  return `${name}.dottery`;
 }
 
-export function downloadNativeProject(project: Project): void {
-  const file = nativeProjectFile(project);
+export function nativeProjectFile(project: Project): { filename: string; data: Uint8Array } {
+  return { filename: nativeFilename(project), data: encodeNative(project) };
+}
+
+export function downloadNativeProject(project: Project, archive?: Blob): void {
   const url = URL.createObjectURL(
-    new Blob([new Uint8Array(file.data)], { type: "application/zip" }),
+    archive ?? new Blob([new Uint8Array(encodeNative(project))], { type: "application/zip" }),
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = file.filename;
+  link.download = nativeFilename(project);
   document.body.append(link);
   link.click();
   link.remove();

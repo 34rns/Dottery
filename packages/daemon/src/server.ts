@@ -11,6 +11,7 @@ import {
   createSprite,
   DEFAULT_REFERENCE_ASSET_BYTES,
   editorActionSchema,
+  exportAuditReplay,
   extractReferencePalette,
   fitReferenceToCanvas,
   frameSchema,
@@ -23,14 +24,17 @@ import {
   referenceMimeSchema,
   refImageSchema,
   type Sprite,
+  serializeProject,
 } from "@dottery/core";
 import { type CommandData, serializeBuffer } from "@dottery/core/commands";
 import {
+  encodePng,
   exportApng,
   exportGif,
   exportPng,
   exportSpriteSheet,
   type RasterImage,
+  renderFrames,
 } from "@dottery/core/formats";
 import { type WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
@@ -602,7 +606,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       // Reserve a project's queue position when headers arrive, before awaiting its body.
       const { pathname } = requestUrl;
       const route = pathname.match(
-        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|editor|ai(?:\/stop)?|proposals|vision\/snapshot|references\/(?:file|upload)|inbox\/adopt))?$/,
+        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|editor|ai(?:\/stop)?|proposals|audit|vision\/snapshot|references\/(?:file|upload)|inbox\/adopt))?$/,
       );
       const action = route?.[2];
       const reviewPath = action === "ai" || action === "ai/stop";
@@ -619,6 +623,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
         return;
       }
       const allowsQuery =
+        (action === "audit" && request.method === "GET") ||
         (visionSnapshot && request.method === "GET") ||
         ((action === "ai" || proposalPath) && request.method === "GET") ||
         (isUpload && (request.method === "POST" || request.method === "OPTIONS"));
@@ -789,6 +794,90 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             if (input.type !== "decision" && input.type !== "compare") reviewChanged(session);
             send(response, 200, reply);
             return;
+          }
+          if (action === "audit" && queuedSession) {
+            const session = queuedSession;
+            const meta = { projectId: session.projectId, revision: session.revision };
+            response.setHeader("cache-control", "no-store");
+            if (request.method === "GET") {
+              const query = requestUrl.searchParams;
+              if (!query.size) {
+                send(response, 200, {
+                  ...meta,
+                  baseRevision: session.audit.baseRevision,
+                  truncated: session.audit.truncated,
+                  entries: session.audit.entries,
+                });
+              } else {
+                if (query.size !== 3) throw new Error("Expected revision, spriteId, and frame");
+                const numeric = z.string().regex(/^\d+$/).transform(Number).pipe(revisionSchema);
+                const revision = numeric.parse(query.get("revision"));
+                const frame = numeric.parse(query.get("frame"));
+                const spriteId = modelId.parse(query.get("spriteId"));
+                const project = session.audit.projectAt(revision);
+                const output = renderFrames(project, spriteId, { frames: [frame] })[0];
+                if (!output) throw new Error("No artwork at that revision");
+                const { width, height } = output.image;
+                send(response, 200, {
+                  ...meta,
+                  revision,
+                  width,
+                  height,
+                  image: `data:image/png;base64,${Buffer.from(encodePng(output.image)).toString("base64")}`,
+                });
+              }
+              return;
+            }
+            if (request.method === "POST") {
+              const input = z
+                .discriminatedUnion("type", [
+                  z.strictObject({
+                    type: z.literal("restore"),
+                    revision: revisionSchema,
+                    expectedRevision: revisionSchema,
+                  }),
+                  z.strictObject({
+                    type: z.literal("export"),
+                    spriteId: modelId,
+                    frame: revisionSchema,
+                    speed: z.number().min(0.25).max(4),
+                    format: z.enum(["gif", "sequence"]),
+                  }),
+                ])
+                .parse(await parsedBody());
+              if (input.type === "restore") {
+                if (!editorClient)
+                  throw Object.assign(new Error("Restore requires an approved editor"), {
+                    statusCode: 403,
+                  });
+                const snapshot = serializeProject(session.audit.projectAt(input.revision));
+                const restored = result(session, () =>
+                  session.apply({ type: "RestoreProject", params: { snapshot } }, "user", {
+                    requireUndo: true,
+                    trustedReview: true,
+                    expectedRevision: input.expectedRevision,
+                    label: `Restore audited revision ${input.revision}`,
+                  }),
+                );
+                send(response, 200, { ...meta, revision: restored.revision });
+              } else {
+                const { type: _, ...options } = input;
+                const files = exportAuditReplay(session.audit, options);
+                if (files.reduce((sum, file) => sum + file.data.byteLength, 0) > 10 * 1024 * 1024)
+                  throw Object.assign(new Error("Replay download too large; use the CLI"), {
+                    statusCode: 413,
+                  });
+                send(response, 200, {
+                  ...meta,
+                  files: files.map(({ filename, mime, data }) => ({
+                    filename,
+                    mime,
+                    base64: Buffer.from(data).toString("base64"),
+                  })),
+                });
+              }
+              return;
+            }
           }
           if (proposalPath && (request.method === "GET" || request.method === "POST")) {
             const session = queuedSession;
@@ -1087,7 +1176,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             if (!requestedPath) throw new Error("Save path is required");
             const migrate = parsed.path === undefined && /\.pforge$/i.test(requestedPath);
             const path = migrate ? `${requestedPath.slice(0, -7)}.dottery` : requestedPath;
-            await writeNativeProject(path, session.project, !migrate);
+            await writeNativeProject(path, session.persistedProject(), !migrate);
             session.path = path;
             send(response, 200, { path, revision: session.revision });
             return;

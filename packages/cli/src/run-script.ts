@@ -2,7 +2,7 @@ import { open } from "node:fs/promises";
 import { dirname, extname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
-import { deserializeProject, type Project } from "@dottery/core";
+import { AuditTrail, deserializeProject, type Project } from "@dottery/core";
 import { createCommand, History, type JsonValue, registry } from "@dottery/core/commands";
 import { encodeNative } from "@dottery/core/formats";
 import { DaemonClient, MAX_COMMAND_BYTES } from "@dottery/daemon/client";
@@ -404,7 +404,17 @@ export async function runScript(args: readonly string[]): Promise<string> {
   };
   if (pending && Buffer.byteLength(JSON.stringify(pending)) > MAX_COMMAND_BYTES)
     throw new RangeError("Command request exceeds 1 MiB");
+  const audit = !current && project.audit ? new AuditTrail(project) : undefined;
   const patch = new History(project).execute(command, { label });
+  if (audit && patch.changes.length) {
+    audit.append(project, patch, {
+      revision: audit.lastRevision + 1,
+      timestamp: new Date().toISOString(),
+      origin: "user",
+      label,
+    });
+    project.audit = audit.data;
+  }
   const outputs = stageOutputs(project, exports);
   let revision: number | undefined;
   if (current && pending) {

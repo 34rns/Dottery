@@ -11,7 +11,18 @@ import { runMcp } from "../packages/mcp/dist/stdio.js";
 
 const HOST = "127.0.0.1";
 const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" };
-const CLI_COMMANDS = ["run", "render", "sheet", "gif", "refs", "inbox", "export", "import"];
+const CLI_COMMANDS = [
+  "run",
+  "render",
+  "sheet",
+  "gif",
+  "refs",
+  "inbox",
+  "export",
+  "import",
+  "export_making_of",
+  "replay",
+];
 const SERVE_HELP = `Usage: dottery serve [--headless | --watch] [--sample | --project PATH]
                      [--no-open] [--daemon-port PORT] [--config PATH]
 

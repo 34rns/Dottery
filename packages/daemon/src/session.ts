@@ -1,4 +1,5 @@
 import {
+  AuditTrail,
   assertAiScope,
   cloneProject,
   deserializeProject,
@@ -78,6 +79,7 @@ function hasReviewCommand(command: CommandData): boolean {
 }
 
 export class ProjectSession {
+  readonly audit: AuditTrail;
   readonly projectId: string;
   #path?: string;
   readonly history: History;
@@ -93,10 +95,13 @@ export class ProjectSession {
   readonly #editorNavigation: EditorControlEvent[] = [];
 
   constructor(project: Project, path?: string) {
-    this.#project = project;
+    this.audit = new AuditTrail(project);
+    this.#revision = this.audit.lastRevision;
+    const { audit: _audit, ...working } = project;
+    this.#project = working;
     this.projectId = project.id;
     this.#path = path;
-    this.history = new History(project);
+    this.history = new History(working);
   }
 
   get project(): Project {
@@ -136,7 +141,12 @@ export class ProjectSession {
   }
 
   nativeBytes(): Uint8Array {
-    return encodeNative(this.#project);
+    return encodeNative(this.persistedProject());
+  }
+
+  persistedProject(): Project {
+    const audit = this.audit.data;
+    return audit ? { ...this.#project, audit } : this.#project;
   }
 
   changesSince(revision: number) {
@@ -326,6 +336,16 @@ export class ProjectSession {
       };
     }
     this.#revision++;
+    const rationale = origin === "user" ? undefined : this.aiReview.state.status?.reason;
+    const painted = actual.changes.find((change) => change.kind === "pixels")?.target;
+    this.audit.append(this.#project, actual, {
+      revision: this.#revision,
+      timestamp: new Date().toISOString(),
+      origin,
+      label,
+      ...(painted ? { spriteId: painted.spriteId, frame: painted.frameIndex } : {}),
+      ...(rationale ? { rationale } : {}),
+    });
     if (origin === "user") this.aiReview.afterUser();
     else this.aiReview.afterAi(this.#project, this.#revision, label);
     const change = summarizePatch(this.#project, actual, this.#revision, origin);

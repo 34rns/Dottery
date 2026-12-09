@@ -6,6 +6,12 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E18 making-of replay and audit trail
+
+- Added bounded native audit deltas from actual committed art revisions, including Undo/Redo, timestamps and AI rationale. Added desktop replay, revision restore, GIF/PNG sequence, and CLI making-of export. The workspace gate passed 2,947 tests at two workers after a transient browser-lifecycle failure passed on rerun. Two real Chromium replay cases passed. Independent review is active.
+- Review repairs preserve audit history through offline editing, retain rolling metadata, validate both directions, require the restore revision fence, use recorded stage targets, and retain 256 colors in opaque GIF frames. A compiled daemon native-save probe rebuilt both frames byte-for-byte.
+- Final workspace: 2,955 tests at two workers, three targeted Chromium tests, lint/typecheck, all five builds and 140 exact MCP schemas. The rolling-retention reader adjustment passed 11 targeted tests. E19 is next.
+
 ## 2026-12-09: E17 canvas pins and change proposals
 
 - Added preset guide pins, a detached before/after and ghost proposal preview, and explicit editor-only approval. Review repaired empty-frame creation on pinned sprites and added captured revision checks for pin creation in the daemon queue. The initial gate passed 2,925 coverage tests, 153 Chromium cases and all 140 tool schemas.

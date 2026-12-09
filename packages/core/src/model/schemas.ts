@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { projectAuditSchema } from "./audit.js";
 import { idSchema, nameSchema } from "./identity.js";
 import { referenceAssetRecordSchema, referenceAssetSchema, refImageSchema } from "./reference.js";
 
@@ -511,6 +512,7 @@ export const projectBaseSchema = z.strictObject({
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
   ...artDirectionFields,
+  audit: projectAuditSchema.optional(),
 });
 export const projectSchema = projectBaseSchema
   .extend({

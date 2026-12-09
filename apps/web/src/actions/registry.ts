@@ -64,6 +64,7 @@ const browser = {
   tour: "Navigate local onboarding and help.",
   copySetup: "Write setup text to the system clipboard.",
   dismissError: "Dismiss a browser alert.",
+  exportReplay: "Prepare or download the browser's making-of replay export.",
   preferences:
     "Edit local preferences outside the safe remote subset, including shortcut bindings.",
   recovery: "Manage this browser's crash-recovery data.",
@@ -71,6 +72,8 @@ const browser = {
   inbox: "Open or close the browser's opaque-ID Inbox.",
   referenceView: "Select, compare, pan or zoom the local reference preview.",
   referenceGrid: "Show a decoded reference's local grid suggestion.",
+  replay: "Open, seek, or control the browser's read-only making-of replay.",
+  restoreReplayRevision: "Confirm and restore an audit revision as the approved editor.",
   watch: "Navigate browser-local Watch playback and activity or change takeover state.",
   preview: "Open, close or control a detached local preview.",
   settingsDialog: "Open the browser preferences form.",

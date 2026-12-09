@@ -52,18 +52,23 @@ test("committed app edits autosave a native file, restart restores fresh history
   await prompt.getByRole("button", { name: "Restore project", exact: true }).click();
   await expect(page.getByTestId("sprite-canvas")).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
-  const pixel = await page.evaluate(async () => {
+  const restored = await page.evaluate(async () => {
     const storagePath = "/src/recovery/storage.ts",
       formatsPath = "/src/recovery/codec.ts";
     const { readRecoveryRecord } = await import(storagePath);
     const { decodeRecoveryRecord } = await import(formatsPath);
     const record = await readRecoveryRecord();
     const project = await decodeRecoveryRecord(record);
-    return [
-      ...project.sprites[0].cels[0].buffer.data.slice((2 * 16 + 2) * 4, (2 * 16 + 2) * 4 + 4),
-    ];
+    return {
+      pixel: [
+        ...project.sprites[0].cels[0].buffer.data.slice((2 * 16 + 2) * 4, (2 * 16 + 2) * 4 + 4),
+      ],
+      audit: project.audit?.entries.map(
+        ({ revision, origin }: { revision: number; origin: string }) => [revision, origin],
+      ),
+    };
   });
-  expect(pixel).toEqual([54, 90, 90, 255]);
+  expect(restored).toEqual({ pixel: [54, 90, 90, 255], audit: [[1, "user"]] });
   let confirmation = "";
   page.once("dialog", async (dialog) => {
     confirmation = dialog.message();

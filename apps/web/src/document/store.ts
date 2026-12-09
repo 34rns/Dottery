@@ -1,4 +1,5 @@
 import {
+  AuditTrail,
   cloneProject,
   type EditorAction,
   type EditorControlEvent,
@@ -13,6 +14,7 @@ import {
 } from "@dottery/core/commands";
 import type { HistoryState, Origin, WatchHint } from "@dottery/daemon/protocol";
 import { type AiReviewConnection, createAiReviewConnection } from "./ai-review.js";
+import { type AuditConnection, createAuditConnection } from "./audit.js";
 import { createInboxConnection, type InboxConnection } from "./inbox.js";
 import {
   boundedId,
@@ -21,6 +23,7 @@ import {
   MAX_COMMAND_BYTES,
   MAX_TRANSPORT_BYTES,
   parseServerMessage,
+  readBoundedJson,
   readEditorSnapshot,
   snapshotProject,
 } from "./protocol.js";
@@ -45,8 +48,12 @@ export interface DocumentState {
 
 export interface DocumentStore {
   aiReview?: AiReviewConnection;
+  audit?: AuditConnection;
   inbox?: InboxConnection;
   setAiPaused?(paused: boolean): void;
+  exportNative?(): Promise<Blob>;
+  /** Borrow a matching artwork and audit pair for immediate native encoding or worker hand-off. */
+  getPersistedProject?(expectedRevision?: number): Project | undefined;
   getState(): DocumentState;
   subscribe(listener: () => void): () => void;
   subscribeEditor?(listener: (action: EditorAction, documentRevision?: number) => void): () => void;
@@ -89,13 +96,15 @@ function assertExpectedRevision(revision: number, expected: number | undefined):
 }
 
 export function createStandaloneStore(input: Project): DocumentStore {
-  const project = cloneProject(input),
+  const audit = new AuditTrail(input);
+  const { audit: _audit, ...artwork } = input;
+  const project = cloneProject(artwork),
     history = new History(project),
     events = subscriptions();
   let closed = false;
   let state: DocumentState = {
     project,
-    revision: 0,
+    revision: audit.lastRevision,
     history: historyMetadata(history),
     lastPatch: undefined,
     mode: "standalone",
@@ -104,16 +113,23 @@ export function createStandaloneStore(input: Project): DocumentStore {
     origin: null,
     error: null,
   };
-  function change(operation: () => Patch | undefined): void {
+  function change(label: string, operation: () => Patch | undefined): void {
     if (closed) throw new Error("This document store is closed.");
     try {
       if (state.revision === Number.MAX_SAFE_INTEGER)
         throw new Error("Document revision limit reached.");
       const patch = operation();
       if (patch?.changes.length) {
+        const revision = state.revision + 1;
+        audit.append(project, patch, {
+          revision,
+          timestamp: new Date().toISOString(),
+          origin: "user",
+          label,
+        });
         state = {
           ...state,
-          revision: state.revision + 1,
+          revision,
           history: historyMetadata(history),
           lastPatch: patch,
           origin: "user",
@@ -134,15 +150,20 @@ export function createStandaloneStore(input: Project): DocumentStore {
     }
   }
   return {
+    getPersistedProject(expectedRevision = state.revision) {
+      if (closed || state.revision !== expectedRevision) return undefined;
+      const attachment = audit.data;
+      return attachment ? { ...project, audit: attachment } : project;
+    },
     getState: () => state,
     subscribe: events.subscribe,
     execute: (command, label, expectedRevision) =>
-      change(() => {
+      change(label, () => {
         assertExpectedRevision(state.revision, expectedRevision);
         return history.execute(command, { label });
       }),
-    undo: () => change(() => history.undo()),
-    redo: () => change(() => history.redo()),
+    undo: () => change("Undo", () => history.undo()),
+    redo: () => change("Redo", () => history.redo()),
     close() {
       if (closed) return;
       closed = true;
@@ -186,9 +207,10 @@ export async function connectDaemonStoreWithSignal(
   let deadline: ReturnType<typeof setTimeout> | undefined;
   let pending: { id: string; revision: number } | undefined;
   let resyncWatch: { revision: number; hint: WatchHint } | undefined;
-  let adopting = false;
+  let httpEditing = false;
   let sequence = 0;
   const clientId = crypto.randomUUID();
+  const nativeExportLifetime = new AbortController();
   let resolveInitial: (store: DocumentStore) => void, rejectInitial: (cause: Error) => void;
   const initial = new Promise<DocumentStore>((resolve, reject) => {
     resolveInitial = resolve;
@@ -289,7 +311,7 @@ export async function connectDaemonStoreWithSignal(
     clearDeadline();
     discardEditorSelections();
     aiReview.disconnect();
-    const uncertain = pending !== undefined || adopting;
+    const uncertain = pending !== undefined || httpEditing;
     pending = undefined;
     resyncWatch = undefined;
     awaitingSnapshot = true;
@@ -436,7 +458,7 @@ export async function connectDaemonStoreWithSignal(
             lastPatch: undefined,
             mode: "daemon",
             status: "ready",
-            pending: pending !== undefined || adopting,
+            pending: pending !== undefined || httpEditing,
             origin: state?.origin ?? null,
             watchSupported: [watchSocketProtocol, editorSocketProtocol].includes(current.protocol),
             aiPaused: message.aiPaused ?? false,
@@ -500,7 +522,8 @@ export async function connectDaemonStoreWithSignal(
       socket?.readyState !== 1
     )
       throw new Error("The shared document is not ready. Wait for connection and sync.");
-    if (state.pending || adopting) throw new Error("Wait for the pending edit to be acknowledged.");
+    if (state.pending || httpEditing)
+      throw new Error("Wait for the pending edit to be acknowledged.");
     if (input.type === "command") {
       assertExpectedRevision(state.revision, input.expectedRevision);
       if (!input.label.trim() || input.label.length > 256)
@@ -524,38 +547,93 @@ export async function connectDaemonStoreWithSignal(
       throw cause;
     }
   }
+  async function confirmHttpEdit<Reply extends { revision: number }>(
+    expectedRevision: number,
+    blockedMessage: string,
+    resyncMessage: string,
+    request: () => Promise<Reply>,
+  ): Promise<Reply> {
+    if (
+      closed ||
+      httpEditing ||
+      state?.status !== "ready" ||
+      state.pending ||
+      state.revision !== expectedRevision
+    )
+      throw new Error(blockedMessage);
+    httpEditing = true;
+    update({ pending: true, error: null });
+    try {
+      const reply = await request();
+      if (!closed && state.revision < reply.revision) {
+        highWater = Math.max(highWater, reply.revision);
+        if (state.status === "ready") resync(resyncMessage);
+      }
+      return reply;
+    } finally {
+      httpEditing = false;
+      if (!closed) update({ pending: pending !== undefined });
+    }
+  }
+  const audit = createAuditConnection(base, projectId);
   const inbox = createInboxConnection(base, projectId);
   const store: DocumentStore = {
     aiReview: aiReview.connection,
+    audit: {
+      ...audit,
+      restore: (revision, expectedRevision) =>
+        confirmHttpEdit(
+          expectedRevision,
+          "The shared project changed. Check the current revision before restoring.",
+          "Confirming the replay restore…",
+          () => audit.restore(revision, expectedRevision),
+        ),
+    },
     setAiPaused: (paused) => {
       if (!state?.watchSupported) throw new Error("The daemon does not support Watch controls.");
       send({ type: "watch-control", paused });
     },
     inbox: {
       list: inbox.list,
-      async adopt(itemId, spriteId, mode, expectedRevision, signal) {
-        if (
-          closed ||
-          adopting ||
-          state?.status !== "ready" ||
-          state.pending ||
-          state.revision !== expectedRevision
-        )
-          throw new Error("Wait for the shared project to sync before adopting an image.");
-        adopting = true;
-        update({ pending: true, error: null });
-        try {
-          const reply = await inbox.adopt(itemId, spriteId, mode, expectedRevision, signal);
-          if (!closed && state.revision < reply.revision) {
-            highWater = Math.max(highWater, reply.revision);
-            if (state.status === "ready") resync("Confirming the Inbox edit…");
-          }
-          return reply;
-        } finally {
-          adopting = false;
-          if (!closed) update({ pending: pending !== undefined });
-        }
-      },
+      adopt: (itemId, spriteId, mode, expectedRevision, signal) =>
+        confirmHttpEdit(
+          expectedRevision,
+          "Wait for the shared project to sync before adopting an image.",
+          "Confirming the Inbox edit…",
+          () => inbox.adopt(itemId, spriteId, mode, expectedRevision, signal),
+        ),
+    },
+    async exportNative() {
+      if (closed || state?.status !== "ready" || state.pending)
+        throw new Error("Wait for the shared project to sync before saving.");
+      const response = await fetch(`${base}/api/projects/${encodeURIComponent(projectId)}/export`, {
+        method: "POST",
+        cache: "no-store",
+        redirect: "error",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ format: "native" }),
+        signal: AbortSignal.any([nativeExportLifetime.signal, AbortSignal.timeout(30_000)]),
+      });
+      if (!response.ok) {
+        const reply = (await readBoundedJson(response, 8192, "native export error").catch(
+          () => null,
+        )) as { error?: unknown } | null;
+        throw new Error(
+          typeof reply?.error === "string" && reply.error.trim()
+            ? reply.error.slice(0, 512)
+            : "Could not export the shared project.",
+        );
+      }
+      const length = Number(response.headers.get("content-length"));
+      const invalid = "The shared project export has an invalid size.";
+      if (!Number.isSafeInteger(length) || length <= 0 || length > MAX_TRANSPORT_BYTES) {
+        await response.body?.cancel();
+        throw new Error(invalid);
+      }
+      const archive = await response.blob();
+      if (archive.size !== length) throw new Error(invalid);
+      nativeExportLifetime.signal.throwIfAborted();
+      return archive;
     },
     getState() {
       if (!state) throw new Error("The daemon snapshot is not ready.");
@@ -577,6 +655,7 @@ export async function connectDaemonStoreWithSignal(
     close() {
       if (closed) return;
       closed = true;
+      nativeExportLifetime.abort();
       clearTimeout(timer);
       clearDeadline();
       cancelEditorSync();

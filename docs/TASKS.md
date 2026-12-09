@@ -67,7 +67,7 @@ The user authorized E17–E25 in order, with separate verification before each a
 | [x] | E15 | Pro art process library and style presets | |
 | [x] | E16 | AI status panel (read-only), checkpoints, variants, scope locks | |
 | [x] | E17 | Canvas pins and change proposals | |
-| [ ] | E18 | Making-of replay and audit trail | |
+| [x] | E18 | Making-of replay and audit trail | |
 | [ ] | E19 | Brand and icon | |
 | [ ] | E20 | Demo project and automated screenshots | |
 | [ ] | E21 | Professional README | |

@@ -63,6 +63,7 @@ export function applyReviewAction(
       details = {
         checkpoint: review.submit(session.project, session.revision, action.stage, action.summary),
       };
+      session.audit.annotateStage(action.stage, action.summary);
       break;
     case "decision":
       details = { checkpoint: review.decision(action.id) };
@@ -75,6 +76,7 @@ export function applyReviewAction(
       break;
     case "save":
       details = { snapshot: review.saveSnapshot(session.project, session.revision, action.name) };
+      session.audit.annotateStage(action.name);
       break;
     case "restore":
       restore(review.snapshot(action.id));

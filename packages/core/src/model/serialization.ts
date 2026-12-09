@@ -1,3 +1,4 @@
+import { strToU8 } from "fflate";
 import { z } from "zod";
 import { decodeBase64, encodeBase64, validateBase64 } from "./base64.js";
 import {
@@ -5,6 +6,7 @@ import {
   MAX_REFERENCE_ASSET_BYTES,
   type ReferenceAsset,
   referenceAssetRecordSchema,
+  referenceHash,
   referenceMimeSchema,
 } from "./reference.js";
 import {
@@ -132,7 +134,7 @@ export const projectSnapshotSchema = projectBaseSchema
 export type ProjectSnapshot = z.infer<typeof projectSnapshotSchema>;
 
 const legacyProjectSnapshotSchema = projectBaseSchema
-  .omit({ artBrief: true, styleBibles: true })
+  .omit({ artBrief: true, styleBibles: true, audit: true })
   .extend({
     schemaVersion: z.literal(1),
     sprites: z.array(snapshotSpriteSchema.omit({ references: true, styleBibleId: true })),
@@ -178,6 +180,10 @@ export function serializeProject(project: Project): string {
       ),
   };
   return JSON.stringify(snapshot);
+}
+
+export function auditBaselineHash(project: Project): string {
+  return referenceHash(strToU8(serializeProject({ ...project, audit: undefined })));
 }
 
 export function deserializeProject(text: string): Project {

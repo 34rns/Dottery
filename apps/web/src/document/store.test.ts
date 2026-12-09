@@ -1,5 +1,6 @@
 import {
   type AiReviewState,
+  AuditTrail,
   createCel,
   createLayer,
   createPalette,
@@ -11,6 +12,7 @@ import {
   serializeProject,
 } from "@dottery/core";
 import { History, type Patch } from "@dottery/core/commands";
+import { decodeNative, encodeNative } from "@dottery/core/formats";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { connectDaemonStore, createStandaloneStore, type DocumentStore } from "./store.js";
 
@@ -104,6 +106,65 @@ afterEach(() => {
 });
 
 describe("standalone DocumentStore", () => {
+  test("continues an opened audit across standalone edits and history without modifying Patch1", () => {
+    const input = project();
+    const original = new AuditTrail(input);
+    const first = new History(input).execute(setPixel(17));
+    original.append(input, first, {
+      revision: 1,
+      timestamp: "2026-12-09T12:00:00.000Z",
+      origin: "ai:brush",
+      label: "Paint the seed",
+    });
+    const opened = decodeNative(encodeNative({ ...input, audit: original.data }));
+    const store = createStandaloneStore(opened);
+    try {
+      expect(store.getState()).toMatchObject({ revision: 1, history: { undoCount: 0 } });
+      expect(store.getState().project).not.toHaveProperty("audit");
+      expect(store.getPersistedProject?.(1)?.audit).toEqual(opened.audit);
+      store.execute(setPixel(81), "Paint a local pixel", 1);
+      store.execute(setPixel(81), "No-change pixel", 2);
+      store.execute(
+        {
+          type: "RenameLayer",
+          params: { spriteId: target.spriteId, layerId: target.layerId, name: "Ink" },
+        },
+        "Rename outline",
+        2,
+      );
+      expect(JSON.stringify(store.getState().lastPatch)).not.toContain('"audit"');
+      expect(store.getPersistedProject?.(1)).toBeUndefined();
+      store.undo();
+      store.undo();
+      store.redo();
+      expect(store.getState().project).not.toHaveProperty("audit");
+
+      const captured = store.getPersistedProject?.(6);
+      if (!captured) throw new Error("Missing persisted standalone revision");
+      const restored = new AuditTrail(decodeNative(encodeNative(captured)));
+      expect(
+        restored.entries.map(({ revision, origin, label }) => [revision, origin, label]),
+      ).toEqual([
+        [1, "ai:brush", "Paint the seed"],
+        [2, "user", "Paint a local pixel"],
+        [3, "user", "Rename outline"],
+        [4, "user", "Undo"],
+        [5, "user", "Undo"],
+        [6, "user", "Redo"],
+      ]);
+      const pixelAt = (revision: number) =>
+        restored.projectAt(revision).sprites[0]?.cels[0]?.buffer.data[0];
+      expect([0, 1, 2, 3, 4, 5, 6].map(pixelAt)).toEqual([0, 17, 81, 81, 81, 17, 81]);
+      expect(restored.projectAt(3).sprites[0]?.layers[0]?.name).toBe("Ink");
+      expect(serializeProject(restored.projectAt(6))).toBe(
+        serializeProject(store.getState().project),
+      );
+      expect(opened.audit?.entries).toHaveLength(1);
+    } finally {
+      store.close();
+    }
+  });
+
   test("rejects a command prepared against an earlier revision", () => {
     const store = createStandaloneStore(project());
     store.execute(setPixel(255), "Confirmed", 0);

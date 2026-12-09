@@ -2,6 +2,8 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  AuditTrail,
+  cloneProject,
   createCel,
   createLayer,
   createPalette,
@@ -10,6 +12,7 @@ import {
   createSprite,
   serializeProject,
 } from "@dottery/core";
+import { History } from "@dottery/core/commands";
 import { decodeNative, decodePng, encodeNative } from "@dottery/core/formats";
 import { type DaemonHandle, startDaemon } from "@dottery/daemon";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -57,6 +60,25 @@ async function script(data: unknown) {
   await writeFile(path, JSON.stringify(data));
   return ["run", path];
 }
+
+test("detached script writes retain prior audited revisions and append the new edit", async () => {
+  const working = cloneProject(project);
+  const trail = new AuditTrail(working);
+  const patch = new History(working).execute(pixel(0));
+  trail.append(working, patch, {
+    revision: 1,
+    timestamp: "2026-12-09T00:00:00.000Z",
+    origin: "ai:test",
+    label: "First pixel",
+  });
+  await writeFile(join(directory, "base.dottery"), encodeNative({ ...working, audit: trail.data }));
+  await runScript(
+    await script({ project: "base.dottery", operations: [pixel(1, 0, green)], exports: [native] }),
+  );
+  const saved = new AuditTrail(decodeNative(await readFile(join(directory, "edited.dottery"))));
+  expect(saved.entries.map(({ label }) => label)).toEqual(["First pixel", "Run script"]);
+  expect(serializeProject(saved.projectAt(1))).toBe(serializeProject(working));
+});
 
 async function startLive() {
   const configPath = join(directory, "daemon.json");

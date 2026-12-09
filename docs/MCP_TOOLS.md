@@ -41,9 +41,14 @@ dottery run draw.ts --live my-project --daemon-url http://127.0.0.1:7433
 dottery render art.dottery --sprite courier --frame 0 --scale 4 --out preview.png
 dottery sheet art.dottery --tag Walk --out walk.png
 dottery gif art.dottery --tag Walk --out walk.gif
+dottery export_making_of art.dottery portfolio
+dottery replay art.dottery --format gif --out replay-gif --sprite courier --frame 0 --speed 2
+dottery replay art.dottery --format sequence --out replay-pngs
 dottery refs add study.png --project my-project --sprite courier
 dottery inbox list
 ```
+
+The making-of command writes Markdown and its PNG images to the output directory. `replay` reads the audit trail saved in the local project and writes a GIF or an ordered PNG sequence to its output directory. Replay uses the first sprite and frame 0 by default; `--frame` is zero-based and `--speed` is a playback multiplier. For a project without recorded edits, make an AI edit in a shared project and save it before exporting a replay. Both commands preserve the source file and refuse to overwrite existing outputs.
 
 The script object has `project` (native file path for detached runs), optional `label` and `vars`, `operations`, and `exports`. Operations use the same core `{type,params}` descriptors as `dottery_apply_operations`. Use an exact `{"$var":"name"}` value to substitute a JSON value in an operation. A loop is `{"repeat":{"as":"x","count":4,"operations":[...]}}`; `as` binds a zero-based integer for that loop. The expansion is bounded to 512 leaf commands, submitted as one Batch. A TypeScript file is executed as a local module and must default-export the same schema within five seconds; use TypeScript files you trust. JSON scripts interpret only data and the declared loop form.
 

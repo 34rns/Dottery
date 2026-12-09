@@ -12,6 +12,13 @@ export {
 } from "./ai-review.js";
 export { assertAiScope } from "./ai-scope.js";
 export { buildVariant } from "./ai-variants.js";
+export {
+  type AuditArtifact,
+  type AuditReplayOptions,
+  AuditTrail,
+  exportAuditReplay,
+  exportMakingOf,
+} from "./audit.js";
 
 export { composeWithReferences } from "./compositor/index.js";
 export {
@@ -19,6 +26,7 @@ export {
   type EditorControlEvent,
   editorActionSchema,
 } from "./editor-controls.js";
+export type { AuditEntry } from "./model/audit.js";
 export { cloneBuffer, cloneProject, cloneSprite } from "./model/clone.js";
 export {
   createCel,

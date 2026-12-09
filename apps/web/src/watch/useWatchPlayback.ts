@@ -10,10 +10,7 @@ export {
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
-export function useWatchPlayback(input: WatchPlaybackInput, preferReducedMotion = false) {
-  const [queue] = useState(() => new PlaybackQueue());
-  const [view, setView] = useState(() => queue.getSnapshot());
-  const clock = useRef<{ request: number } | null>(null);
+export function usePrefersReducedMotion() {
   const [reducedMotion, setReducedMotion] = useState(
     () => typeof window !== "undefined" && window.matchMedia(reducedMotionQuery).matches,
   );
@@ -25,6 +22,14 @@ export function useWatchPlayback(input: WatchPlaybackInput, preferReducedMotion 
     update();
     return () => media.removeEventListener("change", update);
   }, []);
+  return reducedMotion;
+}
+
+export function useWatchPlayback(input: WatchPlaybackInput, preferReducedMotion = false) {
+  const [queue] = useState(() => new PlaybackQueue());
+  const [view, setView] = useState(() => queue.getSnapshot());
+  const clock = useRef<{ request: number } | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
 
   const stopClock = useCallback(() => {
     const run = clock.current;

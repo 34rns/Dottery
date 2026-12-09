@@ -1,6 +1,8 @@
 /** biome-ignore-all lint/style/noNonNullAssertion: The test decoders assert complete emitted fixtures. */
 import { decode } from "fast-png";
 import { describe, expect, it } from "vitest";
+import { AuditTrail, exportAuditReplay } from "../audit.js";
+import { History } from "../commands/history.js";
 import { createProject, createRgbaBuffer, createSprite } from "../model/factories.js";
 import type { Project, Tag } from "../model/schemas.js";
 import { serializeProject } from "../model/serialization.js";
@@ -265,6 +267,42 @@ function apng(bytes: Uint8Array) {
 }
 
 describe("GIF/APNG decoded animation contracts", () => {
+  it("replays ordered artwork on the final GIF grid with speed-adjusted holds", () => {
+    const input = project([[...R, ...T]]);
+    const trail = new AuditTrail(input);
+    const history = new History(input);
+    const timestamp = "2026-12-09T00:00:00.000Z";
+    trail.append(
+      input,
+      history.execute({
+        type: "SetPixels",
+        params: {
+          target: { spriteId: "sprite", layerId: "layer", frameIndex: 0 },
+          pixels: [{ x: 1, y: 0, color: { r: 0, g: 0, b: 255, a: 255 } }],
+        },
+      }),
+      { revision: 1, timestamp, origin: "ai:artist", label: "Add blue" },
+    );
+    trail.append(
+      input,
+      history.execute({
+        type: "ResizeCanvas",
+        params: { spriteId: "sprite", width: 3, height: 1, anchor: "top-left" },
+      }),
+      { revision: 2, timestamp, origin: "user", label: "Resize" },
+    );
+    const [artifact] = exportAuditReplay(trail, { spriteId: "sprite", format: "gif", speed: 2 });
+    expect(artifact?.mime).toBe("image/gif");
+    const replay = gif(artifact!.data);
+    expect([replay.width, replay.height]).toEqual([3, 1]);
+    expect(replay.frames.map(({ data, delay }) => [data, delay])).toEqual([
+      [[...R, ...T, ...T], 130],
+      [[...R, ...B, ...T], 130],
+      [[...R, ...B, ...T], 380],
+    ]);
+    expect(replay.frames.at(-1)?.data).toEqual(gif(exportGif(input, "sprite")).frames[0]?.data);
+  });
+
   it("decodes exact GIF colors, half-up/minimum delays and clears preceding pixels", () => {
     const decoded = gif(
       exportGif(
@@ -301,6 +339,51 @@ describe("GIF/APNG decoded animation contracts", () => {
   it("retains all 256 opaque colors without reserving an unused transparent entry", () => {
     const data = Array.from({ length: 256 }, (_, i) => [i, i, i, 255]).flat();
     expect(gif(exportGif(project([data], [100], 256), "sprite")).frames[0]!.data).toEqual(data);
+  });
+
+  it("retains every opaque GIF color between transparent frames and at the end of replay", () => {
+    const blank = Array<number>(256 * 4).fill(0);
+    const opaque = Array.from({ length: 256 }, (_, i) => [i, 255 - i, i ^ 125, 255]).flat();
+    const sparse = [...blank.slice(0, -4), ...B];
+    const animation = gif(
+      exportGif(project([blank, opaque, sparse, opaque], undefined, 256), "sprite"),
+    );
+    expect(animation.frames.map(({ data }) => data)).toEqual([blank, opaque, sparse, opaque]);
+    expect(animation.frames.map(({ transparent }) => transparent)).toEqual([0, -1, 0, -1]);
+
+    const input = project([blank], undefined, 256);
+    const trail = new AuditTrail(input);
+    const history = new History(input);
+    trail.append(
+      input,
+      history.execute({
+        type: "SetPixels",
+        params: {
+          target: { spriteId: "sprite", layerId: "layer", frameIndex: 0 },
+          pixels: Array.from({ length: 256 }, (_, x) => ({
+            x,
+            y: 0,
+            color: { r: x, g: 255 - x, b: x ^ 125, a: 255 },
+          })),
+        },
+      }),
+      { revision: 1, timestamp: "2026-12-09T00:00:00.000Z", origin: "ai:artist", label: "Paint" },
+    );
+    const replay = gif(exportAuditReplay(trail, { spriteId: "sprite", format: "gif" })[0]!.data);
+    expect(replay.frames.map(({ data }) => data)).toEqual([blank, opaque]);
+  });
+
+  it("initializes transparent disposal without reducing a fully populated opening palette", () => {
+    const opaque = Array.from({ length: 256 }, (_, i) => [i, i, i, 255]).flat();
+    const blank = Array<number>(256 * 4).fill(0);
+    const sparse = [...B, ...blank.slice(4)];
+    const decoded = gif(exportGif(project([opaque, sparse], undefined, 256), "sprite"));
+    expect([decoded.width, decoded.height]).toEqual([256, 1]);
+    expect(decoded.frames.map(({ data, delay }) => [data, delay])).toEqual([
+      [blank, 0],
+      [opaque, 100],
+      [sparse, 100],
+    ]);
   });
 
   it("clears an opaque frame before a transparent frame even with local color tables", () => {

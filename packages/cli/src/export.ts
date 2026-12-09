@@ -1,6 +1,6 @@
 import { lstat, mkdir, open, unlink } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import type { Project } from "@dottery/core";
+import { AuditTrail, exportAuditReplay, exportMakingOf, type Project } from "@dottery/core";
 import {
   decodeAseprite,
   decodeNative,
@@ -22,6 +22,9 @@ Scale is an integer from 1 to 2048. --frame is zero-based; render defaults to fr
 Pass --sprite ID to select a sprite; otherwise exports use the first sprite.
 `;
 const IMPORT_HELP = "Usage: dottery import <file.ase|file.aseprite> --out <file.dottery>\n";
+const MAKING_OF_HELP = "Usage: dottery export_making_of <project.dottery> <output-dir>\n";
+const REPLAY_HELP =
+  "Usage: dottery replay <project.dottery> --format gif|sequence --out <output-dir> [--sprite ID] [--frame N] [--speed N]\n";
 
 export type ExportRequest = {
   input: string;
@@ -33,29 +36,39 @@ export type ExportRequest = {
   spriteId?: string;
 };
 
-export function parseExportArgs(args: readonly string[]): ExportRequest {
-  const action = args[0];
-  if (
-    !action ||
-    !["export", "render", "sheet", "gif"].includes(action) ||
-    !args[1] ||
-    args[1].startsWith("-")
-  )
-    throw new Error(HELP);
+function parseFlags(args: readonly string[], allowed: readonly string[]): Map<string, string> {
   const flags = new Map<string, string>();
-  for (let i = 2; i < args.length; i += 2) {
+  for (let i = 0; i < args.length; i += 2) {
     const name = args[i];
     const value = args[i + 1];
-    if (
-      !name ||
-      !["--format", "--out", "--scale", "--tag", "--frame", "--sprite"].includes(name) ||
-      (name === "--format" && action !== "export")
-    )
-      throw new Error(`Unknown argument: ${name}`);
+    if (!name || !allowed.includes(name)) throw new Error(`Unknown argument: ${name}`);
     if (flags.has(name)) throw new Error(`Duplicate flag: ${name}`);
     if (!value || value.startsWith("--")) throw new Error(`Missing value for ${name}`);
     flags.set(name, value);
   }
+  return flags;
+}
+
+function parseFrame(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const frame = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(frame))
+    throw new Error("--frame must be a zero-based integer");
+  return frame;
+}
+
+export function parseExportArgs(args: readonly string[]): ExportRequest {
+  const [action, input, ...rest] = args;
+  if (
+    !action ||
+    !["export", "render", "sheet", "gif"].includes(action) ||
+    !input ||
+    input.startsWith("-")
+  )
+    throw new Error(HELP);
+  const allowed = ["--out", "--scale", "--tag", "--frame", "--sprite"];
+  if (action === "export") allowed.push("--format");
+  const flags = parseFlags(rest, allowed);
   const format = action === "render" ? "png" : action === "export" ? flags.get("--format") : action;
   const out = flags.get("--out");
   const scaleText = flags.get("--scale") ?? "1";
@@ -69,19 +82,13 @@ export function parseExportArgs(args: readonly string[]): ExportRequest {
   )
     throw new Error("--scale must be an integer from 1 to 2048");
   const tag = flags.get("--tag");
-  const frame = flags.get("--frame");
-  if (frame !== undefined && tag !== undefined) throw new Error("Use either --frame or --tag");
-  if (frame !== undefined && (!/^\d+$/.test(frame) || !Number.isSafeInteger(Number(frame))))
-    throw new Error("--frame must be a zero-based integer");
+  if (flags.has("--frame") && tag !== undefined) throw new Error("Use either --frame or --tag");
+  const frame = parseFrame(flags.get("--frame"));
   const frames =
-    frame !== undefined
-      ? [Number(frame)]
-      : action === "render" && tag === undefined
-        ? [0]
-        : undefined;
+    frame !== undefined ? [frame] : action === "render" && tag === undefined ? [0] : undefined;
   const spriteId = flags.get("--sprite");
   return {
-    input: args[1],
+    input,
     format,
     out,
     scale: Number(scaleText),
@@ -255,13 +262,78 @@ export function buildOutputs(project: Project, request: Omit<ExportRequest, "inp
   return outputs;
 }
 
+async function writeExportAssets(
+  out: string,
+  files: readonly { filename: string; data: Uint8Array }[],
+): Promise<string> {
+  const root = resolve(out);
+  const outputs = files.map(({ filename, data }) => {
+    // Preserve relative report links and reject unsafe leaf names on every platform.
+    if (
+      !filename ||
+      /[^\w.-]/.test(filename) ||
+      filename.startsWith(".") ||
+      filename.endsWith(".") ||
+      /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(filename)
+    )
+      throw new Error(`Unsafe export filename: ${JSON.stringify(filename)}`);
+    return { path: join(root, filename), data };
+  });
+  await writeOutputs(outputs);
+  return `Exported ${outputs.length} file${outputs.length === 1 ? "" : "s"}.\n`;
+}
+
+async function runMakingOf(args: readonly string[]): Promise<string> {
+  const [, input, out] = args;
+  if (args.length === 2 && input === "--help") return MAKING_OF_HELP;
+  if (args.length !== 3 || !input || input.startsWith("-") || !out || out.startsWith("-"))
+    throw new Error(MAKING_OF_HELP);
+  return writeExportAssets(out, exportMakingOf(await readNativeProject(input)));
+}
+
+async function runReplay(args: readonly string[]): Promise<string> {
+  const [, input, ...rest] = args;
+  if (input === "--help" && rest.length === 0) return REPLAY_HELP;
+  if (!input || input.startsWith("-")) throw new Error(REPLAY_HELP);
+  const flags = parseFlags(rest, ["--format", "--out", "--sprite", "--frame", "--speed"]);
+  const format = flags.get("--format");
+  const out = flags.get("--out");
+  if (format !== "gif" && format !== "sequence")
+    throw new Error("--format must be gif or sequence");
+  if (!out) throw new Error("--out is required");
+  const frame = parseFrame(flags.get("--frame"));
+  const speedText = flags.get("--speed");
+  const speed = speedText === undefined ? undefined : Number(speedText);
+  if (speed !== undefined && (!Number.isFinite(speed) || speed <= 0))
+    throw new Error("--speed must be a positive number");
+  const project = await readNativeProject(input);
+  const trail = new AuditTrail(project);
+  if (trail.entries.length === 0)
+    throw new Error(
+      "No saved audit entries. Make an AI edit in the shared project, save it, and try again.",
+    );
+  const spriteId = flags.get("--sprite") ?? project.sprites[0]?.id;
+  if (!spriteId) throw new Error("Project has no sprite to replay");
+  return writeExportAssets(
+    out,
+    exportAuditReplay(trail, {
+      spriteId,
+      format,
+      ...(frame === undefined ? {} : { frame }),
+      ...(speed === undefined ? {} : { speed }),
+    }),
+  );
+}
+
 export async function runCli(args: readonly string[]): Promise<string> {
   if (args[0] === "run") return (await import("./run-script.js")).runScript(args);
   if (args[0] === "refs" || args[0] === "inbox")
     return (await import("./daemon-actions.js")).runDaemonAction(args);
   if (args[0] === "import") return importAseprite(args);
+  if (args[0] === "export_making_of") return runMakingOf(args);
+  if (args[0] === "replay") return runReplay(args);
   if (args.length === 1 && args[0] === "--help")
-    return `${HELP}\n${IMPORT_HELP}\nUsage: dottery run <script.json|script.ts> [--live PROJECT_ID [--daemon-url URL] [--config PATH]]\n       dottery refs add <file> --project ID --sprite ID [--daemon-url URL] [--config PATH]\n       dottery inbox list [--daemon-url URL] [--config PATH]\n`;
+    return `${HELP}\n${IMPORT_HELP}${MAKING_OF_HELP}${REPLAY_HELP}\nUsage: dottery run <script.json|script.ts> [--live PROJECT_ID [--daemon-url URL] [--config PATH]]\n       dottery refs add <file> --project ID --sprite ID [--daemon-url URL] [--config PATH]\n       dottery inbox list [--daemon-url URL] [--config PATH]\n`;
   if (
     args.length === 2 &&
     args[1] === "--help" &&
