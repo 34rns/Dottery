@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E0–E26 complete locally; extension audit and backlog recorded
+description: Dottery 0.1.0 published on GitHub with live Pages and media kit
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -73,7 +73,7 @@ E25 `8729abf` is verified locally. `pnpm release:prepare v0.1.0` generated the a
 
 E26 completes the extension pack. [[AUDIT_EXTENSION]] records each result and [[TASKS#Extension audit backlog]] ranks the remaining work. Fresh lint, typecheck, build, 2,955 coverage tests (97.83% core lines), 156 Chromium cases, 140 exact MCP contracts, clean-clone installs, installed Watch/headless export hashes, 18 site routes, local Lighthouse and dependency/credential review are recorded. The assistant's Sedge study uses real MCP and has verified Idle/Walk GIFs; the scoped artwork critique had zero high findings, while full reference comparison retained 30 high background-distance reports. Public About and Pages have not been applied.
 
-**Stop boundary:** No prompts remain. Release, publication, and backlog changes await separate authorization. Extension commits stay local on `dottery-extension`; no tag, release, deployment, registry entry, or announcement was published. Recheck with `pnpm test:coverage --maxWorkers=2`, `pnpm --filter @dottery/web test:e2e`, `node scripts/check-mcp-contract.mjs`, and `pnpm site:build && pnpm site:check`.
+**Publication:** The user approved the GitHub release and repository presentation. [GitHub v0.1.0](https://github.com/34rns/Dottery/releases/tag/v0.1.0) points to `69c7ec8`; all four hosted asset digests match the reviewed files. GitHub About now uses the approved description, topics and [docs homepage](https://34rns.github.io/Dottery/). [Pages run 48301217494](https://github.com/34rns/Dottery/actions/runs/48301217494) passed and Chromium opened the public [browser demo](https://34rns.github.io/Dottery/app/). npm and registry submissions remain separate. The first main CI ran four coverage workers and hit test/daemon deadlines; the follow-up serializes that coverage job. No extension prompts remain.
 
 ## Published product baseline
 

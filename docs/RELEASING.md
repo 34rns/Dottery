@@ -1,6 +1,6 @@
 # Releasing Dottery
 
-The first release is **0.1.0**. Review its [release notes and screenshots](releases/0.1.0.md) and the [changelog](../CHANGELOG.md). Local build output lives in `dist/release-assets/v0.1.0/`; these artifacts are generated and excluded from Git.
+The first release is [**0.1.0 on GitHub**](https://github.com/34rns/Dottery/releases/tag/v0.1.0). It includes the CLI tarball, web ZIP, complete media kit and SHA-256 checksums. GitHub's asset digests were verified against the uploaded files. The npm package has not been published. See the [release notes](releases/0.1.0.md) and [changelog](../CHANGELOG.md). Local build output in `dist/release-assets/v0.1.0/` is excluded from Git.
 
 ## Version and prepare
 

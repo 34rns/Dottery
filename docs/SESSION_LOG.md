@@ -6,6 +6,11 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: GitHub 0.1.0 publication
+
+- Fast-forwarded GitHub `main` and published `v0.1.0` at `69c7ec8`. Attached the CLI tarball, web ZIP, full 43-entry logo/screenshot kit and checksums. Checked all hosted asset digests and release screenshots. Updated About, 20 topics, the README and the repository website. Pages run 48301217494 passed; verified that the public browser demo opened Lantern Trail in Chromium.
+- Local 2,955 tests, lint, typecheck, release build, 140 MCP contracts and 18 site routes passed. Main CI run 48301023580 hit coverage/daemon deadlines with four workers; rerun the same coverage checks serially on the hosted runner. npm publication remains off.
+
 ## 2026-12-09: E26 extension audit
 
 - Audited E0–E25 in `docs/AUDIT_EXTENSION.md`; recorded DONE/PARTIAL/MISSING checks and ranked follow-up work in `docs/TASKS.md`. Reviewed all brand/media files and the fresh Beginner flow, reran the clean-clone install, and checked public metadata and Pages without changing them.
