@@ -6,7 +6,7 @@ All notable changes to Dottery are recorded here. The format follows [Keep a Cha
 
 ## [0.1.0] - 2026-12-09
 
-First release candidate. Public availability is tracked in [GitHub Releases](https://github.com/34rns/Dottery/releases).
+First public GitHub release. Downloads and media are listed in [GitHub Releases](https://github.com/34rns/Dottery/releases).
 
 ### Added
 

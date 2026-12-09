@@ -7,6 +7,7 @@
   <a href="docs/MCP_TOOLS.md"><img alt="MCP stdio server" src="https://img.shields.io/badge/MCP-stdio-377d87"></a>
   <a href="CONTRIBUTING.md"><img alt="Pull requests welcome" src="https://img.shields.io/badge/PRs-welcome-377d87"></a>
   <a href="https://github.com/34rns/Dottery/commits/main/"><img alt="Last commit to main" src="https://img.shields.io/github/last-commit/34rns/Dottery/main"></a>
+  <p><a href="https://34rns.github.io/Dottery/app/"><strong>Try in your browser</strong></a> · <a href="https://github.com/34rns/Dottery/releases/latest"><strong>Download Dottery</strong></a> · <a href="https://34rns.github.io/Dottery/">Read the docs</a></p>
 </div>
 
 ![Dottery's Watch panel shows an MCP assistant drawing a stroke on Tern's sprite](docs/media/ai-draws-live.gif)
@@ -36,7 +37,13 @@ The [Lantern Trail demo](examples/demo-hero/) is a small forest scene with an ed
 
 ## Quick start
 
-Have Git, Node.js 26.12.1 (the CI version), and pnpm 12.26.0 available. Run these three lines in your terminal:
+With Node.js 26.12.1 installed, download `dottery-0.1.0.tgz` from the [GitHub release](https://github.com/34rns/Dottery/releases/latest). In the download directory, run:
+
+```sh
+npx --yes --package=./dottery-0.1.0.tgz -- dottery serve --watch --sample
+```
+
+To build from source instead, use Git and pnpm 12.26.0:
 
 ```sh
 git clone https://github.com/34rns/Dottery.git && cd Dottery
@@ -177,4 +184,5 @@ Tool and navigation shortcuts apply when the canvas has focus. See the [full sho
 - **Support and security:** Find help in [SUPPORT.md](SUPPORT.md) and use the private reporting path in [SECURITY.md](SECURITY.md).
 - **Changelog:** [Changes by version](CHANGELOG.md).
 - **Docs site and browser demo:** [Build and preview locally](site/README.md).
+- **Brand and screenshots:** [Browse the media gallery](docs/media/README.md) or download the complete kit from the [release](https://github.com/34rns/Dottery/releases/latest).
 - **License and credits:** [MIT](LICENSE). Thanks to the Dottery contributors. See [example artwork licenses](examples/LICENSES.md), [brand assets](docs/BRAND.md), and [capture credits](docs/media/README.md).
