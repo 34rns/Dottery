@@ -52,7 +52,7 @@ jobs:
           docker compose -p dottery-release-smoke config --quiet
           docker compose -p dottery-release-smoke up --build --wait --wait-timeout 45
           docker compose -p dottery-release-smoke exec -T daemon dottery doctor --daemon-port 0
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dottery-release
           path: dist/release-assets/${{ github.ref_name }}/
