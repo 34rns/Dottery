@@ -1,6 +1,6 @@
 ---
 name: dottery-handoff
-description: E10 verified; E11 AI control parity next
+description: E10 and E11 verified locally; E12 awaits advancement
 tags: [dottery, handoff, continuity]
 updated: 2026-12-09
 ---
@@ -24,7 +24,16 @@ E8 `66ba622` is verified: 2,485 tests, 98.34% core lines, frozen install, lint/t
 
 E9 Beginner mode is reviewed and verified: 2,496 tests in 121 files (98.34% core lines), 142 Chromium cases, lint/typecheck/five builds, 74 exact MCP schemas and the installed Windows tarball. Chromium verified the full fresh-profile tour through PNG download, native and reference intake, the 375px wizard, safe recovery/shared copies, and confirmed tour progress after resync. The installed smoke also changed launcher port and checked that Pro mode persisted; E8 output parity remains byte-exact.
 
-E10 is reviewed and verified: 2,564 tests in 124 files (98.29% core lines), 145 Chromium cases, lint/typecheck/five builds, and all 74 MCP schemas. Real browser checks covered editable Walk/FPS/Undo, exact Phaser atlas downloads and ordered reference-frame imports. Engine sidecars and supported import instructions are in [[SHEET_MAKER]]; destination engine imports were not run. E11 is the next authorized task. E12 is outside this run.
+E10 `a01575c` is reviewed and verified: 2,564 tests in 124 files (98.29% core lines), 145 Chromium cases, lint/typecheck/five builds, and all 74 MCP schemas. Real browser checks covered editable Walk/FPS/Undo, exact Phaser atlas downloads and ordered reference-frame imports. Engine sidecars and supported import instructions are in [[SHEET_MAKER]]; destination engine imports were not run.
+
+E11 is reviewed and verified locally: 107 MCP tools, a single UI action registry, separate negotiated editor controls, one-Undo batches up to 10,000 leaves with dry runs, and lossless raw pixel runs. Review repairs fence stale selections, bound bulk raster work, avoid misleading staged revision predictions, and align sparse targets, onion ranges and guide offsets with the browser. [[CAPABILITY_MATRIX]] describes the browser-local presentation exceptions.
+
+- `pnpm lint` (404 files), `pnpm typecheck`, and `pnpm test:coverage --maxWorkers=4` (2,630 tests in 128 files; 98.07% core lines) passed.
+- `pnpm pack:local` built all five workspaces. `node scripts/check-mcp-contract.mjs --write` and `node scripts/check-mcp-contract.mjs` verified all 107 live schemas and examples. All 74 E10 tool names remain; only `dottery_apply_operations` changed its existing schema.
+- `pnpm --filter @dottery/web exec playwright test` passed all 146 Chromium cases. The compiled stdio bridge drove the browser without an artwork revision or Undo entry. A fresh offline Windows install of the tarball passed `node scripts/check-headless.mjs`, including byte-exact headless/Watch PNG, sheet and GIF exports, typed scripts, and reference/Inbox intake.
+- The existing Vite main-chunk size warning persists. Other browser engines and destination-engine imports were not run.
+
+The extension commits are local to `dottery-extension`. E12 (Art brief and style bible) is the next unchecked prompt and awaits the user's next instruction. Start with the session-start protocol and [[EXTENSION_PROMPT_PACK]] E12 when authorized.
 
 ## Published product baseline
 

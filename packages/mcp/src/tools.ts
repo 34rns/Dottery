@@ -1,5 +1,7 @@
 import {
   blendModeSchema,
+  cloneProject,
+  colorModeSchema,
   createCel,
   createIndexedBuffer,
   createLayer,
@@ -15,9 +17,18 @@ import {
 } from "@dottery/core";
 import { hexToRgba, rgbaToHex } from "@dottery/core/color";
 import {
+  type CelTarget,
   type CommandData,
   createCommand,
+  encodePixelRuns,
   History,
+  MAX_BULK_COMMANDS,
+  MAX_COMMANDS,
+  MAX_RAW_PIXELS,
+  MAX_RAW_RUNS,
+  type Patch,
+  rawPixelRegionSchema,
+  rawPixelRunsSchema,
   registry,
   serializeBuffer,
 } from "@dottery/core/commands";
@@ -40,6 +51,9 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { type DaemonClient, MAX_COMMAND_BYTES } from "./daemon-client.js";
+import { registerEditorEdits } from "./editor-edits.js";
+import { registerEditorViews } from "./editor-views.js";
+import { registerEditorWorkflows } from "./editor-workflows.js";
 import { compactToolError } from "./errors.js";
 import { registerHelperTools } from "./helper-tools.js";
 import { registerPrompts } from "./prompts.js";
@@ -112,6 +126,7 @@ type WatchMode = Exclude<z.infer<typeof watchSchema>, undefined>;
 const watchTools = new Set([
   "create_sprite",
   "set_pixels",
+  "set_pixels_raw",
   "draw_line",
   "draw_rect",
   "draw_ellipse",
@@ -124,6 +139,12 @@ const watchTools = new Set([
   "set_layer_props",
   "add_frame",
   "duplicate_frame",
+  "animation_quick_start",
+  "transform",
+  "clipboard_cut",
+  "clipboard_paste",
+  "set_tile",
+  "stamp_tiles",
   "set_frame_duration",
   "create_tag",
   "set_palette",
@@ -166,6 +187,91 @@ export type Edit = {
   details?: Record<string, unknown>;
   content?: CallToolResult["content"];
 };
+type RawEditOptions = { dry_run?: true | undefined; expected_revision?: number | undefined };
+type RawChangeTarget = CelTarget & { bounds: Rect };
+
+function summarizeRawChange(project: Project, patch: Patch) {
+  const changed = patch.changes.length !== 0;
+  const structural = patch.changes.some((change) => change.kind === "value");
+  const targets: RawChangeTarget[] = [];
+  let bounds: Rect | null = null;
+  let truncated = false;
+  if (structural) return { changed, structural, bounds, targets, truncated };
+
+  for (const change of patch.changes) {
+    if (change.kind !== "pixels") continue;
+    let left = change.width;
+    let top = change.height;
+    let right = 0;
+    let bottom = 0;
+    for (const pixel of change.pixels) {
+      const x = pixel.index % change.width;
+      const y = Math.floor(pixel.index / change.width);
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x + 1);
+      bottom = Math.max(bottom, y + 1);
+    }
+    const area = { x: left, y: top, width: right - left, height: bottom - top };
+    if (bounds) {
+      const x = Math.min(bounds.x, area.x);
+      const y = Math.min(bounds.y, area.y);
+      bounds = {
+        x,
+        y,
+        width: Math.max(bounds.x + bounds.width, right) - x,
+        height: Math.max(bounds.y + bounds.height, bottom) - y,
+      };
+    } else bounds = area;
+
+    const { spriteId, layerId, frameIndex } = change.target;
+    const sprite = project.sprites.find((sprite) => sprite.id === spriteId);
+    const owner = sprite?.cels.find(
+      (cel) => cel.layerId === layerId && cel.frameIndex === frameIndex,
+    );
+    for (const cel of sprite?.cels ?? []) {
+      if (cel.buffer.data !== owner?.buffer.data) continue;
+      if (targets.length === 64) {
+        truncated = true;
+        break;
+      }
+      targets.push({ spriteId, layerId: cel.layerId, frameIndex: cel.frameIndex, bounds: area });
+    }
+  }
+  return { changed, structural, bounds, targets, truncated };
+}
+
+function previewRawChange(project: Project, command: CommandData, label: string) {
+  const detached = cloneProject(project);
+  const history = new History(detached, { maxEntries: 1 });
+  const patch = history.execute(command, { label });
+  if (patch.changes.length && history.undoCount === 0)
+    throw new RangeError("Edit exceeds the Undo history limit");
+  return summarizeRawChange(detached, patch);
+}
+
+function stagedBatchCommand(commands: CommandData[], allowBulk: boolean): CommandData {
+  if (allowBulk) {
+    const leaves: Exclude<CommandData, { type: "Batch" }>[] = [];
+    let count = 1;
+    let requireUndo = false;
+    const collect = (command: CommandData): void => {
+      count++;
+      if (command.type === "Batch") {
+        requireUndo ||= command.params.requireUndo === true;
+        for (const child of command.params.commands) collect(child);
+      } else leaves.push(command);
+    };
+    for (const command of commands) collect(command);
+    if (count > MAX_COMMANDS)
+      return validated({
+        type: "Batch",
+        params: { bulk: true, commands: leaves, ...(requireUndo ? { requireUndo: true } : {}) },
+      });
+  }
+  return validated({ type: "Batch", params: { commands } });
+}
+
 export type RegisterTool = <S extends z.ZodRawShape>(
   toolName: string,
   description: string,
@@ -298,6 +404,7 @@ export function registerTools(
   client: DaemonClient,
   origin: `ai:${string}`,
 ): void {
+  const toolNames = new Set<string>();
   let batch:
     | {
         projectId: string;
@@ -306,6 +413,7 @@ export function registerTools(
         commands: CommandData[];
         view: View;
         history: History;
+        raw: boolean;
         watch?: WatchMode;
       }
     | undefined;
@@ -348,55 +456,76 @@ export function registerTools(
     expectedRevision,
     ...(watch === undefined ? {} : { watch }),
   });
-  const post = async (
-    projectId: string,
-    command: CommandData,
-    label: string,
-    expectedRevision: number,
-    watch?: WatchMode,
-  ) => {
-    const body = commandBody(command, label, expectedRevision, watch);
+  const checkCommandBytes = (body: ReturnType<typeof commandBody>, pending = false): void => {
     if (Buffer.byteLength(JSON.stringify(body)) > MAX_COMMAND_BYTES)
-      throw new Error("Command exceeds 1 MiB; send fewer operations/pixels");
-    return mutationSchema.parse(await client.json(`${projectPath(projectId)}/commands`, body));
+      throw new Error(
+        pending
+          ? "Batch exceeds 1 MiB; end this batch before adding more operations"
+          : "Command exceeds 1 MiB; send fewer operations/pixels",
+      );
   };
+  const post = async (projectId: string, body: ReturnType<typeof commandBody>) =>
+    mutationSchema.parse(await client.json(`${projectPath(projectId)}/commands`, body));
   const edit = async (
     projectId: string,
     label: string,
-    build: (project: Project) => Edit | Promise<Edit>,
+    build: (project: Project, current: View) => Edit | Promise<Edit>,
+    raw?: RawEditOptions,
   ): Promise<CallToolResult> => {
     if (batch && batch.projectId !== projectId)
       throw new Error("A batch is open for another project; end_batch for that project first");
     const current = await view(projectId);
-    const { command: input, details, content } = await build(current.project);
+    if (raw?.expected_revision !== undefined && raw.expected_revision !== current.revision)
+      throw new Error("Project revision changed; inspect current state and rebuild the edit");
+    const { command: input, details, content } = await build(current.project, current);
     const command = validated(input);
+    const commands = batch ? [...batch.commands, command] : [command];
+    const watch = batch ? mergeWatch(batch.watch, callWatch) : callWatch;
+    const combined = batch ? stagedBatchCommand(commands, batch.raw || raw !== undefined) : command;
+    const body = commandBody(combined, batch?.label ?? label, current.revision, watch);
+    checkCommandBytes(body, batch !== undefined);
+    if (raw?.dry_run) {
+      const summary = previewRawChange(current.project, command, body.label);
+      return result({
+        project_id: projectId,
+        revision: current.revision,
+        // A staged delta can cancel earlier edits without advancing the committed revision.
+        ...(current.pending
+          ? {}
+          : { predicted_revision: current.revision + Number(summary.changed) }),
+        pending: current.pending,
+        dry_run: true,
+        ...summary,
+      });
+    }
     if (batch) {
-      const commands = [...batch.commands, command];
-      const combined = validated({ type: "Batch", params: { commands } });
-      const watch = mergeWatch(batch.watch, callWatch);
-      const body = commandBody(combined, batch.label, batch.revision, watch);
-      if (Buffer.byteLength(JSON.stringify(body)) > MAX_COMMAND_BYTES)
-        throw new Error("Batch exceeds 1 MiB; end this batch before adding more operations");
-      batch.history.execute(command);
+      const patch = batch.history.execute(command);
+      const summary = raw ? summarizeRawChange(batch.view.project, patch) : undefined;
       batch.commands = commands;
       batch.watch = watch;
+      batch.raw ||= raw !== undefined;
       return result(
         {
           project_id: projectId,
           revision: batch.revision,
           pending: true,
           queued: commands.length,
+          ...summary,
           changed: false,
           ...details,
         },
         content,
       );
     }
-    const output = await post(projectId, command, label, current.revision, callWatch);
+    // The conditional daemon POST applies to this same revision, including when its patch is too
+    // large for the response. Detached History also verifies that the edit can keep its Undo.
+    const summary = raw ? previewRawChange(current.project, command, label) : undefined;
+    const output = await post(projectId, body);
     return result(
       {
         project_id: projectId,
         revision: output.revision,
+        ...summary,
         changed: output.resync === true || output.patch !== null,
         history: output.history,
         ...details,
@@ -412,6 +541,7 @@ export function registerTools(
     readOnly = false,
     outputSchema?: z.ZodType,
   ) => {
+    const wireName = `dottery_${toolName}`;
     const schema = z.strictObject(shape);
     const needsTarget = watchWithTargetTools.has(toolName);
     const supportsWatch = needsTarget || watchTools.has(toolName);
@@ -419,7 +549,7 @@ export function registerTools(
       toolName === "end_batch" ? batchWatchSchema : needsTarget ? targetWatchSchema : watchSchema;
     const inputSchema = supportsWatch ? schema.extend({ watch: watchField }) : schema;
     server.registerTool<z.ZodType, typeof inputSchema>(
-      `dottery_${toolName}`,
+      wireName,
       {
         title: toolName.replaceAll("_", " "),
         description: `${description} Pixel edits use integer cel-local coordinates: top-left origin, x right, y down. Vision reads use the coordinate space specified above. Returns compact JSON with ai origin and committed revision; pending means no daemon edit yet.`,
@@ -461,6 +591,7 @@ export function registerTools(
         return pending;
       },
     );
+    toolNames.add(wireName);
   };
   register(
     "list_projects",
@@ -1010,7 +1141,8 @@ export function registerTools(
         label: args.label,
         commands: [],
         view: current,
-        history: new History(current.project, { maxEntries: 0 }),
+        history: new History(current.project, { maxEntries: 1 }),
+        raw: false,
       };
       return result({
         project_id: args.project_id,
@@ -1036,16 +1168,22 @@ export function registerTools(
         throw new Error(
           "Project revision changed during batch; staging discarded. Inspect current state and rebuild the batch",
         );
-      const output = await post(
-        args.project_id,
-        validated({ type: "Batch", params: { commands: pending.commands } }),
+      const command = stagedBatchCommand(pending.commands, pending.raw);
+      const body = commandBody(
+        command,
         pending.label,
         pending.revision,
         callWatch ?? pending.watch,
       );
+      checkCommandBytes(body);
+      const summary = pending.raw
+        ? previewRawChange(current.project, command, body.label)
+        : undefined;
+      const output = await post(args.project_id, body);
       return result({
         project_id: args.project_id,
         revision: output.revision,
+        ...summary,
         changed: output.resync === true || output.patch !== null,
         history: output.history,
       });
@@ -1057,21 +1195,87 @@ export function registerTools(
   ];
   register(
     "apply_operations",
-    "Apply up to 512 public core leaf command descriptors atomically in ONE call/undo step. Use core camelCase params and RGBA objects/index bytes. Nested Batch is excluded; every descriptor is validated by core.",
+    "Apply up to 10,000 public core leaf command descriptors in one Undo, within the 1 MiB command limit. Use core camelCase params; nested Batch is excluded. dry_run: true returns the predicted change without queuing or committing it.",
     {
       ...projectFields,
       label: name.default("AI operations"),
+      expected_revision: index.optional(),
+      dry_run: z.literal(true).optional(),
       operations: z
         .array(
           z.strictObject({ type: z.enum(commandTypes), params: z.record(z.string(), z.unknown()) }),
         )
         .min(1)
-        .max(512),
+        .max(MAX_BULK_COMMANDS),
+    },
+    async (args) => {
+      if (Buffer.byteLength(JSON.stringify(args.operations)) > MAX_COMMAND_BYTES)
+        throw new Error("Command exceeds 1 MiB; send fewer operations/pixels");
+      return edit(
+        args.project_id,
+        args.label,
+        () => ({
+          command: validated({
+            type: "Batch",
+            params: {
+              commands: args.operations,
+              ...(args.operations.length >= MAX_COMMANDS ? { bulk: true } : {}),
+            },
+          }),
+        }),
+        args,
+      );
+    },
+  );
+  const rawFields = { ...targetFields, region: rawPixelRegionSchema };
+  register(
+    "get_pixels_raw",
+    `Read native bytes from an existing image cel. Row-major runs [count, value] use #rrggbbaa or indexed bytes and may cross rows. Up to ${MAX_RAW_PIXELS} pixels and ${MAX_RAW_RUNS} runs; use smaller regions when needed.`,
+    rawFields,
+    async (args) => {
+      const current = await view(args.project_id);
+      const sprite = spriteIn(current.project, args.sprite_id);
+      const cel = sprite.cels.find(
+        (cel) => cel.layerId === args.layer && cel.frameIndex === args.frame,
+      );
+      if (!cel) throw new Error("Target image cel does not exist");
+      return result({
+        ...args,
+        revision: current.revision,
+        pending: current.pending,
+        changed: false,
+        color_mode: cel.buffer.colorMode,
+        runs: encodePixelRuns(cel.buffer, args.region),
+      });
+    },
+    true,
+  );
+  register(
+    "set_pixels_raw",
+    `Replace an exact region of an existing image cel in one Undo. Row-major runs [count, value] must fill the region, using #rrggbbaa or existing index bytes. Up to ${MAX_RAW_PIXELS} pixels and ${MAX_RAW_RUNS} runs.`,
+    {
+      ...rawFields,
+      color_mode: colorModeSchema,
+      runs: rawPixelRunsSchema,
+      expected_revision: index.optional(),
     },
     async (args) =>
-      edit(args.project_id, args.label, () => ({
-        command: validated({ type: "Batch", params: { commands: args.operations } }),
-      })),
+      edit(
+        args.project_id,
+        "Set raw pixels",
+        () => ({
+          command: {
+            type: "SetPixelsRaw",
+            params: {
+              target: target(args),
+              region: args.region,
+              colorMode: args.color_mode,
+              runs: args.runs,
+            },
+          },
+        }),
+        args,
+      ),
   );
   const readFields = { ...spriteFields, layer: id.optional(), frame: index.default(0) };
   const regionFields = { ...readFields, region: visionRegion.optional() };
@@ -1314,6 +1518,18 @@ export function registerTools(
     true,
   );
   registerHelperTools({ register, view, edit, result, pixelColor });
+  registerEditorEdits({ register, view, edit, result, client });
+  registerEditorViews({ register, client, view, result, toolNames: () => [...toolNames].sort() });
+  registerEditorWorkflows({
+    register,
+    client,
+    view,
+    edit,
+    result,
+    requireNoBatch() {
+      if (batch) throw new Error("Call end_batch for the open project before using this tool");
+    },
+  });
   registerPrompts(server, view);
   registerReferenceTools(server, {
     client,

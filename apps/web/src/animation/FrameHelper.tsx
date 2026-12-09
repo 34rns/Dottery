@@ -1,5 +1,6 @@
 import type { Palette, Sprite } from "@dottery/core";
 import { useId, useMemo, useState } from "react";
+import { actionButton } from "../actions/registry.js";
 import type { PanelCommand } from "../panels/types.js";
 import { checkAnimation, frameRateCommand } from "./frame-helper.js";
 import "./frame-helper.css";
@@ -58,14 +59,18 @@ export function FrameHelper({
         <button
           type="button"
           disabled={disabled || draft === null}
-          onClick={() => {
+          {...actionButton("SetFrameDuration", () => {
             edit(() => frameRateCommand(sprite.id, fps), "Set animation frame rate");
             setDraft(null);
-          }}
+          })}
         >
           Apply FPS
         </button>
-        <button type="button" aria-expanded={inspecting} onClick={() => setInspecting(!inspecting)}>
+        <button
+          type="button"
+          aria-expanded={inspecting}
+          {...actionButton("preview", () => setInspecting(!inspecting))}
+        >
           Check animation
         </button>
       </div>
@@ -77,7 +82,11 @@ export function FrameHelper({
               <li key={id}>
                 <span>{message}</span>
                 {fix && fixLabel ? (
-                  <button type="button" disabled={disabled} onClick={() => edit(fix, fixLabel)}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    {...actionButton("Batch", () => edit(fix, fixLabel))}
+                  >
                     {fixLabel}
                   </button>
                 ) : null}

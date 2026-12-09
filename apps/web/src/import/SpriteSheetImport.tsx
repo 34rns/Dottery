@@ -2,6 +2,7 @@ import { frameSchema, type Project, type ReferenceAsset } from "@dottery/core";
 import type { CelTarget, CommandData } from "@dottery/core/commands";
 import type { RasterImage, SliceOptions } from "@dottery/core/formats";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import { SheetPreview } from "./SheetPreview.js";
 import {
   captureImportTarget,
@@ -445,14 +446,14 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
                 <button
                   type="button"
                   aria-disabled={selectedIndex === 0}
-                  onClick={() => moveSelectedFrame(-1)}
+                  {...actionButton("sheetView", () => moveSelectedFrame(-1))}
                 >
                   Move earlier
                 </button>
                 <button
                   type="button"
                   aria-disabled={selectedIndex === frames.length - 1}
-                  onClick={() => moveSelectedFrame(1)}
+                  {...actionButton("sheetView", () => moveSelectedFrame(1))}
                 >
                   Move later
                 </button>
@@ -479,7 +480,7 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
               </p>
               <button
                 type="button"
-                onClick={() => {
+                {...actionButton("sheetView", () => {
                   if (durationMs === null) setDuration(String(DEFAULT_DURATION_MS));
                   setEditedFrames(
                     (old) =>
@@ -490,7 +491,7 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
                       ) ?? null,
                   );
                   setError(null);
-                }}
+                })}
               >
                 {durationMs === null
                   ? `Reset invalid durations to ${DEFAULT_DURATION_MS} ms`
@@ -522,10 +523,16 @@ export function SpriteSheetImport(props: SpriteSheetImportProps) {
           />
         ) : null}
         <div className="sheet-actions">
-          <button type="button" onClick={close}>
+          <button type="button" {...actionButton("closeDialog", close)}>
             Cancel
           </button>
-          <button type="submit" disabled={!valid}>
+          <button
+            type="submit"
+            {...actionAttributes(
+              reference && destination === "frames" ? "referenceFrames" : "ImportSpriteSheet",
+            )}
+            disabled={!valid}
+          >
             {destination === "frames" ? "Import frames" : "Import sprites"}
           </button>
         </div>

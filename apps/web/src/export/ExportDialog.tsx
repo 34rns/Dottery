@@ -1,5 +1,6 @@
 import type { Project } from "@dottery/core";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
 import { writeClipboardPng } from "../selection/clipboard.js";
 import { ExportPreview } from "./ExportPreview.js";
 import { defaultExportSettings, type ExportSettings, prepareExport } from "./export.js";
@@ -205,6 +206,12 @@ export function ExportDialog(props: ExportDialogProps) {
     </label>
   );
 
+  const downloadAction =
+    draft.format === "apng"
+      ? "exportApng"
+      : draft.format === "sequence"
+        ? "exportImageSequence"
+        : "export";
   return (
     <dialog
       ref={dialog}
@@ -220,7 +227,7 @@ export function ExportDialog(props: ExportDialogProps) {
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          download();
+          runAction(downloadAction, download);
         }}
         aria-busy={busy}
       >
@@ -416,19 +423,23 @@ export function ExportDialog(props: ExportDialogProps) {
           </ul>
         )}
         <div className="export-actions">
-          <button type="button" onClick={close}>
+          <button type="button" {...actionButton("closeDialog", close)}>
             Close
           </button>
           <button
             type="button"
             disabled={!image || busy || !current}
-            onClick={() => {
+            {...actionButton("copyExportPng", () => {
               void copy();
-            }}
+            })}
           >
             Copy PNG
           </button>
-          <button type="submit" disabled={!prepared.value || busy || !current}>
+          <button
+            type="submit"
+            {...actionAttributes(downloadAction)}
+            disabled={!prepared.value || busy || !current}
+          >
             {busy ? "Working…" : multiple ? "Prepare downloads" : "Download"}
           </button>
         </div>

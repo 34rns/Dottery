@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { actionButton } from "../actions/registry.js";
 import type { InboxAdoption, InboxConnection, InboxItem, InboxMode } from "../document/inbox.js";
 import "../files/files.css";
 
@@ -83,7 +84,7 @@ export function InboxDialog({
     >
       <header>
         <h2 id={title}>Inbox</h2>
-        <button type="button" disabled={adopting} onClick={onClose}>
+        <button type="button" disabled={adopting} {...actionButton("closeDialog", onClose)}>
           Close
         </button>
       </header>
@@ -109,14 +110,14 @@ export function InboxDialog({
                 <button
                   type="button"
                   disabled={disabled || adopting || !!listError}
-                  onClick={() => void adopt(item.id, "asReference")}
+                  {...actionButton("adoptInbox", () => void adopt(item.id, "asReference"))}
                 >
                   Add as reference
                 </button>
                 <button
                   type="button"
                   disabled={disabled || adopting || !!listError}
-                  onClick={() => void adopt(item.id, "asSprite")}
+                  {...actionButton("adoptInbox", () => void adopt(item.id, "asSprite"))}
                 >
                   Add as sprite
                 </button>

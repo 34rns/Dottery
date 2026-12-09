@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
 import { shortcutRegistry } from "../shortcuts/registry.js";
 import {
   defaultPreferences,
@@ -136,7 +137,7 @@ export function SettingsDialog({ preferences, onSave, onClose }: SettingsDialogP
         aria-busy={saving}
         onSubmit={(event) => {
           event.preventDefault();
-          void save();
+          void runAction("preferences", save);
         }}
       >
         <h2 id={titleId}>Settings</h2>
@@ -204,6 +205,7 @@ export function SettingsDialog({ preferences, onSave, onClose }: SettingsDialogP
               <label>
                 Theme
                 <select
+                  {...actionAttributes("settings")}
                   value={draft.theme}
                   onChange={(event) => {
                     const value = event.currentTarget.value as EditorPreferences["theme"];
@@ -278,17 +280,17 @@ export function SettingsDialog({ preferences, onSave, onClose }: SettingsDialogP
           <button
             type="button"
             disabled={saving}
-            onClick={() => {
+            {...actionButton("preferences", () => {
               setDraft(draftOf(defaultPreferences()));
               setError(null);
-            }}
+            })}
           >
             Reset defaults
           </button>
-          <button type="button" disabled={saving} onClick={close}>
+          <button type="button" disabled={saving} {...actionButton("closeDialog", close)}>
             Cancel
           </button>
-          <button type="submit" disabled={saving}>
+          <button type="submit" {...actionAttributes("preferences")} disabled={saving}>
             {saving ? "Saving…" : "Save"}
           </button>
         </div>

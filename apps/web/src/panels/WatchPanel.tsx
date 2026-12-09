@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import { type WatchActivity, type WatchSpeed, watchRates } from "../watch/useWatchPlayback.js";
 import "./watch.css";
 
@@ -101,6 +102,7 @@ export function WatchPanel({
       <label className="watch-speed">
         Playback speed
         <select
+          {...actionAttributes("watch")}
           value={preferences.speed}
           onChange={(event) =>
             onPreferences({
@@ -121,6 +123,7 @@ export function WatchPanel({
         <label htmlFor={rateId}>Pixels per second</label>
         <output htmlFor={rateId}>{rate}</output>
         <input
+          {...actionAttributes("watch")}
           id={rateId}
           type="range"
           min="1"
@@ -133,18 +136,19 @@ export function WatchPanel({
         />
       </div>
       <div className="watch-buttons">
-        <button type="button" onClick={onPause} disabled={!active}>
+        <button type="button" {...actionButton("watch", onPause)} disabled={!active}>
           {paused ? "Resume playback" : "Pause"}
         </button>
-        <button type="button" onClick={onStep} disabled={!active || !paused}>
+        <button type="button" {...actionButton("watch", onStep)} disabled={!active || !paused}>
           Step
         </button>
-        <button type="button" onClick={onSkip} disabled={!active}>
+        <button type="button" {...actionButton("watch", onSkip)} disabled={!active}>
           Skip to end
         </button>
       </div>
       <label className="watch-setting">
         <input
+          {...actionAttributes("watch")}
           type="checkbox"
           checked={preferences.lockCanvas}
           onChange={(event) =>
@@ -155,6 +159,7 @@ export function WatchPanel({
       </label>
       <label className="watch-setting">
         <input
+          {...actionAttributes("watch")}
           type="checkbox"
           checked={preferences.follow}
           onChange={(event) =>
@@ -163,7 +168,12 @@ export function WatchPanel({
         />
         Follow AI
       </label>
-      <button type="button" className="watch-takeover" onClick={onTakeOver} disabled={blocked}>
+      <button
+        type="button"
+        className="watch-takeover"
+        {...actionButton("watch", onTakeOver)}
+        disabled={blocked}
+      >
         {aiPaused ? "Resume AI edits" : "Take over"}
       </button>
       <h3>AI activity</h3>
@@ -180,7 +190,11 @@ export function WatchPanel({
             const retained = canReplay(entry);
             return (
               <li key={entry.revision}>
-                <button type="button" disabled={!retained && !layer} onClick={() => onJump(entry)}>
+                <button
+                  type="button"
+                  disabled={!retained && !layer}
+                  {...actionButton("watch", () => onJump(entry))}
+                >
                   <span>
                     <strong>{entry.origin.slice(3)}</strong> · {label}
                     {coordinates}

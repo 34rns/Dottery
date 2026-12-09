@@ -1,8 +1,17 @@
 import { useId, useLayoutEffect, useRef } from "react";
+import { actionButton, type UIActionId } from "../actions/registry.js";
 import { Icon } from "../Icon.js";
 import "./starter.css";
 
 export type WelcomeAction = "image" | "animation" | "sheet" | "reference" | "open" | "tour";
+const welcomeActions = {
+  image: "createProject",
+  animation: "animationQuickStart",
+  sheet: "sheetExport",
+  reference: "addReference",
+  open: "openProject",
+  tour: "tour",
+} as const satisfies Record<WelcomeAction, UIActionId>;
 
 const choices = [
   { action: "image", label: "New image", icon: "pencil" },
@@ -80,7 +89,7 @@ export function Welcome({
             key={action}
             className={action === "image" ? "starter-choice-primary" : undefined}
             type="button"
-            onClick={() => onAction(action)}
+            {...actionButton(welcomeActions[action], () => onAction(action))}
           >
             <Icon name={icon} />
             <span>{label}</span>
@@ -89,10 +98,10 @@ export function Welcome({
       </div>
 
       <footer className="starter-actions">
-        <button type="button" onClick={onPro}>
+        <button type="button" {...actionButton("mode", onPro)}>
           Switch to Pro
         </button>
-        <button className="starter-secondary" type="button" onClick={onClose}>
+        <button className="starter-secondary" type="button" {...actionButton("welcome", onClose)}>
           Continue to editor
         </button>
       </footer>

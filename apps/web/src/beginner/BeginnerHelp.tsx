@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import "./help.css";
 
 const mcpSetup = JSON.stringify(
@@ -69,7 +70,7 @@ export function BeginnerHelp({
     >
       <header className="beginner-help-header">
         <h2 id={title}>Drawing help</h2>
-        <button type="button" onClick={onClose}>
+        <button type="button" {...actionButton("closeDialog", onClose)}>
           Close
         </button>
       </header>
@@ -94,6 +95,7 @@ export function BeginnerHelp({
           <h3>Reading and motion</h3>
           <label className="beginner-help-control">
             <input
+              {...actionAttributes("settings")}
               type="checkbox"
               checked={reducedMotion}
               onChange={(event) => onReducedMotion(event.currentTarget.checked)}
@@ -103,6 +105,7 @@ export function BeginnerHelp({
           <label className="beginner-help-control beginner-help-size">
             <span>Text size</span>
             <input
+              {...actionAttributes("settings")}
               type="range"
               min={100}
               max={150}
@@ -114,7 +117,7 @@ export function BeginnerHelp({
           </label>
         </section>
         <details className="beginner-help-ai">
-          <summary>AI coach (optional)</summary>
+          <summary {...actionAttributes("menu")}>AI coach (optional)</summary>
           <div className="beginner-help-section">
             <p>
               Connect Dottery to your AI client with MCP and open a shared project. Then paste one
@@ -138,7 +141,7 @@ export function BeginnerHelp({
               JSON into the settings of a client that uses <code>mcpServers</code>.
             </p>
             <div className="beginner-help-copy">
-              <button type="button" onClick={() => void copySetup()}>
+              <button type="button" {...actionButton("copySetup", () => void copySetup())}>
                 Copy MCP setup
               </button>
               <span role="status">{copyStatus}</span>

@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { actionAttributes, runAction, type UIActionId } from "./actions/registry.js";
 
 export function IntegerField({
   label,
@@ -7,6 +8,7 @@ export function IntegerField({
   min,
   max,
   onCommit,
+  action,
 }: {
   label: string;
   name: string;
@@ -14,6 +16,7 @@ export function IntegerField({
   min: number;
   max: number;
   onCommit: (value: number) => void;
+  action?: UIActionId;
 }) {
   const id = useId();
   const [draft, setDraft] = useState(String(value));
@@ -30,13 +33,15 @@ export function IntegerField({
     }
     setInvalid(false);
     setDraft(String(number));
-    onCommit(number);
+    if (action) runAction(action, () => onCommit(number));
+    else onCommit(number);
   }
   return (
     <div className="integer-field">
       <label htmlFor={id}>{label}</label>
       <div className="number-input">
         <input
+          {...(action ? actionAttributes(action) : {})}
           id={id}
           aria-label={name}
           type="text"

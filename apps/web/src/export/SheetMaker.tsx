@@ -11,6 +11,7 @@ import {
 } from "@dottery/core/formats";
 import { imageSize } from "image-size";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import { SheetPreview } from "../import/SheetPreview.js";
 import { decodeReferenceAssetImage } from "../reference/intake.js";
 import "../import/import.css";
@@ -388,7 +389,7 @@ export function SheetMaker({
           <h2 id={titleId}>Sprite Sheet Maker</h2>
           <p id={helpId}>Arrange frames for export.</p>
         </div>
-        <button type="button" onClick={close}>
+        <button type="button" {...actionButton("closeDialog", close)}>
           Close
         </button>
       </header>
@@ -453,7 +454,7 @@ export function SheetMaker({
                         type="button"
                         aria-label={`Move ${name} up`}
                         disabled={index === 0}
-                        onClick={() => moveFrame(index, -1)}
+                        {...actionButton("sheetView", () => moveFrame(index, -1))}
                       >
                         Up
                       </button>
@@ -461,14 +462,16 @@ export function SheetMaker({
                         type="button"
                         aria-label={`Move ${name} down`}
                         disabled={index === files.length - 1}
-                        onClick={() => moveFrame(index, 1)}
+                        {...actionButton("sheetView", () => moveFrame(index, 1))}
                       >
                         Down
                       </button>
                       <button
                         type="button"
                         aria-label={`Remove ${name}`}
-                        onClick={() => setFiles((old) => old.filter((file) => file.id !== id))}
+                        {...actionButton("sheetView", () =>
+                          setFiles((old) => old.filter((file) => file.id !== id)),
+                        )}
                       >
                         Remove
                       </button>
@@ -560,7 +563,12 @@ export function SheetMaker({
               <div className="sheet-maker-downloads" key={item.name}>
                 {sheets.length > 1 ? <strong>{item.name}</strong> : null}
                 {item.links.map(({ filename, url }) => (
-                  <a key={filename} href={url} download={filename}>
+                  <a
+                    key={filename}
+                    href={url}
+                    download={filename}
+                    {...actionAttributes(source === "current" ? "sheetExport" : "sheetView")}
+                  >
                     Download {filename}
                   </a>
                 ))}

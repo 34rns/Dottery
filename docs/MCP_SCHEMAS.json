@@ -419,6 +419,74 @@
       "additionalProperties": false
     }
   },
+  "dottery_animation_quick_start": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "preset": {
+          "type": "string",
+          "enum": [
+            "idle",
+            "blink",
+            "walk",
+            "run",
+            "jump",
+            "attack",
+            "bounce",
+            "spin",
+            "fade"
+          ]
+        },
+        "walk_frames": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 4
+            },
+            {
+              "type": "number",
+              "const": 6
+            }
+          ]
+        },
+        "watch": {
+          "description": "Playback: 'auto' or omission uses editor settings, true requests playback, false applies instantly.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "preset"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_apply_operations": {
     "inputSchema": {
       "type": "object",
@@ -435,9 +503,18 @@
           "minLength": 1,
           "maxLength": 256
         },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "dry_run": {
+          "type": "boolean",
+          "const": true
+        },
         "operations": {
           "minItems": 1,
-          "maxItems": 512,
+          "maxItems": 10000,
           "type": "array",
           "items": {
             "type": "object",
@@ -451,6 +528,7 @@
                   "SetSpriteProperties",
                   "ImportSpriteSheet",
                   "SetPixels",
+                  "SetPixelsRaw",
                   "DrawLine",
                   "DrawRect",
                   "DrawEllipse",
@@ -1076,6 +1154,297 @@
       "additionalProperties": false
     }
   },
+  "dottery_clipboard_copy": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "layer",
+            "selection"
+          ]
+        },
+        "region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "y": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "encoding": {
+              "type": "string",
+              "const": "base64"
+            },
+            "data": {
+              "type": "string",
+              "maxLength": 699052
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_clipboard_cut": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "layer",
+            "selection"
+          ]
+        },
+        "region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "y": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "encoding": {
+              "type": "string",
+              "const": "base64"
+            },
+            "data": {
+              "type": "string",
+              "maxLength": 699052
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        "watch": {
+          "description": "Playback: 'auto' or omission uses editor settings, true requests playback, false applies instantly.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_clipboard_paste": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "x": {
+          "type": "integer",
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        "y": {
+          "type": "integer",
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        "destination": {
+          "default": "cel",
+          "type": "string",
+          "enum": [
+            "cel",
+            "layer",
+            "sprite"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "watch": {
+          "description": "Playback: 'auto' or omission uses editor settings, true requests playback, false applies instantly.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_compare_to_reference": {
     "inputSchema": {
       "type": "object",
@@ -1345,6 +1714,26 @@
         "project_id",
         "sprite_id"
       ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_create_project": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "default": "Untitled Project",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      },
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
     }
@@ -2420,6 +2809,77 @@
       "additionalProperties": false
     }
   },
+  "dottery_export_apng": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "frames": {
+              "minItems": 1,
+              "maxItems": 512,
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "scale": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "padding": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "trim": {
+              "type": "boolean"
+            },
+            "extrusion": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "layerIds": {
+              "maxItems": 4096,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_export_gif": {
     "inputSchema": {
       "type": "object",
@@ -2502,6 +2962,111 @@
       "additionalProperties": false
     }
   },
+  "dottery_export_image_sequence": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "frames": {
+              "minItems": 1,
+              "maxItems": 512,
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "scale": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "padding": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "trim": {
+              "type": "boolean"
+            },
+            "extrusion": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4096
+            },
+            "layerIds": {
+              "maxItems": 4096,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_export_palette": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "palette_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "hex",
+            "gpl",
+            "pal",
+            "png",
+            "json"
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "palette_id",
+        "format"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_export_png": {
     "inputSchema": {
       "type": "object",
@@ -2569,6 +3134,67 @@
       "required": [
         "project_id",
         "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_export_sheet_maker": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "png",
+            "godot",
+            "unity",
+            "phaser",
+            "gamemaker"
+          ]
+        },
+        "layout": {
+          "default": "row",
+          "type": "string",
+          "enum": [
+            "row",
+            "grid",
+            "packed"
+          ]
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16384
+        },
+        "padding": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096
+        },
+        "scale": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2048
+        },
+        "per_tag": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "format"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -2673,6 +3299,45 @@
       "additionalProperties": false
     }
   },
+  "dottery_export_tilemap": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "png",
+            "json",
+            "csv",
+            "tiled"
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "format"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_find_color": {
     "inputSchema": {
       "type": "object",
@@ -2756,6 +3421,23 @@
         "project_id",
         "sprite_id",
         "color"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_fit_canvas": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -3073,6 +3755,25 @@
       "additionalProperties": false
     }
   },
+  "dottery_get_capabilities": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_get_changes_since": {
     "inputSchema": {
       "type": "object",
@@ -3097,6 +3798,23 @@
       "additionalProperties": false
     }
   },
+  "dottery_get_editor_settings": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_get_palette": {
     "inputSchema": {
       "type": "object",
@@ -3116,6 +3834,77 @@
       "required": [
         "project_id",
         "palette_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_get_pixels_raw": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Explicit daemon project ID from list_projects/open_project"
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Exact layer ID, not its display name"
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Zero-based frame index"
+        },
+        "region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2047
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2047
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "region"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -3399,6 +4188,71 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_get_tilemaps": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "y": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "tile_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4095
         }
       },
       "required": [
@@ -4027,6 +4881,35 @@
         "layer",
         "frame",
         "color"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_pan_view": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dx": {
+          "type": "integer",
+          "minimum": -100000,
+          "maximum": 100000
+        },
+        "dy": {
+          "type": "integer",
+          "minimum": -100000,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "project_id",
+        "dx",
+        "dy"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -5397,6 +6280,395 @@
       "additionalProperties": false
     }
   },
+  "dottery_select": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "operation": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "rectangle",
+                    "ellipse"
+                  ]
+                },
+                "region": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": -1000000,
+                      "maximum": 1000000
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": -1000000,
+                      "maximum": 1000000
+                    },
+                    "width": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8192
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 8192
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "width",
+                    "height"
+                  ],
+                  "additionalProperties": false
+                },
+                "combine": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "subtract",
+                    "intersect"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "region"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "polygon"
+                },
+                "points": {
+                  "minItems": 3,
+                  "maxItems": 4096,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "integer",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      },
+                      "y": {
+                        "type": "integer",
+                        "minimum": -1000000,
+                        "maximum": 1000000
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "combine": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "subtract",
+                    "intersect"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "points"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "wand"
+                },
+                "seed": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "integer",
+                      "minimum": -1000000,
+                      "maximum": 1000000
+                    },
+                    "y": {
+                      "type": "integer",
+                      "minimum": -1000000,
+                      "maximum": 1000000
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y"
+                  ],
+                  "additionalProperties": false
+                },
+                "tolerance": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "contiguous": {
+                  "type": "boolean"
+                },
+                "combine": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "subtract",
+                    "intersect"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "seed"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "color_range"
+                },
+                "color": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^#?(?:[\\da-f]{3}|[\\da-f]{4}|[\\da-f]{6}|[\\da-f]{8})$"
+                    }
+                  ]
+                },
+                "tolerance": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 255
+                },
+                "combine": {
+                  "type": "string",
+                  "enum": [
+                    "add",
+                    "subtract",
+                    "intersect"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "color"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "clear",
+                    "invert"
+                  ]
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "translate"
+                },
+                "dx": {
+                  "type": "integer",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                },
+                "dy": {
+                  "type": "integer",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                },
+                "wrapX": {
+                  "type": "boolean"
+                },
+                "wrapY": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "dx",
+                "dy"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "operation"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_active_target": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_active_tool": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "tool": {
+          "type": "string",
+          "enum": [
+            "pan",
+            "pencil",
+            "eraser",
+            "line",
+            "rectangle",
+            "ellipse",
+            "fill",
+            "picker",
+            "gradient",
+            "select-rect",
+            "select-ellipse",
+            "lasso",
+            "wand",
+            "move",
+            "zoom",
+            "tile-stamp"
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "tool"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_editor_settings": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "theme": {
+          "type": "string",
+          "enum": [
+            "system",
+            "dark",
+            "light"
+          ]
+        },
+        "reduced_motion": {
+          "type": "boolean"
+        },
+        "text_scale": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 150
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_set_frame_duration": {
     "inputSchema": {
       "type": "object",
@@ -5440,6 +6712,62 @@
         "sprite_id",
         "frame",
         "duration_ms"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_grid": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "guide": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "spacing_x": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "spacing_y": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "offset_x": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "offset_y": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            }
+          },
+          "required": [
+            "enabled",
+            "spacing_x",
+            "spacing_y",
+            "offset_x",
+            "offset_y"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "project_id"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -5506,6 +6834,66 @@
         "project_id",
         "sprite_id",
         "layer"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_onion_skin": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "previous": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "next": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32
+        },
+        "opacity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "previous_tint": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "next_tint": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "under",
+            "over"
+          ]
+        },
+        "excluded_layers": {
+          "maxItems": 128,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "required": [
+        "project_id",
+        "enabled"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -5663,6 +7051,453 @@
       "additionalProperties": false
     }
   },
+  "dottery_set_pixels_raw": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Explicit daemon project ID from list_projects/open_project"
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Exact layer ID, not its display name"
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Zero-based frame index"
+        },
+        "region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2047
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2047
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "color_mode": {
+          "type": "string",
+          "enum": [
+            "rgba",
+            "indexed"
+          ]
+        },
+        "runs": {
+          "minItems": 1,
+          "maxItems": 16384,
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 262144
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^#[\\da-f]{8}$"
+                  },
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  }
+                ]
+              }
+            ],
+            "additionalItems": false,
+            "minItems": 2,
+            "maxItems": 2
+          }
+        },
+        "expected_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "watch": {
+          "description": "Playback: 'auto' or omission uses editor settings, true requests playback, false applies instantly.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "region",
+        "color_mode",
+        "runs"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_tile": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "tile_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4095
+        },
+        "buffer": {
+          "type": "object",
+          "properties": {
+            "colorMode": {
+              "type": "string",
+              "enum": [
+                "rgba",
+                "indexed"
+              ]
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "encoding": {
+              "type": "string",
+              "const": "base64"
+            },
+            "data": {
+              "type": "string",
+              "maxLength": 1048576
+            }
+          },
+          "required": [
+            "colorMode",
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        "watch": {
+          "description": "Playback: 'auto' or omission uses editor settings, true requests playback, false applies instantly.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "tile_index",
+        "buffer"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_timeline_options": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "loop": {
+          "type": "boolean"
+        },
+        "speed": {
+          "anyOf": [
+            {
+              "type": "number",
+              "const": 0.25
+            },
+            {
+              "type": "number",
+              "const": 0.5
+            },
+            {
+              "type": "number",
+              "const": 1
+            },
+            {
+              "type": "number",
+              "const": 2
+            },
+            {
+              "type": "number",
+              "const": 4
+            }
+          ]
+        },
+        "tag": {
+          "type": "string",
+          "maxLength": 256
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_tool_options": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "square",
+            "circle"
+          ]
+        },
+        "pixel_perfect": {
+          "type": "boolean"
+        },
+        "filled": {
+          "type": "boolean"
+        },
+        "pressure": {
+          "type": "boolean"
+        },
+        "primary": {
+          "type": "object",
+          "properties": {
+            "r": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "b": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "a": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            }
+          },
+          "required": [
+            "r",
+            "g",
+            "b",
+            "a"
+          ],
+          "additionalProperties": false
+        },
+        "secondary": {
+          "type": "object",
+          "properties": {
+            "r": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "g": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "b": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "a": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            }
+          },
+          "required": [
+            "r",
+            "g",
+            "b",
+            "a"
+          ],
+          "additionalProperties": false
+        },
+        "contiguous": {
+          "type": "boolean"
+        },
+        "tolerance": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "symmetry": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "none",
+                "horizontal",
+                "vertical",
+                "both",
+                "radial"
+              ]
+            },
+            "x2": {
+              "type": "integer",
+              "minimum": -2000000,
+              "maximum": 2000000
+            },
+            "y2": {
+              "type": "integer",
+              "minimum": -2000000,
+              "maximum": 2000000
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 32
+            }
+          },
+          "required": [
+            "mode",
+            "x2",
+            "y2",
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        "tile_mode": {
+          "type": "string",
+          "enum": [
+            "none",
+            "x",
+            "y",
+            "both"
+          ]
+        }
+      },
+      "required": [
+        "project_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_set_zoom": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "zoom": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1024
+        }
+      },
+      "required": [
+        "project_id",
+        "zoom"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_shade_from_light": {
     "inputSchema": {
       "type": "object",
@@ -5800,6 +7635,27 @@
         "frame",
         "direction",
         "ramp"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_show_references": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "visible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id",
+        "visible"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -6033,6 +7889,182 @@
       "additionalProperties": false
     }
   },
+  "dottery_stamp_tiles": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "cells": {
+          "minItems": 1,
+          "maxItems": 65536,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": -1000000,
+                "maximum": 1000000
+              },
+              "y": {
+                "type": "integer",
+                "minimum": -1000000,
+                "maximum": 1000000
+              },
+              "ref": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "tileIndex": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4095
+                      },
+                      "flipX": {
+                        "type": "boolean"
+                      },
+                      "flipY": {
+                        "type": "boolean"
+                      },
+                      "rotate90": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "tileIndex",
+                      "flipX",
+                      "flipY",
+                      "rotate90"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "ref"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "watch": {
+          "description": "Playback: 'auto' or omission uses editor settings, true requests playback, false applies instantly.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "cells"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_timeline_pause": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_timeline_play": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_timeline_scrub": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "frame"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
   "dottery_trace_to_palette": {
     "inputSchema": {
       "type": "object",
@@ -6075,6 +8107,245 @@
         "sprite_id",
         "layer",
         "frame"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  "dottery_transform": {
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "project_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sprite_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "layer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "layer",
+            "selection"
+          ]
+        },
+        "region": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "y": {
+              "type": "integer",
+              "minimum": -1000000,
+              "maximum": 1000000
+            },
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "selection": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2048
+            },
+            "encoding": {
+              "type": "string",
+              "const": "base64"
+            },
+            "data": {
+              "type": "string",
+              "maxLength": 699052
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "encoding",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        "operation": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "flip"
+                },
+                "axis": {
+                  "type": "string",
+                  "enum": [
+                    "horizontal",
+                    "vertical"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "axis"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "rotate"
+                },
+                "degrees": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 90
+                    },
+                    {
+                      "type": "number",
+                      "const": 180
+                    },
+                    {
+                      "type": "number",
+                      "const": 270
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "degrees"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "scale"
+                },
+                "factor": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2048
+                }
+              },
+              "required": [
+                "type",
+                "factor"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "shift"
+                },
+                "dx": {
+                  "type": "integer",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                },
+                "dy": {
+                  "type": "integer",
+                  "minimum": -1000000,
+                  "maximum": 1000000
+                },
+                "wrapX": {
+                  "type": "boolean"
+                },
+                "wrapY": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "dx",
+                "dy"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "const": "rotsprite"
+                },
+                "degrees": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "type",
+                "degrees"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "watch": {
+          "description": "Playback: 'auto' or omission uses editor settings, true requests playback, false applies instantly.",
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "required": [
+        "project_id",
+        "sprite_id",
+        "layer",
+        "frame",
+        "operation"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false

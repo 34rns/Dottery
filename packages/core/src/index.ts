@@ -1,6 +1,11 @@
 export const version = "0.0.0";
 
 export { composeWithReferences } from "./compositor/index.js";
+export {
+  type EditorAction,
+  type EditorControlEvent,
+  editorActionSchema,
+} from "./editor-controls.js";
 export { cloneBuffer, cloneProject, cloneSprite } from "./model/clone.js";
 export {
   createCel,

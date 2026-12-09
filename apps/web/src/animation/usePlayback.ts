@@ -41,11 +41,8 @@ export function usePlayback(options: PlaybackOptions) {
     };
   }, [sprite, revision, tagName, loop, speed, pause, cancel]);
 
-  const toggle = useCallback(() => {
-    if (run.current) {
-      pause();
-      return;
-    }
+  const play = useCallback(() => {
+    if (run.current) return;
     try {
       if (document.hidden) throw new Error("Return to this window before playing.");
       const clock = createPlayback(latest.current);
@@ -84,5 +81,9 @@ export function usePlayback(options: PlaybackOptions) {
       latest.current.onError(cause instanceof Error ? cause.message : "Could not start playback.");
     }
   }, [pause]);
-  return { playing, toggle, pause };
+  const toggle = useCallback(() => {
+    if (run.current) pause();
+    else play();
+  }, [pause, play]);
+  return { playing, toggle, play, pause };
 }

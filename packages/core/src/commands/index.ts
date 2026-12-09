@@ -7,6 +7,13 @@ export {
   type PixelChange,
   type ValueChange,
 } from "./patch.js";
+export {
+  encodePixelRuns,
+  MAX_RAW_PIXELS,
+  MAX_RAW_RUNS,
+  rawPixelRegionSchema,
+  rawPixelRunsSchema,
+} from "./raw-pixels.js";
 export { type PixelPatchRegion, pixelPatchRegions } from "./regions.js";
 export {
   type Command,
@@ -22,6 +29,7 @@ export {
   type DrawingContext,
   type ImportSpriteSheetCommandData,
   MAX_BATCH_DEPTH,
+  MAX_BULK_COMMANDS,
   MAX_COMMANDS,
   type SerializedBuffer,
   type StructureCommandData,

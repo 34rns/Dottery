@@ -378,3 +378,7 @@ Native Open uses a bounded decoder worker and leaves the active document in plac
 Accepted on 2026-12-09 for E10. Quick starts create editable full-canvas poses through one core batch. An empty canvas gets a palette-colored example pose; the generated timing tag and onion-skin default make the animation easy to inspect. The FPS control edits all frame durations in one history step. Animation checks can pad cels without shifting pixels, align visible bounds where there is no clipping, and separate overlaps on explicit request. Nonpositive timing is rejected by the model and can be reset before accepting an import.
 
 Sprite Sheet Maker uses one core layout for both the preview and downloaded art. Engine sidecars describe integer atlas geometry and timings in the documented formats; see [[SHEET_MAKER]]. Reference-sheet import previews a detached image and commits order and durations through one undoable command. Stored PNG references can be addressed by ID to avoid retransmitting the decoded raster.
+
+## D-074: External AI communication through MCP
+
+Accepted on 2026-12-09 for E11. Dottery has no chat box; AI communication is MCP only. Use the AI app of your choice and connect it to Dottery's local MCP bridge. Document edits from every client use the same command registry, history and revision checks. Browser view actions have a separate, sanitized control path and do not create artwork revisions.

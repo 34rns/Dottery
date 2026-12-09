@@ -87,11 +87,11 @@ function headers(handle: DaemonHandle) {
   return { "content-type": "application/json", authorization: `Bearer ${handle.token}` };
 }
 
-async function create(handle: DaemonHandle) {
+async function create(handle: DaemonHandle, snapshot = projectSnapshot()) {
   const response = await request(handle.url, "/api/projects", {
     method: "POST",
     headers: headers(handle),
-    body: JSON.stringify({ snapshot: projectSnapshot() }),
+    body: JSON.stringify({ snapshot }),
   });
   expect(response.status).toBe(200);
 }
@@ -145,6 +145,364 @@ const watchProtocols = ["dottery-v1", "dottery-watch-v1"];
 
 const connectWatch = (handle: DaemonHandle, options?: ClientOptions) =>
   connect(handle, options, watchProtocols);
+
+const editorPath = "/api/projects/project/editor";
+
+function postEditor(handle: DaemonHandle, action: unknown, expectedRevision?: number) {
+  return request(handle.url, editorPath, {
+    method: "POST",
+    headers: headers(handle),
+    body: JSON.stringify({ action, expectedRevision }),
+  });
+}
+
+test("editor controls require Bearer and reach only editor sockets alongside Watch", async () => {
+  const origin = "http://127.0.0.1:5173";
+  const handle = await daemon({ allowedOrigins: [origin] });
+  await create(handle);
+  const state = () => request(handle.url, editorPath, { headers: { origin } });
+  expect(await (await state()).json()).toEqual({ sequence: 0, actions: [] });
+
+  const action = { type: "settings", theme: "dark", reducedMotion: true };
+  const unauthorized = await request(handle.url, editorPath, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ action }),
+  });
+  expect(unauthorized.status).toBe(401);
+
+  const editor = await connect(handle, { origin }, [...watchProtocols, "dottery-editor-v1"]);
+  const watch = await connectWatch(handle, { origin });
+  const legacy = await connect(handle, { origin });
+  expect(editor.socket.protocol).toBe("dottery-editor-v1");
+  const response = await postEditor(handle, action);
+  expect(response.status).toBe(200);
+  const event = { type: "editor-control", projectId: "project", sequence: 1, action };
+  expect(await response.json()).toEqual(event);
+  await editor.waitFor((events) => events.length === 2);
+  expect(editor.messages[1]).toEqual(event);
+  expect(await (await state()).json()).toEqual({ sequence: 1, actions: [event] });
+  expect(
+    await (await request(handle.url, "/api/projects/project", { headers: { origin } })).json(),
+  ).toEqual(editor.messages[0]);
+
+  editor.socket.send(
+    JSON.stringify({ type: "watch-control", requestId: "take-over", paused: true }),
+  );
+  await watch.waitFor((events) => events.some((entry) => entry.type === "watch-state"));
+  expect((await postEditor(handle, { type: "zoom", zoom: 6 })).status).toBe(409);
+  expect(await (await state()).json()).toEqual({ sequence: 1, actions: [event] });
+  editor.socket.send(JSON.stringify({ type: "watch-control", requestId: "follow", paused: false }));
+  await editor.waitFor((events) => events.some((entry) => entry.requestId === "follow"));
+  const painted = await request(handle.url, "/api/projects/project/commands", {
+    method: "POST",
+    headers: headers(handle),
+    body: JSON.stringify({ origin: "ai:painter", command: paint(19) }),
+  });
+  expect(painted.status).toBe(200);
+  await Promise.all(
+    [editor, watch, legacy].map((client) =>
+      client.waitFor((events) => events.some((entry) => entry.type === "patch")),
+    ),
+  );
+  expect(watch.messages).toEqual([
+    watch.messages[0],
+    { type: "watch-state", projectId: "project", paused: true },
+    { type: "watch-state", projectId: "project", paused: false },
+    editor.messages.at(-1),
+  ]);
+  expect(editor.messages.at(-1)?.watch).toMatchObject({ kind: "pixels" });
+  expect(legacy.messages.map(({ type }) => type)).toEqual(["snapshot", "patch"]);
+  expect(legacy.messages.at(-1)).not.toHaveProperty("watch");
+});
+
+test("editor controls reject out-of-range fields, noncanonical masks and missing targets", async () => {
+  const handle = await daemon();
+  await create(handle);
+  const mask = { width: 2, height: 2, encoding: "base64", data: "AQ==" };
+  const target = { spriteId: "sprite", layerId: "layer", frameIndex: 0 };
+  const selection = { type: "selection", target, mask };
+  const guide = { enabled: true, spacingX: 2048, spacingY: 1, offsetX: -1000000, offsetY: 1000000 };
+  const scrub = { type: "timeline", operation: "scrub", spriteId: "sprite", frameIndex: 0 };
+  const symmetry = { mode: "radial", x2: -2_000_000, y2: 2_000_000, count: 32 };
+  for (const action of [
+    { type: "tool", tool: "unknown-tool" },
+    { type: "tool_options", options: {} },
+    { type: "tool_options", options: { size: 65 } },
+    { type: "tool_options", options: { tolerance: 256 } },
+    { type: "tool_options", options: { primary: { r: 0, g: 0, b: 0, a: 255, name: "Black" } } },
+    { type: "tool_options", options: { symmetry: { ...symmetry, count: 33 } } },
+    { type: "tool_options", options: { symmetry: { ...symmetry, x2: -2_000_001 } } },
+    { type: "tool_options", options: { symmetry: { ...symmetry, y2: 0.5 } } },
+    { type: "tool_options", options: { symmetry: { ...symmetry, axisX2: 1 } } },
+    { type: "tool_options", options: { tileMode: "horizontal" } },
+    { type: "settings", theme: "dark", path: "settings.json", token: "ignored" },
+    { type: "settings", textScale: 99 },
+    { type: "zoom", zoom: 1025 },
+    { type: "pan", dx: 1000001, dy: 0 },
+    { type: "pan", dx: 0, dy: 0.5 },
+    { type: "grid", guide: { ...guide, spacingX: 0 } },
+    { type: "grid", guide: { ...guide, offsetY: 1000001 } },
+    { type: "onion", enabled: true, previous: 33 },
+    { type: "onion", enabled: true, opacity: 256 },
+    { type: "onion", enabled: true, nextTint: "red" },
+    { ...selection, mask: { ...mask, data: "AR==" } },
+    { ...selection, mask: { ...mask, data: "AAA=" } },
+    { ...selection, mask: { ...mask, data: "gA==" } },
+    { ...selection, mask: { ...mask, width: 1 } },
+    { ...selection, mask: null, target: { ...target, layerId: "missing" } },
+    { ...selection, target: { ...target, frameIndex: 1 } },
+    { ...scrub, frameIndex: undefined },
+    { ...scrub, operation: "play", spriteId: "missing", frameIndex: undefined },
+    { ...scrub, operation: "pause", frameIndex: 1 },
+  ]) {
+    const reply = await postEditor(handle, action);
+    expect(reply.status, JSON.stringify(action)).toBe(400);
+  }
+
+  for (const [index, action] of [
+    selection,
+    { ...selection, mask: null },
+    scrub,
+    { type: "onion", enabled: true, previous: 32, nextTint: "#abc8" },
+    { type: "grid", guide },
+    { type: "tool", tool: "tile-stamp" },
+    { type: "zoom", zoom: 1024 },
+    { type: "pan", dx: -1000000, dy: 1000000 },
+    { type: "tool_options", options: { size: 64, shape: "circle", tolerance: 255 } },
+    { type: "tool_options", options: { symmetry, tileMode: "both" } },
+  ].entries()) {
+    const reply = await postEditor(handle, action);
+    expect(reply.status, JSON.stringify(action)).toBe(200);
+    expect(await reply.json()).toEqual({
+      type: "editor-control",
+      projectId: "project",
+      sequence: index + 1,
+      action,
+      ...(action.type === "selection" ? { documentRevision: 0 } : {}),
+    });
+  }
+});
+
+test("bounded editor replay retains separate preference fields and skips missing targets", async () => {
+  const handle = await daemon();
+  await create(handle);
+  const projectCommand = (type: string, frame: { index: number } | { frameIndex: number }) =>
+    request(handle.url, "/api/projects/project/commands", {
+      method: "POST",
+      headers: headers(handle),
+      body: JSON.stringify({
+        origin: "user",
+        command: { type, params: { spriteId: "sprite", ...frame } },
+      }),
+    });
+  expect((await projectCommand("AddFrame", { index: 1 })).status).toBe(200);
+  const actions = [
+    { type: "settings", theme: "light" },
+    {
+      type: "tool_options",
+      options: { size: 2, symmetry: { mode: "horizontal", x2: 1, y2: 0, count: 2 } },
+    },
+    { type: "settings", textScale: 150 },
+    { type: "tool_options", options: { size: 4, tileMode: "x" } },
+    { type: "settings", textScale: 120 },
+    { type: "references", visible: false },
+    {
+      type: "selection",
+      target: { spriteId: "sprite", layerId: "layer", frameIndex: 1 },
+      mask: null,
+    },
+    ...Array.from({ length: 40 }, (_, index) =>
+      index === 0 || index === 9 ? { type: "fit" } : { type: "pan", dx: index, dy: 0 },
+    ),
+    { type: "timeline", operation: "scrub", spriteId: "sprite", frameIndex: 1 },
+  ];
+  for (const action of actions) expect((await postEditor(handle, action)).status).toBe(200);
+  expect((await projectCommand("RemoveFrame", { frameIndex: 1 })).status).toBe(200);
+  const reply = await request(handle.url, editorPath, { headers: headers(handle) });
+  expect(reply.headers.get("cache-control")).toBe("no-store");
+  const sequences = [1, 2, 4, 5, 6, ...Array.from({ length: 31 }, (_, index) => index + 17)];
+  expect(await reply.json()).toEqual({
+    sequence: 48,
+    actions: sequences.map((sequence) => ({
+      type: "editor-control",
+      projectId: "project",
+      sequence,
+      action: actions[sequence - 1],
+    })),
+  });
+});
+
+test("a frame remap clears the cached selection even when the target and mask still fit", async () => {
+  const handle = await daemon();
+  const project = deserializeProject(projectSnapshot());
+  const sprite = project.sprites[0];
+  if (!sprite) throw new Error("Missing fixture sprite");
+  sprite.frames.push(createFrame({ index: 1 }));
+  sprite.cels.push(createCel({ layerId: "layer", frameIndex: 1, buffer: createRgbaBuffer(2, 2) }));
+  await create(handle, serializeProject(project));
+  const editor = await connect(handle, undefined, ["dottery-editor-v1"]);
+  const edit = (command: unknown) =>
+    request(handle.url, "/api/projects/project/commands", {
+      method: "POST",
+      headers: headers(handle),
+      body: JSON.stringify({ origin: "user", command }),
+    });
+  const replay = async () =>
+    (await request(handle.url, editorPath, { headers: headers(handle) })).json();
+  const action = {
+    type: "selection",
+    target: { spriteId: "sprite", layerId: "layer", frameIndex: 0 },
+    mask: { width: 2, height: 2, encoding: "base64", data: "AQ==" },
+  };
+  const selection = await postEditor(handle, action, 0);
+  expect(selection.status).toBe(200);
+  const event = await selection.json();
+  await editor.waitFor((events) => events.some((entry) => entry.type === "editor-control"));
+  expect(editor.messages[1]).toEqual(event);
+
+  const pixels = paint(19);
+  const pixelEdit = await edit({
+    ...pixels,
+    params: { ...pixels.params, target: { ...action.target, frameIndex: 1 } },
+  });
+  expect(await pixelEdit.json()).toMatchObject({ revision: 1 });
+  expect(await replay()).toEqual({ sequence: 1, actions: [event] });
+
+  const move = await edit({ type: "MoveFrame", params: { spriteId: "sprite", from: 1, to: 0 } });
+  expect(await move.json()).toMatchObject({ revision: 2 });
+  expect(await replay()).toEqual({ sequence: 1, actions: [] });
+  expect(event).toEqual({
+    type: "editor-control",
+    projectId: "project",
+    sequence: 1,
+    action,
+    documentRevision: 0,
+  });
+  expect((await postEditor(handle, action, 1)).status).toBe(409);
+  expect(await (await postEditor(handle, action, 2)).json()).toMatchObject({
+    sequence: 2,
+    documentRevision: 2,
+  });
+});
+
+test("active target selects an explicit sparse frame or non-image layer without creating a cel", async () => {
+  const handle = await daemon();
+  const project = deserializeProject(projectSnapshot());
+  const sprite = project.sprites[0];
+  if (!sprite) throw new Error("Missing fixture sprite");
+  sprite.frames.push(createFrame({ index: 1 }));
+  sprite.layers.push(
+    createLayer({ id: "group", type: "group" }),
+    createLayer({ id: "tiles", type: "tilemap" }),
+  );
+  await create(handle, serializeProject(project));
+
+  const target = { spriteId: "sprite", layerId: "layer", frameIndex: 0 };
+  const action = { type: "active_target", target };
+  expect((await postEditor(handle, action, 1)).status).toBe(409);
+  for (const invalid of [
+    { ...target, spriteId: "missing" },
+    { ...target, layerId: "missing" },
+    { ...target, frameIndex: 2 },
+    { ...target, layerId: "tiles", frameIndex: 2 },
+  ]) {
+    expect((await postEditor(handle, { ...action, target: invalid })).status).toBe(400);
+  }
+  const explicitGroup = { ...action, target: { ...target, layerId: "group", frameIndex: 1 } };
+  const explicitTiles = { ...action, target: { ...target, layerId: "tiles", frameIndex: 1 } };
+  const sparse = { ...action, target: { ...target, frameIndex: 1 } };
+  for (const [index, choice] of [action, explicitGroup, explicitTiles, sparse].entries()) {
+    const reply = await postEditor(handle, choice, 0);
+    expect(reply.status).toBe(200);
+    expect(await reply.json()).toEqual({
+      type: "editor-control",
+      projectId: "project",
+      sequence: index + 1,
+      action: choice,
+    });
+  }
+  const replay = await request(handle.url, editorPath, { headers: headers(handle) });
+  expect(await replay.json()).toEqual({
+    sequence: 4,
+    actions: [{ type: "editor-control", projectId: "project", sequence: 4, action: sparse }],
+  });
+  const pixels = paint(19);
+  const edit = await request(handle.url, "/api/projects/project/commands", {
+    method: "POST",
+    headers: headers(handle),
+    body: JSON.stringify({
+      origin: "user",
+      command: { ...pixels, params: { ...pixels.params, target: sparse.target } },
+    }),
+  });
+  expect(edit.status).toBe(400);
+  const document = await request(handle.url, "/api/projects/project", { headers: headers(handle) });
+  expect(await document.json()).toMatchObject({ revision: 0, snapshot: serializeProject(project) });
+});
+
+test("replay retains independent timeline and onion options after a tag is deleted", async () => {
+  const handle = await daemon();
+  const project = deserializeProject(projectSnapshot());
+  const sprite = project.sprites[0];
+  if (!sprite) throw new Error("Missing fixture sprite");
+  sprite.tags.push({ name: "Walk", from: 0, to: 0, direction: "forward", repeat: 0 });
+  await create(handle, serializeProject(project));
+
+  const timeline = { type: "timeline_options", spriteId: "sprite" };
+  const onion = { type: "onion", enabled: true };
+  for (const action of [
+    timeline,
+    { ...timeline, speed: 3 },
+    { ...timeline, spriteId: "missing", loop: true },
+    { ...timeline, tagName: "walk" },
+    { ...onion, position: "front" },
+    { ...onion, excludedLayerIds: [" "] },
+    { ...onion, excludedLayerIds: Array.from({ length: 129 }, (_, index) => `layer-${index}`) },
+    { type: "fit", dx: 0 },
+  ]) {
+    const reply = await postEditor(handle, action);
+    expect(reply.status, JSON.stringify(action)).toBe(400);
+  }
+
+  const position = { ...onion, position: "over", excludedLayerIds: ["layer", "layer"] };
+  const actions = [
+    { ...timeline, loop: false, tagName: "Walk" },
+    { ...timeline, speed: 0.25 },
+    position,
+    { ...onion, enabled: false, excludedLayerIds: [] },
+  ];
+  for (const action of actions) {
+    const reply = await postEditor(handle, action);
+    expect(reply.status, JSON.stringify(action)).toBe(200);
+    if (action === position)
+      expect(await reply.json()).toMatchObject({ action: { excludedLayerIds: ["layer"] } });
+  }
+  const removed = await request(handle.url, "/api/projects/project/commands", {
+    method: "POST",
+    headers: headers(handle),
+    body: JSON.stringify({
+      origin: "user",
+      command: { type: "DeleteTag", params: { spriteId: "sprite", name: "Walk" } },
+    }),
+  });
+  expect(removed.status).toBe(200);
+  const response = await request(handle.url, editorPath, { headers: headers(handle) });
+  expect(await response.json()).toEqual({
+    sequence: 4,
+    actions: [
+      { ...timeline, loop: false, tagName: "" },
+      { ...timeline, speed: 0.25 },
+      { ...position, excludedLayerIds: ["layer"] },
+      { ...onion, enabled: false, excludedLayerIds: [] },
+    ].map((action, index) => ({
+      type: "editor-control",
+      projectId: "project",
+      sequence: index + 1,
+      action,
+    })),
+  });
+});
 
 test("Watch negotiation preserves legacy patch and paused snapshot envelopes", async () => {
   const origin = "http://127.0.0.1:5173";
@@ -1335,14 +1693,28 @@ test("rejects an oversized command body before parsing it", async () => {
     body: JSON.stringify({ snapshot: projectSnapshot() }),
   });
   expect(created.status).toBe(200);
-  const response = await request(handle.url, "/api/projects/project/commands", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${handle.token}` },
-    body: JSON.stringify({
-      origin: "user",
-      command: { type: "SetPixels", params: {} },
-      padding: "x".repeat(1024 * 1024),
-    }),
+  const status = await new Promise<number | undefined>((resolve, reject) => {
+    const upload = httpRequest(
+      `${handle.url}/api/projects/project/commands`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "content-length": 1024 * 1024 + 1,
+          authorization: `Bearer ${handle.token}`,
+        },
+      },
+      (response) => {
+        response.resume();
+        resolve(response.statusCode);
+      },
+    );
+    upload.on("error", reject);
+    upload.setTimeout(3000, () =>
+      upload.destroy(new Error("No early rejection for oversized body")),
+    );
+    // Sending headers alone proves the cap is enforced before the server reads the body.
+    upload.flushHeaders();
   });
-  expect(response.status).toBe(413);
+  expect(status).toBe(413);
 });

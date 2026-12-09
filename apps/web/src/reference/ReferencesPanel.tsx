@@ -2,6 +2,7 @@ import type { RefImage } from "@dottery/core";
 import type { CommandData } from "@dottery/core/commands";
 import type { RasterImage } from "@dottery/core/formats";
 import { useEffect, useId, useRef, useState } from "react";
+import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
 import { tintReference } from "../canvas/reference.js";
 import { Icon } from "../Icon.js";
 import "./references.css";
@@ -53,6 +54,7 @@ function ReferenceNumber({
     <div className="reference-number">
       <label htmlFor={id}>{label}</label>
       <input
+        {...actionAttributes("SetReferenceTransform")}
         id={id}
         aria-label={`Reference ${scale ? "scale" : label}`}
         type="number"
@@ -147,6 +149,7 @@ function ReferenceOpacity({
       <span>Opacity</span>
       <span aria-hidden="true">{draft ?? value}%</span>
       <input
+        {...actionAttributes("SetReferenceOpacity")}
         aria-label="Reference opacity"
         aria-valuetext={`${draft ?? value}%`}
         type="range"
@@ -218,12 +221,12 @@ function ReferenceSettings({
           type="button"
           aria-label={lockLabel}
           disabled={disabled}
-          onClick={() =>
+          {...actionButton("LockReference", () =>
             onEdit(
               { type: "LockReference", params: { ...target, locked: !reference.locked } },
               lockLabel,
-            )
-          }
+            ),
+          )}
         >
           {reference.locked ? "Unlock" : "Lock"}
         </button>
@@ -231,15 +234,15 @@ function ReferenceSettings({
           type="button"
           aria-label={visibilityLabel}
           disabled={locked}
-          onClick={() =>
+          {...actionButton("SetReferenceVisibility", () =>
             onEdit(
               {
                 type: "SetReferenceVisibility",
                 params: { ...target, visible: !reference.visible },
               },
               visibilityLabel,
-            )
-          }
+            ),
+          )}
         >
           {reference.visible ? "Hide" : "Show"}
         </button>
@@ -247,7 +250,7 @@ function ReferenceSettings({
           type="button"
           aria-label="Move reference up"
           disabled={locked || index === count - 1}
-          onClick={() => reorder(index + 1)}
+          {...actionButton("ReorderReferences", () => reorder(index + 1))}
         >
           ↑
         </button>
@@ -255,7 +258,7 @@ function ReferenceSettings({
           type="button"
           aria-label="Move reference down"
           disabled={locked || index === 0}
-          onClick={() => reorder(index - 1)}
+          {...actionButton("ReorderReferences", () => reorder(index - 1))}
         >
           ↓
         </button>
@@ -264,6 +267,7 @@ function ReferenceSettings({
         <label className="reference-select">
           Placement
           <select
+            {...actionAttributes("SetReferenceTransform")}
             aria-label="Reference placement"
             value={reference.placement}
             onChange={(event) =>
@@ -291,24 +295,28 @@ function ReferenceSettings({
         <div className="reference-actions">
           <button
             type="button"
-            onClick={() => {
+            {...actionButton("SetReferenceTransform", () => {
               const rotation = ((reference.rotation + 90) % 360) as RefImage["rotation"];
               transform({ rotation }, "Rotate reference");
-            }}
+            })}
           >
             Rotate 90°
           </button>
           <button
             type="button"
             aria-pressed={reference.flipH}
-            onClick={() => transform({ flipH: !reference.flipH }, "Flip reference horizontally")}
+            {...actionButton("SetReferenceTransform", () =>
+              transform({ flipH: !reference.flipH }, "Flip reference horizontally"),
+            )}
           >
             Flip H
           </button>
           <button
             type="button"
             aria-pressed={reference.flipV}
-            onClick={() => transform({ flipV: !reference.flipV }, "Flip reference vertically")}
+            {...actionButton("SetReferenceTransform", () =>
+              transform({ flipV: !reference.flipV }, "Flip reference vertically"),
+            )}
           >
             Flip V
           </button>
@@ -324,13 +332,19 @@ function ReferenceSettings({
           }
         />
         <div className="reference-actions">
-          <button type="button" disabled={!imageReady} onClick={() => onMakePalette(reference.id)}>
+          <button
+            type="button"
+            disabled={!imageReady}
+            {...actionButton("referencePalette", () => onMakePalette(reference.id))}
+          >
             Make palette from reference
           </button>
           <button
             type="button"
             aria-label="Delete reference"
-            onClick={() => onEdit({ type: "RemoveReference", params: target }, "Delete reference")}
+            {...actionButton("RemoveReference", () =>
+              onEdit({ type: "RemoveReference", params: target }, "Delete reference"),
+            )}
           >
             Delete
           </button>
@@ -558,7 +572,12 @@ export function ReferencesPanel({
     <section className="panel-section references-panel" aria-labelledby={title}>
       <div className="references-heading">
         <h3 id={title}>References</h3>
-        <button className="reference-add" type="button" disabled={editDisabled} onClick={onAdd}>
+        <button
+          className="reference-add"
+          type="button"
+          disabled={editDisabled}
+          {...actionButton("addReference", onAdd)}
+        >
           <Icon name="plus" /> Add reference
         </button>
       </div>
@@ -573,7 +592,7 @@ export function ReferencesPanel({
               type="button"
               aria-label={hidden ? "Show all references" : "Hide all references"}
               title="R"
-              onClick={onToggleHidden}
+              {...actionButton("references", onToggleHidden)}
             >
               {hidden ? "Show all" : "Hide all"}
             </button>
@@ -581,7 +600,7 @@ export function ReferencesPanel({
               type="button"
               aria-pressed={compare !== null}
               disabled={compare === null && !canCompare}
-              onClick={() => onCompare(compare === null ? 50 : null)}
+              {...actionButton("referenceView", () => onCompare(compare === null ? 50 : null))}
             >
               Compare
             </button>
@@ -591,6 +610,7 @@ export function ReferencesPanel({
               <span>Compare split</span>
               <span aria-hidden="true">{compare}%</span>
               <input
+                {...actionAttributes("referenceView")}
                 aria-label="Compare split"
                 aria-valuetext={`${compare}% drawing, ${100 - compare}% references`}
                 type="range"
@@ -599,7 +619,9 @@ export function ReferencesPanel({
                 step={1}
                 value={compare}
                 disabled={!canCompare}
-                onChange={(event) => onCompare(event.currentTarget.valueAsNumber)}
+                onChange={(event) =>
+                  runAction("referenceView", () => onCompare(event.currentTarget.valueAsNumber))
+                }
               />
             </label>
           )}
@@ -610,7 +632,7 @@ export function ReferencesPanel({
                   type="button"
                   className="reference-choice"
                   aria-pressed={reference.id === selectedId}
-                  onClick={() => onSelect(reference.id)}
+                  {...actionButton("referenceView", () => onSelect(reference.id))}
                 >
                   <span className="reference-choice-name">{reference.name}</span>
                   <small>
@@ -628,7 +650,7 @@ export function ReferencesPanel({
               className="reference-edit-canvas"
               aria-pressed={editingOnCanvas}
               disabled={editDisabled && !editingOnCanvas}
-              onClick={onEditOnCanvas}
+              {...actionButton("referenceView", onEditOnCanvas)}
             >
               {editingOnCanvas ? "Done editing reference" : "Edit on canvas"}
             </button>

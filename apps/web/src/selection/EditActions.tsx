@@ -1,5 +1,6 @@
 import type { TransformOperation } from "@dottery/core/transform";
 import { useEffect, useRef, useState } from "react";
+import { actionAttributes, actionButton, runAction, type UIActionId } from "../actions/registry.js";
 
 export type EditAction =
   | "cut"
@@ -14,6 +15,19 @@ export type EditAction =
   | "crop"
   | "trim";
 type DialogKind = "scale" | "rotsprite" | "shift";
+export const editActionIds = {
+  cut: "cut",
+  copy: "copy",
+  paste: "paste",
+  "paste-internal": "paste",
+  "paste-layer": "paste",
+  "paste-sprite": "paste",
+  all: "selection",
+  none: "selection",
+  invert: "selection",
+  crop: "ResizeCanvas",
+  trim: "TrimSprite",
+} as const satisfies Record<EditAction, UIActionId>;
 
 function TransformDialog({
   kind,
@@ -84,7 +98,7 @@ function TransformDialog({
         onSubmit={(event) => {
           event.preventDefault();
           if (operation) {
-            onApply(operation);
+            runAction("Transform", () => onApply(operation));
             onClose();
           }
         }}
@@ -146,10 +160,10 @@ function TransformDialog({
           </p>
         ) : null}
         <div className="dialog-actions">
-          <button type="button" onClick={onClose}>
+          <button type="button" {...actionButton("closeDialog", onClose)}>
             Cancel
           </button>
-          <button type="submit" disabled={!operation}>
+          <button type="submit" {...actionAttributes("Transform")} disabled={!operation}>
             Apply transform
           </button>
         </div>
@@ -205,25 +219,25 @@ export function EditActions({
   return (
     <>
       <details className="menu-popover" ref={menu}>
-        <summary>Edit</summary>
+        <summary {...actionAttributes("menu")}>Edit</summary>
         <div className="menu-content edit-menu">
           <button
             type="button"
             disabled={!undo}
-            onClick={() => {
+            {...actionButton("undo", () => {
               close();
               onUndo();
-            }}
+            })}
           >
             Undo <kbd>Ctrl Z</kbd>
           </button>
           <button
             type="button"
             disabled={!redo}
-            onClick={() => {
+            {...actionButton("redo", () => {
               close();
               onRedo();
-            }}
+            })}
           >
             Redo <kbd>Ctrl Shift Z</kbd>
           </button>
@@ -242,7 +256,7 @@ export function EditActions({
               key={id}
               type="button"
               disabled={!enabled || busy || (id === "paste-internal" && !internal)}
-              onClick={() => action(id)}
+              {...actionButton(editActionIds[id], () => action(id))}
             >
               {label}
             </button>
@@ -251,31 +265,43 @@ export function EditActions({
           <button
             type="button"
             disabled={!enabled}
-            onClick={() => transform({ type: "flip", axis: "horizontal" })}
+            {...actionButton("Transform", () => transform({ type: "flip", axis: "horizontal" }))}
           >
             Flip horizontal
           </button>
           <button
             type="button"
             disabled={!enabled}
-            onClick={() => transform({ type: "flip", axis: "vertical" })}
+            {...actionButton("Transform", () => transform({ type: "flip", axis: "vertical" }))}
           >
             Flip vertical
           </button>
           <button
             type="button"
             disabled={!enabled}
-            onClick={() => transform({ type: "rotate", degrees: 90 })}
+            {...actionButton("Transform", () => transform({ type: "rotate", degrees: 90 }))}
           >
             Rotate 90°
           </button>
-          <button type="button" disabled={!enabled} onClick={() => open("scale")}>
+          <button
+            type="button"
+            disabled={!enabled}
+            {...actionButton("Transform", () => open("scale"))}
+          >
             Integer scale…
           </button>
-          <button type="button" disabled={!enabled} onClick={() => open("rotsprite")}>
+          <button
+            type="button"
+            disabled={!enabled}
+            {...actionButton("Transform", () => open("rotsprite"))}
+          >
             Rotsprite rotate…
           </button>
-          <button type="button" disabled={!enabled} onClick={() => open("shift")}>
+          <button
+            type="button"
+            disabled={!enabled}
+            {...actionButton("Transform", () => open("shift"))}
+          >
             Shift / wrap…
           </button>
           <hr />
@@ -288,7 +314,12 @@ export function EditActions({
               ["trim", "Trim sprite"],
             ] as const
           ).map(([id, label]) => (
-            <button key={id} type="button" disabled={!enabled} onClick={() => action(id)}>
+            <button
+              key={id}
+              type="button"
+              disabled={!enabled}
+              {...actionButton(editActionIds[id], () => action(id))}
+            >
               {label}
             </button>
           ))}

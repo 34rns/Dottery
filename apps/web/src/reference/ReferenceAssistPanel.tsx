@@ -17,6 +17,7 @@ import { rgbaToHex } from "@dottery/core/color";
 import type { CommandData } from "@dottery/core/commands";
 import type { RasterImage } from "@dottery/core/formats";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { actionButton } from "../actions/registry.js";
 import "./references.css";
 
 type GridSuggestion = ReturnType<typeof referenceGridSuggestion>;
@@ -304,7 +305,9 @@ function ReferenceAssistControls({
           type="button"
           aria-pressed={mode === "preview"}
           disabled={!art || !canDraft}
-          onClick={() => setMode(mode === "preview" ? null : "preview")}
+          {...actionButton("referencePixelate", () =>
+            setMode(mode === "preview" ? null : "preview"),
+          )}
         >
           Pixelate preview
         </button>
@@ -312,7 +315,9 @@ function ReferenceAssistControls({
           type="button"
           aria-pressed={mode === "difference"}
           disabled={!art || !canDraft}
-          onClick={() => setMode(mode === "difference" ? null : "difference")}
+          {...actionButton("referenceCompare", () =>
+            setMode(mode === "difference" ? null : "difference"),
+          )}
         >
           Check my work
         </button>
@@ -326,10 +331,18 @@ function ReferenceAssistControls({
         <p className="reference-hint">Stronger tint marks larger differences from the reference.</p>
       )}
       <div className="reference-actions">
-        <button type="button" disabled={!canDraft} onClick={() => createLayer("draft")}>
+        <button
+          type="button"
+          disabled={!canDraft}
+          {...actionButton("AddLayer", () => createLayer("draft"))}
+        >
           Create draft layer
         </button>
-        <button type="button" disabled={!canDraft} onClick={() => createLayer("trace")}>
+        <button
+          type="button"
+          disabled={!canDraft}
+          {...actionButton("AddLayer", () => createLayer("trace"))}
+        >
           Trace guide
         </button>
       </div>
@@ -338,7 +351,7 @@ function ReferenceAssistControls({
         type="button"
         aria-expanded={showGrid}
         aria-controls={`${id}-grid`}
-        onClick={() => setShowGrid(!showGrid)}
+        {...actionButton("referenceGrid", () => setShowGrid(!showGrid))}
       >
         Match grid
       </button>
@@ -347,7 +360,10 @@ function ReferenceAssistControls({
           <>
             <GridPreview suggestion={gridSuggestion} />
             <div className="reference-actions">
-              <button type="button" onClick={() => run(() => onGrid(gridSuggestion))}>
+              <button
+                type="button"
+                {...actionButton("Batch", () => run(() => onGrid(gridSuggestion)))}
+              >
                 Create new sprite
               </button>
             </div>
@@ -364,7 +380,7 @@ function ReferenceAssistControls({
         type="button"
         aria-expanded={showPalette}
         aria-controls={`${id}-palette`}
-        onClick={() => setShowPalette(!showPalette)}
+        {...actionButton("referencePalette", () => setShowPalette(!showPalette))}
       >
         Palette from reference
       </button>
@@ -394,7 +410,10 @@ function ReferenceAssistControls({
           <button
             type="button"
             disabled={!swatches?.length}
-            onClick={() => swatches?.length && run(() => onPalette(swatches))}
+            {...actionButton(
+              "SetPalette",
+              () => swatches?.length && run(() => onPalette(swatches)),
+            )}
           >
             Apply colors
           </button>

@@ -1,4 +1,5 @@
 import type { Symmetry, TileMode } from "@dottery/core/symmetry";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import { IntegerField } from "../IntegerField.js";
 
 export type SymmetrySettings = { mode: Symmetry["mode"]; x2: number; y2: number; count: number };
@@ -56,6 +57,7 @@ export function SelectionControls({
         <IntegerField
           label="Tolerance"
           name="Wand tolerance"
+          action="tool_options"
           value={tolerance}
           min={0}
           max={255}
@@ -64,6 +66,7 @@ export function SelectionControls({
         <label className="toggle-row">
           <span>Contiguous wand</span>
           <input
+            {...actionAttributes("tool_options")}
             type="checkbox"
             checked={contiguous}
             onChange={(event) => onWandChange(tolerance, event.currentTarget.checked)}
@@ -74,24 +77,40 @@ export function SelectionControls({
           applies, Escape cancels.
         </p>
         <fieldset className="selection-actions" aria-label="Move selection">
-          <button type="button" onClick={() => onNudge(-1, 0)} aria-label="Move selection left">
+          <button
+            type="button"
+            {...actionButton("Transform", () => onNudge(-1, 0))}
+            aria-label="Move selection left"
+          >
             ←
           </button>
-          <button type="button" onClick={() => onNudge(1, 0)} aria-label="Move selection right">
+          <button
+            type="button"
+            {...actionButton("Transform", () => onNudge(1, 0))}
+            aria-label="Move selection right"
+          >
             →
           </button>
-          <button type="button" onClick={() => onNudge(0, -1)} aria-label="Move selection up">
+          <button
+            type="button"
+            {...actionButton("Transform", () => onNudge(0, -1))}
+            aria-label="Move selection up"
+          >
             ↑
           </button>
-          <button type="button" onClick={() => onNudge(0, 1)} aria-label="Move selection down">
+          <button
+            type="button"
+            {...actionButton("Transform", () => onNudge(0, 1))}
+            aria-label="Move selection down"
+          >
             ↓
           </button>
         </fieldset>
         <div className="selection-actions">
-          <button type="button" disabled={!floating} onClick={onCommit}>
+          <button type="button" disabled={!floating} {...actionButton("Batch", onCommit)}>
             Apply floating
           </button>
-          <button type="button" disabled={!floating} onClick={onCancel}>
+          <button type="button" disabled={!floating} {...actionButton("cancelFloating", onCancel)}>
             Cancel floating
           </button>
         </div>
@@ -101,6 +120,7 @@ export function SelectionControls({
         <label className="select-field">
           Mode
           <select
+            {...actionAttributes("tool_options")}
             aria-label="Symmetry mode"
             value={symmetry.mode}
             onChange={(event) =>
@@ -118,6 +138,7 @@ export function SelectionControls({
           <>
             <div className="brush-fields">
               <IntegerField
+                action="tool_options"
                 label="Axis X ×2"
                 name="Symmetry axis X doubled"
                 value={symmetry.x2}
@@ -126,6 +147,7 @@ export function SelectionControls({
                 onCommit={(x2) => onSymmetryChange({ ...symmetry, x2 })}
               />
               <IntegerField
+                action="tool_options"
                 label="Axis Y ×2"
                 name="Symmetry axis Y doubled"
                 value={symmetry.y2}
@@ -136,6 +158,7 @@ export function SelectionControls({
             </div>
             {symmetry.mode === "radial" ? (
               <IntegerField
+                action="tool_options"
                 label="Spokes"
                 name="Radial spokes"
                 value={symmetry.count}
@@ -148,7 +171,7 @@ export function SelectionControls({
               Axis: {symmetry.x2 / 2}, {symmetry.y2 / 2} px. Doubled values allow half-pixel
               centers.
             </p>
-            <button type="button" onClick={onDragAxis}>
+            <button type="button" {...actionButton("drawingContext", onDragAxis)}>
               Drag symmetry axis
             </button>
           </>
@@ -156,6 +179,7 @@ export function SelectionControls({
         <label className="select-field">
           Tiled drawing
           <select
+            {...actionAttributes("tool_options")}
             aria-label="Tiled drawing"
             value={tile}
             onChange={(event) => onTileChange(event.currentTarget.value as TileMode)}

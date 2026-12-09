@@ -9,6 +9,7 @@ import {
   starterPalettes,
 } from "@dottery/core/palette";
 import { useEffect, useId, useRef, useState } from "react";
+import { actionAttributes, actionButton, type UIActionId } from "../actions/registry.js";
 import {
   colorModeCommand,
   paletteEditCommand,
@@ -92,6 +93,7 @@ function ChannelControl({
     <div className="channel-control form-field">
       <label htmlFor={id}>{label}</label>
       <input
+        {...actionAttributes("tool_options")}
         type="range"
         aria-label={`${label} slider`}
         min={min}
@@ -106,6 +108,7 @@ function ChannelControl({
         }}
       />
       <input
+        {...actionAttributes("tool_options")}
         id={id}
         type="number"
         aria-label={label}
@@ -137,11 +140,13 @@ function ChannelControl({
 }
 
 function HexField({
+  action,
   label,
   color,
   onCommit,
   error,
 }: {
+  action: UIActionId;
   label: string;
   color: RGBA;
   onCommit: (color: RGBA) => void;
@@ -176,6 +181,7 @@ function HexField({
       <div className="color-input">
         <i className="color-preview" aria-hidden="true" style={{ backgroundColor: hex }} />
         <input
+          {...actionAttributes(action)}
           id={id}
           aria-label={label}
           data-tour-action={label === "Color hex" ? "color" : undefined}
@@ -248,6 +254,7 @@ function ColorEditor({
   return (
     <>
       <HexField
+        action="tool_options"
         label="Color hex"
         color={draft}
         error={error}
@@ -339,7 +346,7 @@ export function ColorPanel({
             type="button"
             aria-label={`Edit ${slot.label.toLowerCase()} swatch`}
             aria-pressed={secondarySlot === slot.secondary}
-            onClick={() => setSecondarySlot(slot.secondary)}
+            {...actionButton("paletteView", () => setSecondarySlot(slot.secondary))}
           >
             <i
               className="color-preview"
@@ -370,7 +377,7 @@ export function ColorPanel({
                 aria-pressed={hex === rgbaToHex(plainRgba(color))}
                 title={`${entry.name ? `${entry.name} · ` : ""}${hex}`}
                 style={{ backgroundColor: hex }}
-                onClick={() => onColor(entry, secondarySlot)}
+                {...actionButton("tool_options", () => onColor(entry, secondarySlot))}
               />
             );
           })}
@@ -386,7 +393,7 @@ export function ColorPanel({
             aria-label={`Use recent color ${rgbaToHex(entry)}`}
             title={`${rgbaToHex(entry)} · right-click for secondary`}
             style={{ backgroundColor: rgbaToHex(entry) }}
-            onClick={() => onColor(entry, secondarySlot)}
+            {...actionButton("tool_options", () => onColor(entry, secondarySlot))}
             onContextMenu={(event) => {
               event.preventDefault();
               onColor(entry, true);
@@ -432,7 +439,7 @@ export function ColorPanel({
             aria-label={`Use ramp shade ${index + 1}: ${rgbaToHex(entry)}`}
             title={rgbaToHex(entry)}
             style={{ backgroundColor: rgbaToHex(entry) }}
-            onClick={() => onColor(entry, secondarySlot)}
+            {...actionButton("tool_options", () => onColor(entry, secondarySlot))}
           />
         ))}
       </fieldset>
@@ -440,13 +447,13 @@ export function ColorPanel({
         type="button"
         className="color-advanced"
         disabled={!validRamp || palette.colors.length + count > 256}
-        onClick={() => {
+        {...actionButton("SetPalette", () => {
           try {
             onCommand(rampPaletteCommand(palette, color, count, { hueShift }), "Add color ramp");
           } catch (cause) {
             error(message(cause));
           }
-        }}
+        })}
       >
         Add ramp to palette
       </button>
@@ -576,10 +583,10 @@ export function PalettePanel(props: PalettePanelProps) {
               title={`${index}: ${hex}${protectedZero && index === 0 ? " · reserved transparency" : " · drag to reorder"}`}
               style={{ backgroundColor: hex }}
               draggable={!(protectedZero && index === 0)}
-              onClick={() => {
+              {...actionButton("tool_options", () => {
                 select(index);
                 onColor(plainRgba(color));
-              }}
+              })}
               onContextMenu={(event) => {
                 event.preventDefault();
                 select(index);
@@ -627,6 +634,7 @@ export function PalettePanel(props: PalettePanelProps) {
             {protectedZero && selected === 0 ? " · transparent zero is reserved" : ""}
           </p>
           <HexField
+            action="EditPalette"
             key={`${palette.id}:${selected}:${revision}`}
             label="Palette entry hex"
             color={entry}
@@ -647,13 +655,16 @@ export function PalettePanel(props: PalettePanelProps) {
             }
           />
           <div className="panel-actions">
-            <button type="button" onClick={() => onColor(plainRgba(entry), true)}>
+            <button
+              type="button"
+              {...actionButton("tool_options", () => onColor(plainRgba(entry), true))}
+            >
               Use selected as secondary
             </button>
             <button
               type="button"
               disabled={protectedZero && selected === 0 && primary.a !== 0}
-              onClick={() =>
+              {...actionButton("EditPalette", () =>
                 command(
                   () =>
                     paletteEditCommand(
@@ -669,8 +680,8 @@ export function PalettePanel(props: PalettePanelProps) {
                       protectedZero,
                     ),
                   "Edit palette color",
-                )
-              }
+                ),
+              )}
             >
               Set entry from primary
             </button>
@@ -681,7 +692,7 @@ export function PalettePanel(props: PalettePanelProps) {
         <button
           type="button"
           disabled={palette.colors.length === 256}
-          onClick={() =>
+          {...actionButton("EditPalette", () =>
             command(
               () =>
                 paletteEditCommand(
@@ -690,37 +701,37 @@ export function PalettePanel(props: PalettePanelProps) {
                   protectedZero,
                 ),
               "Add palette color",
-            )
-          }
+            ),
+          )}
         >
           Add primary to palette
         </button>
         <button
           type="button"
           disabled={palette.colors.length === 1 || (protectedZero && selected === 0)}
-          onClick={() =>
+          {...actionButton("EditPalette", () =>
             perform(() => {
               onCommand(
                 paletteEditCommand(palette, { type: "remove", index: selected }, protectedZero),
                 "Remove palette color",
               );
               select(Math.max(0, selected - 1));
-            })
-          }
+            }),
+          )}
         >
           Remove palette color
         </button>
         <button
           type="button"
           disabled={selected <= (protectedZero ? 1 : 0)}
-          onClick={() => move(selected, selected - 1)}
+          {...actionButton("SetPalette", () => move(selected, selected - 1))}
         >
           Move palette color earlier
         </button>
         <button
           type="button"
           disabled={selected >= palette.colors.length - 1 || (protectedZero && selected === 0)}
-          onClick={() => move(selected, selected + 1)}
+          {...actionButton("SetPalette", () => move(selected, selected + 1))}
         >
           Move palette color later
         </button>
@@ -728,6 +739,7 @@ export function PalettePanel(props: PalettePanelProps) {
       <label className="select-field form-field">
         Color mode
         <select
+          {...actionAttributes("ConvertColorMode")}
           aria-label="Palette color mode"
           value={sprite.colorMode}
           onChange={(event) => {
@@ -758,20 +770,21 @@ export function PalettePanel(props: PalettePanelProps) {
       </label>
       <button
         type="button"
-        onClick={() => {
+        {...actionButton("SetPalette", () => {
           const chosen = library.find((item) => item.id === starter);
           if (chosen)
             command(
               () => replacementPaletteCommand(project, palette, chosen),
               "Load starter palette",
             );
-        }}
+        })}
       >
         Load starter palette
       </button>
       <label className="select-field form-field">
         Palette format
         <select
+          {...actionAttributes("paletteExport")}
           aria-label="Palette format"
           value={format}
           onChange={(event) => setFormat(event.currentTarget.value as PaletteFormat)}
@@ -786,6 +799,7 @@ export function PalettePanel(props: PalettePanelProps) {
       <label className="select-field form-field">
         Import palette
         <input
+          {...actionAttributes("SetPalette")}
           type="file"
           aria-label="Import palette"
           accept={formats.find((item) => item.value === format)?.accept}
@@ -796,7 +810,10 @@ export function PalettePanel(props: PalettePanelProps) {
           }}
         />
       </label>
-      <button type="button" onClick={() => perform(() => downloadPalette(palette, format))}>
+      <button
+        type="button"
+        {...actionButton("paletteExport", () => perform(() => downloadPalette(palette, format)))}
+      >
         Export palette
       </button>
       <p className="field-hint" role="status">

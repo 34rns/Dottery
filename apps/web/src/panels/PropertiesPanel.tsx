@@ -1,5 +1,6 @@
 import type { Palette, Sprite } from "@dottery/core";
 import { useEffect, useState } from "react";
+import { actionAttributes } from "../actions/registry.js";
 import { IntegerField } from "../IntegerField.js";
 import { colorModeCommand } from "./color-palette.js";
 import type { PanelCommand } from "./types.js";
@@ -54,6 +55,7 @@ export function PropertiesPanel({
       <label className="select-field">
         Sprite name
         <input
+          {...actionAttributes("SetSpriteProperties")}
           aria-label="Sprite name"
           value={name}
           maxLength={256}
@@ -117,7 +119,7 @@ export function PropertiesPanel({
             />
           </label>
         </div>
-        <button className="button" type="submit">
+        <button className="button" type="submit" {...actionAttributes("ResizeCanvas")}>
           Resize canvas
         </button>
         <p className="field-hint">
@@ -127,6 +129,7 @@ export function PropertiesPanel({
       <label className="select-field">
         Color mode
         <select
+          {...actionAttributes("ConvertColorMode")}
           aria-label="Sprite color mode"
           value={sprite.colorMode}
           onChange={(event) =>
@@ -157,6 +160,7 @@ export function PropertiesPanel({
           ] as const
         ).map(([key, label, min, max]) => (
           <IntegerField
+            action="SetSpriteProperties"
             key={key}
             label={label}
             name={`Document grid ${label.toLowerCase()}`}
@@ -173,6 +177,7 @@ export function PropertiesPanel({
       <div className="panel-grid">
         {(["x", "y"] as const).map((axis) => (
           <IntegerField
+            action="SetSpriteProperties"
             key={axis}
             label={axis.toUpperCase()}
             name={`Pixel aspect ${axis.toUpperCase()}`}

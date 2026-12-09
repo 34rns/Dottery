@@ -16,6 +16,7 @@ import {
   type TileRef,
 } from "@dottery/core/tilemap";
 import { useEffect, useRef, useState } from "react";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import { IntegerField } from "../IntegerField.js";
 import { createTilemapAction, editTilePixelAction } from "./actions.js";
 import "./tilemap.css";
@@ -148,7 +149,7 @@ export function TilesetPanel(props: Props) {
   return (
     <section className="panel-section tileset-panel" aria-label="Tileset tools">
       <details className="tile-create" open={!map}>
-        <summary>Create tilemap</summary>
+        <summary {...actionAttributes("menu")}>Create tilemap</summary>
         <fieldset>
           <legend>Create tilemap</legend>
           <div className="field-pair">
@@ -172,14 +173,18 @@ export function TilesetPanel(props: Props) {
           <p className="field-hint">
             Tile sizes must divide the sprite. Tilemaps share one grid across frames.
           </p>
-          <button type="button" className="button" onClick={() => make(false)}>
+          <button
+            type="button"
+            className="button"
+            {...actionButton("SetTilemap", () => make(false))}
+          >
             New blank tilemap
           </button>
           <button
             type="button"
             className="button"
             disabled={sprite.layers.find((layer) => layer.id === layerId)?.type !== "image"}
-            onClick={() => make(true)}
+            {...actionButton("SetTilemap", () => make(true))}
           >
             Tiles from image
           </button>
@@ -203,10 +208,10 @@ export function TilesetPanel(props: Props) {
                   key={index}
                   aria-label={`Tile ${index + 1}`}
                   aria-pressed={selection.tileIndex === index}
-                  onClick={() => {
+                  {...actionButton("tileView", () => {
                     props.onSelection({ ...selection, tileIndex: index });
                     props.onStamp();
-                  }}
+                  })}
                 >
                   <PixelPreview
                     image={image}
@@ -226,14 +231,14 @@ export function TilesetPanel(props: Props) {
               <button
                 type="button"
                 disabled={first === 0}
-                onClick={() => setPage(Math.max(0, page - 1))}
+                {...actionButton("tileView", () => setPage(Math.max(0, page - 1)))}
               >
                 Previous tiles
               </button>
               <button
                 type="button"
                 disabled={first + 64 >= map.tiles.length}
-                onClick={() => setPage(page + 1)}
+                {...actionButton("tileView", () => setPage(page + 1))}
               >
                 Next tiles
               </button>
@@ -242,7 +247,7 @@ export function TilesetPanel(props: Props) {
           <button
             type="button"
             className="button"
-            onClick={() =>
+            {...actionButton("SetTilemap", () =>
               run(() => {
                 const buffer =
                   sprite.colorMode === "indexed"
@@ -263,8 +268,8 @@ export function TilesetPanel(props: Props) {
                 );
                 props.onSelection({ ...selection, tileIndex: map.tiles.length });
                 setPage(Math.floor(map.tiles.length / 64));
-              })
-            }
+              }),
+            )}
           >
             Add blank tile
           </button>
@@ -272,6 +277,7 @@ export function TilesetPanel(props: Props) {
             <legend>Tile stamp</legend>
             <label>
               <input
+                {...actionAttributes("tileView")}
                 type="checkbox"
                 checked={selection.flipX}
                 onChange={(event) =>
@@ -282,6 +288,7 @@ export function TilesetPanel(props: Props) {
             </label>
             <label>
               <input
+                {...actionAttributes("tileView")}
                 type="checkbox"
                 checked={selection.flipY}
                 onChange={(event) =>
@@ -292,6 +299,7 @@ export function TilesetPanel(props: Props) {
             </label>
             <label>
               <input
+                {...actionAttributes("tileView")}
                 type="checkbox"
                 disabled={map.tileWidth !== map.tileHeight}
                 checked={selection.rotate90}
@@ -301,7 +309,7 @@ export function TilesetPanel(props: Props) {
               />{" "}
               Rotate 90° clockwise
             </label>
-            <button type="button" className="button" onClick={props.onStamp}>
+            <button type="button" className="button" {...actionButton("tool", props.onStamp)}>
               Use tile stamp
             </button>
             <div className="field-pair">
@@ -323,10 +331,18 @@ export function TilesetPanel(props: Props) {
               />
             </div>
             <div className="tile-paging">
-              <button type="button" className="button" onClick={() => stamp(false)}>
+              <button
+                type="button"
+                className="button"
+                {...actionButton("StampTiles", () => stamp(false))}
+              >
                 Stamp cell
               </button>
-              <button type="button" className="button" onClick={() => stamp(true)}>
+              <button
+                type="button"
+                className="button"
+                {...actionButton("StampTiles", () => stamp(true))}
+              >
                 Erase cell
               </button>
             </div>
@@ -369,10 +385,18 @@ export function TilesetPanel(props: Props) {
                 />
               </div>
               <div className="tile-paging">
-                <button type="button" className="button" onClick={() => paint(false)}>
+                <button
+                  type="button"
+                  className="button"
+                  {...actionButton("SetTile", () => paint(false))}
+                >
                   Paint tile pixel
                 </button>
-                <button type="button" className="button" onClick={() => paint(true)}>
+                <button
+                  type="button"
+                  className="button"
+                  {...actionButton("SetTile", () => paint(true))}
+                >
                   Erase tile pixel
                 </button>
               </div>
@@ -383,12 +407,12 @@ export function TilesetPanel(props: Props) {
             <button
               type="button"
               className="button"
-              onClick={() =>
+              {...actionButton("tileExport", () =>
                 run(() => {
                   const { width, height, data } = renderTileset(map, palette);
                   download(encodePng({ width, height, data }), "tileset.png", "image/png");
-                })
-              }
+                }),
+              )}
             >
               Tileset PNG
             </button>
@@ -403,7 +427,7 @@ export function TilesetPanel(props: Props) {
                 key={format}
                 type="button"
                 className="button"
-                onClick={() =>
+                {...actionButton("tileExport", () =>
                   run(() =>
                     download(
                       exportTilemap(map, format, "tileset.png"),
@@ -414,8 +438,8 @@ export function TilesetPanel(props: Props) {
                           : "tilemap.json",
                       format === "csv" ? "text/csv" : "application/json",
                     ),
-                  )
-                }
+                  ),
+                )}
               >
                 {label}
               </button>

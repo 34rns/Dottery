@@ -9,6 +9,7 @@ import {
   createLayer,
   createSprite,
   DEFAULT_REFERENCE_ASSET_BYTES,
+  editorActionSchema,
   extractReferencePalette,
   fitReferenceToCanvas,
   generateId,
@@ -47,6 +48,7 @@ import { openReferenceInbox } from "./inbox.js";
 import { readNativeProject, writeNativeProject } from "./nativeio.js";
 import {
   type ClientMessage,
+  EDITOR_SUBPROTOCOL,
   type ErrorMessage,
   parseClientMessage,
   parseOrigin,
@@ -75,6 +77,10 @@ const commandBody = z.strictObject({
   watch: watchModeSchema.optional(),
 });
 const historyBody = z.strictObject({ origin: z.unknown() });
+const editorBody = z.strictObject({
+  action: editorActionSchema,
+  expectedRevision: revisionSchema.optional(),
+});
 const changesBody = z.strictObject({
   revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
 });
@@ -370,10 +376,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
   const wss = new WebSocketServer({
     noServer: true,
     maxPayload: MAX_COMMAND_BYTES,
-    handleProtocols: (protocols) =>
-      protocols.has(WATCH_SUBPROTOCOL)
-        ? WATCH_SUBPROTOCOL
-        : (protocols.values().next().value ?? false),
+    handleProtocols: (protocols) => {
+      if (protocols.has(EDITOR_SUBPROTOCOL)) return EDITOR_SUBPROTOCOL;
+      if (protocols.has(WATCH_SUBPROTOCOL)) return WATCH_SUBPROTOCOL;
+      return protocols.values().next().value ?? false;
+    },
   });
 
   const enqueue = <T>(session: ProjectSession, task: () => Promise<T> | T): Promise<T> => {
@@ -402,10 +409,12 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
     return current;
   };
 
-  const supportsWatch = (socket: WebSocket): boolean => socket.protocol === WATCH_SUBPROTOCOL;
+  const supportsWatch = (socket: WebSocket): boolean =>
+    socket.protocol === WATCH_SUBPROTOCOL || socket.protocol === EDITOR_SUBPROTOCOL;
 
   const sendSocket = (socket: WebSocket, message: ServerMessage): void => {
     if (socket.readyState !== socket.OPEN) return;
+    if (message.type === "editor-control" && socket.protocol !== EDITOR_SUBPROTOCOL) return;
     if (!supportsWatch(socket)) {
       if (message.type === "watch-state") return;
       if ((message.type === "patch" || message.type === "resync") && message.watch !== undefined) {
@@ -531,7 +540,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
       // Reserve a project's queue position when headers arrive, before awaiting its body.
       const { pathname } = requestUrl;
       const route = pathname.match(
-        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|references\/(?:file|upload)|inbox\/adopt))?$/,
+        /^\/api\/projects\/([^/]+)(?:\/(commands|undo|redo|save|export|changes|editor|references\/(?:file|upload)|inbox\/adopt))?$/,
       );
       const action = route?.[2];
       const isUpload = action === "references/upload";
@@ -544,7 +553,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
         send(response, 400, { error: "Invalid request URL" });
         return;
       }
-      if ((upload || (isFile && request.method === "POST")) && !bearer(request, token)) {
+      const editorPost = action === "editor" && request.method === "POST";
+      if (
+        (upload || editorPost || (isFile && request.method === "POST")) &&
+        !bearer(request, token)
+      ) {
         sendErrorAndClose(response, 401, "Unauthorized");
         return;
       }
@@ -675,6 +688,19 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Dae
             const initialSnapshot = session.snapshot();
             projects.set(session.projectId, session);
             send(response, 200, initialSnapshot);
+            return;
+          }
+          if (action === "editor" && (editorPost || request.method === "GET")) {
+            const session = queuedSession;
+            if (!session)
+              throw Object.assign(new Error("Project does not exist"), { statusCode: 404 });
+            response.setHeader("cache-control", "no-store");
+            if (editorPost) {
+              const { action, expectedRevision } = editorBody.parse(await parsedBody());
+              const event = session.setEditorAction(action, expectedRevision);
+              broadcast(session, event);
+              send(response, 200, event);
+            } else send(response, 200, session.editorState());
             return;
           }
           if (request.method === "POST" && (isFile || isUpload || action === "inbox/adopt")) {

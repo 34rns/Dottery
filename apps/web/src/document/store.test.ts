@@ -204,11 +204,149 @@ function remotePatch(source: Project, color = 255, revision = 1) {
 }
 
 describe("daemon DocumentStore", () => {
+  test("hydrates editor actions, then applies live actions once without changing revision or Watch", async () => {
+    const live = { type: "zoom", zoom: 12 };
+    const hydrate = { type: "references", visible: false };
+    let respond: (reply: Response) => void = () => {};
+    const response = new Promise<Response>((resolve) => {
+      respond = resolve;
+    });
+    const fetchEditor = vi.fn(() => response);
+    vi.stubGlobal("fetch", fetchEditor);
+    const { store, socket } = await remote("dottery-editor-v1");
+    try {
+      const before = store.getState();
+      const actions: unknown[] = [];
+      store.subscribeEditor?.((action) => actions.push(action));
+      expect(socket.offered).toContain("dottery-editor-v1");
+      expect(before.watchSupported).toBe(true);
+      expect(fetchEditor).toHaveBeenCalledWith(
+        "http://127.0.0.1:7433/api/projects/project/editor",
+        expect.objectContaining({ redirect: "error" }),
+      );
+      const event = { type: "editor-control", projectId: "project", sequence: 2, action: live };
+      socket.receive(event);
+      expect(actions).toEqual([]);
+      respond(
+        Response.json({ sequence: 1, actions: [{ ...event, sequence: 1, action: hydrate }] }),
+      );
+      await vi.waitFor(() => expect(actions).toEqual([hydrate, live]));
+      socket.receive(event);
+      expect(actions).toEqual([hydrate, live]);
+      socket.receive({ type: "watch-state", projectId: "project", paused: true });
+      expect(store.getState()).toMatchObject({
+        aiPaused: true,
+        revision: 0,
+        history: before.history,
+      });
+      expect(store.getState().project).toBe(before.project);
+    } finally {
+      store.close();
+    }
+  });
+
+  test("reconnect restores only missed editor actions, without repeating relative pan", async () => {
+    vi.useFakeTimers();
+    const pan = { type: "pan", dx: 14, dy: -8 };
+    const grid = { type: "grid", visible: false };
+    const editorEvent = (sequence: number, action: unknown) => ({
+      type: "editor-control",
+      projectId: "project",
+      sequence,
+      action,
+    });
+    const initial = [editorEvent(1, pan)];
+    const missed = [...initial, editorEvent(2, grid)];
+    const fetchEditor = vi
+      .fn()
+      .mockImplementationOnce(() =>
+        Promise.resolve(Response.json({ sequence: 1, actions: initial })),
+      )
+      .mockImplementationOnce(() =>
+        Promise.resolve(Response.json({ sequence: 2, actions: missed })),
+      );
+    vi.stubGlobal("fetch", fetchEditor);
+    const { store, source, socket } = await remote("dottery-editor-v1");
+    try {
+      const actions: unknown[] = [];
+      store.subscribeEditor?.((action) => actions.push(action));
+      await vi.waitFor(() => expect(actions).toEqual([pan]));
+      socket.close();
+      await vi.advanceTimersByTimeAsync(250);
+      const reconnected = FakeWebSocket.instances.at(-1);
+      expect(reconnected).not.toBe(socket);
+      if (!reconnected) throw new Error("Missing reconnect socket");
+      reconnected.protocol = "dottery-editor-v1";
+      reconnected.open();
+      reconnected.receive(snapshotMessage(source));
+      await vi.waitFor(() => expect(actions).toEqual([pan, grid]));
+      expect(fetchEditor).toHaveBeenCalledTimes(2);
+      expect(store.getState()).toMatchObject({
+        status: "ready",
+        revision: 0,
+        watchSupported: true,
+      });
+    } finally {
+      store.close();
+    }
+  });
+
+  test("editor hydration and live delivery drop selections from older artwork revisions", async () => {
+    let respond: (reply: Response) => void = () => {};
+    const response = new Promise<Response>((resolve) => {
+      respond = resolve;
+    });
+    vi.stubGlobal("fetch", () => response);
+    const { store, socket, source } = await remote("dottery-editor-v1");
+    try {
+      const actions: unknown[] = [];
+      store.subscribeEditor?.((action, documentRevision) =>
+        actions.push({ action, documentRevision }),
+      );
+      const action = { type: "selection", target, mask: null };
+      const editorEvent = {
+        type: "editor-control",
+        projectId: "project",
+        sequence: 1,
+        action,
+        documentRevision: 0,
+      };
+      socket.receive(remotePatch(source));
+      socket.receive({ ...editorEvent, sequence: 2 });
+      socket.receive({ ...editorEvent, sequence: 3, documentRevision: 1 });
+      respond(Response.json({ sequence: 1, actions: [editorEvent] }));
+      await vi.waitFor(() => expect(actions).toEqual([{ action, documentRevision: 1 }]));
+      expect(store.getState().revision).toBe(1);
+    } finally {
+      store.close();
+    }
+  });
+
+  test("a malformed editor control cannot freeze or roll back the shared artwork", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ sequence: 0, actions: [] })));
+    const { store, socket, source } = await remote("dottery-editor-v1");
+    try {
+      const before = store.getState();
+      socket.receive({
+        type: "editor-control",
+        projectId: "project",
+        sequence: 1,
+        action: { type: "zoom", zoom: 1.5 },
+      });
+      expect(store.getState()).toBe(before);
+      socket.receive(remotePatch(source));
+      expect(store.getState().revision).toBe(1);
+      expect(store.getState().project.sprites[0]?.cels[0]?.buffer.data[0]).toBe(255);
+    } finally {
+      store.close();
+    }
+  });
+
   test("Watch controls wait for the daemon and do not advance the artwork revision", async () => {
     const { store, socket } = await remote();
     try {
       const original = store.getState();
-      expect(socket.offered).toEqual(["dottery-v1", "dottery-watch-v1"]);
+      expect(socket.offered).toEqual(["dottery-v1", "dottery-watch-v1", "dottery-editor-v1"]);
       expect(original.watchSupported).toBe(true);
       store.setAiPaused?.(true);
       const sent = JSON.parse(socket.sent.at(-1) ?? "null") as { requestId: string };

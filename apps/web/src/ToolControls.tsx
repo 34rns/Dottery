@@ -1,6 +1,7 @@
 /** biome-ignore-all lint/suspicious/noArrayIndexKey: Palette indices identify entries, including duplicate colors. */
 import type { RGBA } from "@dottery/core";
 import { useEffect, useId, useState } from "react";
+import { actionAttributes, actionButton, runAction } from "./actions/registry.js";
 import { IntegerField } from "./IntegerField.js";
 import type { ToolSettings } from "./tools/types.js";
 
@@ -43,6 +44,7 @@ function ColorField({
           style={{ backgroundColor: `rgba(${color.r},${color.g},${color.b},${color.a / 255})` }}
         />
         <input
+          {...actionAttributes("tool_options")}
           id={id}
           aria-label={label}
           value={draft}
@@ -76,17 +78,18 @@ export function ToolControls({
   indexed,
 }: {
   settings: ToolSettings;
-  onChange: (settings: ToolSettings) => void;
+  onChange: (settings: Partial<Omit<ToolSettings, "name">>) => void;
   colors: readonly RGBA[];
   indexed: boolean;
 }) {
-  const update = <K extends keyof ToolSettings>(key: K, value: ToolSettings[K]) =>
-    onChange({ ...settings, [key]: value });
+  const update = <K extends keyof Omit<ToolSettings, "name">>(key: K, value: ToolSettings[K]) =>
+    onChange({ [key]: value });
   return (
     <section className="panel-section tool-settings" aria-label="Drawing settings">
       <h3>Draw</h3>
       <div className="brush-fields">
         <IntegerField
+          action="tool_options"
           label="Size"
           name="Brush size"
           value={settings.size}
@@ -97,6 +100,7 @@ export function ToolControls({
         <label className="select-field">
           Shape
           <select
+            {...actionAttributes("tool_options")}
             aria-label="Brush shape"
             value={settings.shape}
             onChange={(event) => update("shape", event.currentTarget.value as "square" | "circle")}
@@ -116,6 +120,7 @@ export function ToolControls({
         <label className="toggle-row" key={key}>
           <span>{label}</span>
           <input
+            {...actionAttributes("tool_options")}
             type="checkbox"
             checked={settings[key]}
             onChange={(event) => update(key, event.currentTarget.checked)}
@@ -130,6 +135,7 @@ export function ToolControls({
           <label key={key} className="select-field">
             {key === "primary" ? "Primary" : "Secondary"} color
             <select
+              {...actionAttributes("tool_options")}
               aria-label={`${key === "primary" ? "Primary" : "Secondary"} color`}
               value={Math.max(
                 0,
@@ -170,10 +176,10 @@ export function ToolControls({
             aria-label={`Use color ${index}: ${rgbaHex(color)}`}
             title={`${rgbaHex(color)} · right-click for secondary`}
             style={{ backgroundColor: `rgba(${color.r},${color.g},${color.b},${color.a / 255})` }}
-            onClick={() => update("primary", color)}
+            {...actionButton("tool_options", () => update("primary", color))}
             onContextMenu={(event) => {
               event.preventDefault();
-              update("secondary", color);
+              runAction("tool_options", () => update("secondary", color));
             }}
           />
         ))}

@@ -1,4 +1,9 @@
-import { deserializeProject, type Project } from "@dottery/core";
+import {
+  deserializeProject,
+  type EditorControlEvent,
+  editorActionSchema,
+  type Project,
+} from "@dottery/core";
 import { invertPatch } from "@dottery/core/commands";
 import type {
   HistoryState,
@@ -11,6 +16,9 @@ import type {
 export const MAX_TRANSPORT_BYTES = 128 * 1024 * 1024;
 export const MAX_COMMAND_BYTES = 1024 * 1024;
 export const DEFAULT_DAEMON_URL = "http://127.0.0.1:7433";
+const MAX_EDITOR_SNAPSHOT_BYTES = 2 * 1024 * 1024;
+
+type EditorSnapshot = { sequence: number; actions: EditorControlEvent[] };
 
 export class SharedProjectExistsError extends Error {
   constructor() {
@@ -132,7 +140,76 @@ function watchHint(input: unknown): WatchHint {
   };
 }
 
-export function parseServerMessage(input: unknown): ServerMessage {
+function parseEditorEvent(input: unknown): EditorControlEvent {
+  const {
+    type,
+    projectId,
+    sequence: rawSequence,
+    action: rawAction,
+    documentRevision,
+  } = object(input, ["type", "projectId", "sequence", "action"], ["documentRevision"]);
+  const sequence = count(rawSequence);
+  if (type !== "editor-control" || !sequence) throw new Error("Invalid editor control event.");
+  const action = editorActionSchema.parse(rawAction);
+  if (documentRevision !== undefined && action.type !== "selection")
+    throw new Error("Only selection controls identify their artwork revision.");
+  return {
+    type,
+    projectId: boundedId(projectId),
+    sequence,
+    action,
+    ...(documentRevision === undefined ? {} : { documentRevision: count(documentRevision) }),
+  };
+}
+
+export async function readEditorSnapshot(
+  response: Response,
+  projectId: string,
+): Promise<EditorSnapshot> {
+  if (!response.body) throw new Error("Missing editor state.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let json = "";
+  try {
+    if (!response.ok) throw new Error("The daemon editor state is unavailable.");
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > MAX_EDITOR_SNAPSHOT_BYTES)
+        throw new Error("The editor state exceeds its size limit.");
+      json += decoder.decode(part.value, { stream: true });
+    }
+    const { sequence: watermark, actions } = object(JSON.parse(json + decoder.decode()), [
+      "sequence",
+      "actions",
+    ]);
+    if (!Array.isArray(actions) || actions.length > 128)
+      throw new Error("Invalid editor state actions.");
+    const sequence = count(watermark);
+    let previous = 0;
+    return {
+      sequence,
+      actions: actions.map((input) => {
+        const event = parseEditorEvent(input);
+        if (
+          event.projectId !== projectId ||
+          event.sequence <= previous ||
+          event.sequence > sequence
+        )
+          throw new Error("Invalid editor state action sequence or project.");
+        previous = event.sequence;
+        return event;
+      }),
+    };
+  } finally {
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
+
+export function parseServerMessage(input: unknown): ServerMessage | EditorControlEvent {
   const type = (input as { type?: unknown } | null)?.type;
   if (type === "ack") {
     const value = object(input, ["type", "requestId", "revision"]);
@@ -152,6 +229,7 @@ export function parseServerMessage(input: unknown): ServerMessage {
     const value = object(input, ["type", "projectId", "paused"]);
     return { type, projectId: boundedId(value.projectId), paused: boolean(value.paused) };
   }
+  if (type === "editor-control") return parseEditorEvent(input);
   if (type !== "snapshot" && type !== "patch" && type !== "resync")
     throw new Error("Unknown server message.");
   const value = object(

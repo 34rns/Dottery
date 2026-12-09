@@ -1,13 +1,15 @@
 import { hexToRgba, rgbaToHex } from "@dottery/core/color";
+import { actionAttributes } from "../actions/registry.js";
 import type { OnionControlsProps, OnionSettings } from "./types.js";
 
 export function OnionControls({ sprite, settings, onChange }: OnionControlsProps) {
   const update = (change: Partial<OnionSettings>) => onChange({ ...settings, ...change });
   return (
     <details className="onion-controls">
-      <summary>Onion skins</summary>
+      <summary {...actionAttributes("menu")}>Onion skins</summary>
       <label className="check-field">
         <input
+          {...actionAttributes("onion")}
           type="checkbox"
           checked={settings.enabled}
           onChange={(event) => update({ enabled: event.currentTarget.checked })}
@@ -21,6 +23,7 @@ export function OnionControls({ sprite, settings, onChange }: OnionControlsProps
             <label key={side} className="select-field">
               {side === "previous" ? "Previous frames" : "Next frames"}
               <input
+                {...actionAttributes("onion")}
                 type="number"
                 min={0}
                 max={32}
@@ -38,6 +41,7 @@ export function OnionControls({ sprite, settings, onChange }: OnionControlsProps
             <label key={side} className="select-field">
               {side === "previousTint" ? "Previous tint" : "Next tint"}
               <input
+                {...actionAttributes("onion")}
                 type="color"
                 value={rgbaToHex(hexToRgba(settings[side])).slice(0, 7)}
                 onChange={(event) => update({ [side]: event.currentTarget.value })}
@@ -47,6 +51,7 @@ export function OnionControls({ sprite, settings, onChange }: OnionControlsProps
           <label className="select-field">
             Ghost opacity ({Math.round((settings.opacity / 255) * 100)}%)
             <input
+              {...actionAttributes("onion")}
               type="range"
               min={0}
               max={255}
@@ -58,6 +63,7 @@ export function OnionControls({ sprite, settings, onChange }: OnionControlsProps
           <label className="select-field">
             Ghost position
             <select
+              {...actionAttributes("onion")}
               value={settings.position}
               onChange={(event) =>
                 update({ position: event.currentTarget.value === "over" ? "over" : "under" })
@@ -73,6 +79,7 @@ export function OnionControls({ sprite, settings, onChange }: OnionControlsProps
           {sprite.layers.map((layer) => (
             <label key={layer.id} className="check-field">
               <input
+                {...actionAttributes("onion")}
                 type="checkbox"
                 checked={!settings.excludedLayers.includes(layer.id)}
                 onChange={(event) =>

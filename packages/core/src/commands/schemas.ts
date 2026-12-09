@@ -25,8 +25,10 @@ import { type StructureCommandData, structureParamSchemas } from "../structure/s
 import { validateSymmetry, validateTileMode } from "../symmetry/index.js";
 import { validateTransformOperation } from "../transform/index.js";
 import { copyJson, type JsonValue } from "./json.js";
+import { rawPixelRegionSchema, rawPixelRunsSchema } from "./raw-pixels.js";
 
 export const MAX_COMMANDS = 1024;
+export const MAX_BULK_COMMANDS = 10_000;
 export const MAX_BATCH_DEPTH = 16;
 const coordinate = z.number().int().min(-1_000_000).max(1_000_000);
 const byte = z.number().int().min(0).max(255);
@@ -146,6 +148,12 @@ export const paramSchemas = {
     context: context.optional(),
     pixels: z.array(point.extend({ color: colorSchema })).max(65536),
   }),
+  SetPixelsRaw: z.strictObject({
+    target: targetSchema,
+    region: rawPixelRegionSchema,
+    colorMode: colorModeSchema,
+    runs: rawPixelRunsSchema,
+  }),
   DrawLine: z.strictObject({
     target: targetSchema,
     context: context.optional(),
@@ -254,7 +262,7 @@ export type DrawingCommandData = Exclude<
   | StructuralColorCommandData
   | PixelColorCommandData
   | ImportSpriteSheetCommandData
-  | { type: "Transform" }
+  | { type: "Transform" | "SetPixelsRaw" }
   | TilemapCommandData
 >;
 export type TilemapCommandData = Extract<
@@ -265,13 +273,23 @@ export type { ImportSpriteSheetCommandData } from "../formats/slice-schemas.js";
 export type { StructureCommandData } from "../structure/schemas.js";
 export type CommandData =
   | LeafCommandData
-  | { type: "Batch"; params: { commands: CommandData[]; requireUndo?: true } };
+  | { type: "Batch"; params: { commands: CommandData[]; requireUndo?: true; bulk?: true } };
 export type CommandType = CommandData["type"];
 const envelope = z.strictObject({ type: z.string(), params: z.unknown() });
 const batchParams = z.strictObject({
   commands: z.array(z.unknown()).max(MAX_COMMANDS),
   requireUndo: z.literal(true).optional(),
 });
+const bulkBatchParams = batchParams.extend({
+  commands: z.array(z.unknown()).min(1).max(MAX_BULK_COMMANDS),
+  bulk: z.literal(true),
+});
+
+function parseLeaf(data: z.infer<typeof envelope>): LeafCommandData {
+  if (!Object.hasOwn(paramSchemas, data.type)) throw new TypeError("Unknown command type");
+  const type = data.type as keyof typeof paramSchemas;
+  return { type, params: paramSchemas[type].parse(data.params) } as LeafCommandData;
+}
 
 export function parseCommand(input: unknown): CommandData {
   const json = copyJson(input);
@@ -280,19 +298,35 @@ export function parseCommand(input: unknown): CommandData {
     if (++count > MAX_COMMANDS || depth > MAX_BATCH_DEPTH)
       throw new RangeError("Batch work limit exceeded");
     const data = envelope.parse(value);
-    if (data.type === "Batch") {
-      const { commands, requireUndo } = batchParams.parse(data.params);
+    if (data.type !== "Batch") return parseLeaf(data);
+    if (
+      depth === 0 &&
+      data.params !== null &&
+      typeof data.params === "object" &&
+      Object.hasOwn(data.params, "bulk")
+    ) {
+      const { commands, requireUndo } = bulkBatchParams.parse(data.params);
       return {
         type: "Batch",
         params: {
-          commands: commands.map((command) => parse(command as JsonValue, depth + 1)),
+          bulk: true,
+          commands: commands.map((command) => {
+            const leaf = envelope.parse(command);
+            if (leaf.type === "Batch") throw new TypeError("Bulk Batch accepts only leaf commands");
+            return parseLeaf(leaf);
+          }),
           ...(requireUndo ? { requireUndo } : {}),
         },
       };
     }
-    if (!Object.hasOwn(paramSchemas, data.type)) throw new TypeError("Unknown command type");
-    const type = data.type as keyof typeof paramSchemas;
-    return { type, params: paramSchemas[type].parse(data.params) } as LeafCommandData;
+    const { commands, requireUndo } = batchParams.parse(data.params);
+    return {
+      type: "Batch",
+      params: {
+        commands: commands.map((command) => parse(command as JsonValue, depth + 1)),
+        ...(requireUndo ? { requireUndo } : {}),
+      },
+    };
   };
   return parse(json, 0);
 }

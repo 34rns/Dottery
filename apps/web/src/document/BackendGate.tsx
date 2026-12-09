@@ -1,5 +1,6 @@
 import { createProject, generateId, type Project, serializeProject } from "@dottery/core";
 import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { actionButton } from "../actions/registry.js";
 import { createDemoProject } from "../demo.js";
 import {
   boundedId,
@@ -291,9 +292,9 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
                       ref={index === 0 ? first : undefined}
                       type="button"
                       disabled={busy}
-                      onClick={() => {
+                      {...actionButton("connection", () => {
                         void choose(item.id);
-                      }}
+                      })}
                     >
                       {item.name}
                       <span>Revision {item.revision}</span>
@@ -307,13 +308,13 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
                 ref={state.projects.length === 0 ? first : undefined}
                 type="button"
                 disabled={busy}
-                onClick={() => {
+                {...actionButton("createProject", () => {
                   void choose();
-                }}
+                })}
               >
                 {busy ? "Opening shared project…" : "New shared project"}
               </button>
-              <button type="button" disabled={busy} onClick={offline}>
+              <button type="button" disabled={busy} {...actionButton("connection", offline)}>
                 Work offline
               </button>
             </div>
@@ -321,10 +322,14 @@ export function BackendGate({ project, daemonUrl, projectId, children }: Backend
         )}
         {state.kind === "error" && (
           <div className="backend-actions">
-            <button ref={first} type="button" onClick={() => setAttempt((value) => value + 1)}>
+            <button
+              ref={first}
+              type="button"
+              {...actionButton("connection", () => setAttempt((value) => value + 1))}
+            >
               Retry connection
             </button>
-            <button type="button" onClick={offline}>
+            <button type="button" {...actionButton("connection", offline)}>
               Work offline
             </button>
           </div>

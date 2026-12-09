@@ -1,6 +1,7 @@
 import type { RGBA } from "@dottery/core";
 import type { RasterImage } from "@dottery/core/formats";
 import { type JSX, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import type { Tool, ToolSample } from "../tools/types.js";
 import type { WatchCursor } from "../watch/useWatchPlayback.js";
 import type { DirtyRect } from "./composite.js";
@@ -573,15 +574,28 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       schedule();
     }
 
+    function prepareCamera(): boolean {
+      const image = current.current.image;
+      if (!ready || loadedImage?.width !== image?.width || loadedImage?.height !== image?.height) {
+        try {
+          measure();
+        } catch {
+          schedule(); // The normal paint path reports canvas allocation and layout errors.
+          return false;
+        }
+      }
+      return ready;
+    }
+
     function setZoom(zoom: number): void {
       pixelScale({ ...view, zoom });
-      if (!ready) return;
+      if (!prepareCamera()) return;
       const anchor = center();
       change(zoomAt(view, zoom, anchor.x, anchor.y));
     }
 
     function fit(): void {
-      if (!ready || !loadedImage) return;
+      if (!prepareCamera() || !loadedImage) return;
       change(
         fitView(
           loadedImage.width,
@@ -594,8 +608,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
     }
 
     function panBy(dx: number, dy: number): void {
-      const next = deltas.pan(view, dx, dy);
-      if (ready) change(next, false);
+      if (prepareCamera()) change(deltas.pan(view, dx, dy), false);
     }
 
     function followPixel(x: number, y: number, centerAlways = false): void {
@@ -1121,6 +1134,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
   return (
     <div ref={wrapperRef} className="canvas-view">
       <canvas
+        {...actionAttributes("tool")}
         ref={canvasRef}
         width={0}
         height={0}
@@ -1155,6 +1169,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
       <div ref={referenceControlsRef} className="canvas-reference-controls" hidden>
         <div className="canvas-reference-outline" />
         <button
+          {...actionAttributes("SetReferenceTransform")}
           className="canvas-reference-move"
           type="button"
           aria-label="Move reference"
@@ -1178,6 +1193,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
           </svg>
         </button>
         <button
+          {...actionAttributes("SetReferenceTransform")}
           className="canvas-reference-scale"
           type="button"
           aria-label="Scale reference"
@@ -1208,7 +1224,7 @@ export function CanvasView({ ref, ...props }: CanvasViewProps): JSX.Element {
           <button
             type="button"
             style={{ pointerEvents: "auto" }}
-            onClick={() => controllerRef.current?.retry()}
+            {...actionButton("preview", () => controllerRef.current?.retry())}
           >
             Retry canvas
           </button>

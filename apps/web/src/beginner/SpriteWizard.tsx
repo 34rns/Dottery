@@ -2,6 +2,7 @@ import { MAX_DIMENSION } from "@dottery/core";
 import { rgbaToHex } from "@dottery/core/color";
 import { animationQuickStarts } from "@dottery/core/timeline";
 import { type FormEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import {
   isStarterDimension,
   type StarterArt,
@@ -491,10 +492,20 @@ export function SpriteWizard({
           </p>
         )}
         <footer className="starter-actions">
-          <button className="starter-secondary" type="button" disabled={busy} onClick={onClose}>
+          <button
+            className="starter-secondary"
+            type="button"
+            disabled={busy}
+            {...actionButton("closeDialog", onClose)}
+          >
             Cancel
           </button>
-          <button className="starter-create" type="submit" aria-disabled={busy || undefined}>
+          <button
+            className="starter-create"
+            type="submit"
+            {...actionAttributes(kind === "animation" ? "animationQuickStart" : "createProject")}
+            aria-disabled={busy || undefined}
+          >
             {busy ? "Creating sprite…" : "Create sprite"}
           </button>
         </footer>

@@ -1,4 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
+import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
 
 type DockPanel = { id: string; title: string; content: ReactNode };
 export function PanelDock({ panels, simple = false }: { panels: DockPanel[]; simple?: boolean }) {
@@ -34,7 +35,7 @@ export function PanelDock({ panels, simple = false }: { panels: DockPanel[]; sim
               event.preventDefault();
               const source = dragging.current;
               dragging.current = null;
-              if (source) move(source, index);
+              if (source) runAction("panels", () => move(source, index));
             }}
           >
             <div className="dock-panel-heading">
@@ -50,11 +51,11 @@ export function PanelDock({ panels, simple = false }: { panels: DockPanel[]; sim
                 }}
                 aria-label={`Toggle ${panel.title} panel`}
                 aria-expanded={!closed}
-                onClick={() =>
+                {...actionButton("panels", () =>
                   setCollapsed((old) =>
                     closed ? old.filter((entry) => entry !== id) : [...old, id],
-                  )
-                }
+                  ),
+                )}
               >
                 {closed ? "▸" : "▾"} {panel.title}
               </button>
@@ -62,7 +63,7 @@ export function PanelDock({ panels, simple = false }: { panels: DockPanel[]; sim
                 type="button"
                 aria-label={`Move ${panel.title} panel up`}
                 disabled={index === 0}
-                onClick={() => move(id, index - 1)}
+                {...actionButton("panels", () => move(id, index - 1))}
               >
                 ↑
               </button>
@@ -70,36 +71,40 @@ export function PanelDock({ panels, simple = false }: { panels: DockPanel[]; sim
                 type="button"
                 aria-label={`Move ${panel.title} panel down`}
                 disabled={index === order.length - 1}
-                onClick={() => move(id, index + 1)}
+                {...actionButton("panels", () => move(id, index + 1))}
               >
                 ↓
               </button>
               <details className="panel-size">
-                <summary aria-label={`Resize ${panel.title} panel`}>Size</summary>
+                <summary {...actionAttributes("menu")} aria-label={`Resize ${panel.title} panel`}>
+                  Size
+                </summary>
                 <label>
                   Height
                   <input
+                    {...actionAttributes("panels")}
                     aria-label={`${panel.title} panel height`}
                     type="range"
                     min={160}
                     max={1200}
                     step={20}
                     value={heights[id] ?? 400}
-                    onChange={(event) =>
-                      setHeights((old) => ({ ...old, [id]: Number(event.currentTarget.value) }))
-                    }
+                    onChange={(event) => {
+                      const height = Number(event.currentTarget.value);
+                      runAction("panels", () => setHeights((old) => ({ ...old, [id]: height })));
+                    }}
                   />
                 </label>
                 <button
                   type="button"
-                  onClick={() => {
+                  {...actionButton("panels", () => {
                     contents.current.get(id)?.style.removeProperty("height");
                     setHeights((old) => {
                       const next = { ...old };
                       delete next[id];
                       return next;
                     });
-                  }}
+                  })}
                 >
                   Fit content
                 </button>

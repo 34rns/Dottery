@@ -1,4 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { actionButton } from "../actions/registry.js";
 import "./tour.css";
 
 export type TourAction = "draw" | "color" | "undo" | "layer" | "frame" | "play" | "export";
@@ -151,17 +152,21 @@ export function BeginnerTour({ step, complete, skip, back, dismiss }: BeginnerTo
             <button
               type="button"
               disabled={current === 0}
-              onClick={() => {
+              {...actionButton("tour", () => {
                 if (current === 1) rail.current?.focus({ preventScroll: true });
                 back();
-              }}
+              })}
             >
               Back
             </button>
-            <button type="button" className="beginner-tour-primary" onClick={showTarget}>
+            <button
+              type="button"
+              className="beginner-tour-primary"
+              {...actionButton("tour", showTarget)}
+            >
               Show target
             </button>
-            <button type="button" onClick={() => leaveTour(skip)}>
+            <button type="button" {...actionButton("tour", () => leaveTour(skip))}>
               Skip tour
             </button>
           </>
@@ -169,7 +174,7 @@ export function BeginnerTour({ step, complete, skip, back, dismiss }: BeginnerTo
           <button
             type="button"
             className="beginner-tour-primary"
-            onClick={() => leaveTour(dismiss)}
+            {...actionButton("tour", () => leaveTour(dismiss))}
           >
             Finish
           </button>

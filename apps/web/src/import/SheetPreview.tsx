@@ -1,5 +1,6 @@
 import type { RasterImage } from "@dottery/core/formats";
 import { useEffect, useRef, useState } from "react";
+import { actionButton } from "../actions/registry.js";
 import { previewGeometry } from "../animation/AnimationPreview.js";
 
 type SliceRect = { x: number; y: number; width: number; height: number };
@@ -223,25 +224,27 @@ export function SheetPreview({
           <div className="sheet-frame-actions">
             <button
               type="button"
-              onClick={() => setView({ slices, sliceIndex: selectedSlice, playingFrames: null })}
+              {...actionButton("preview", () =>
+                setView({ slices, sliceIndex: selectedSlice, playingFrames: null }),
+              )}
             >
               Preview frame
             </button>
             <button
               type="button"
               disabled={!canPlay || frames.length < 2}
-              onClick={() => {
+              {...actionButton("preview", () => {
                 setView({
                   slices,
                   sliceIndex: currentView?.sliceIndex ?? selectedSlice,
                   playingFrames: playing ? null : frames,
                 });
-              }}
+              })}
             >
               {playing ? "Pause sliced frames" : "Play sliced frames"}
             </button>
             {frame ? (
-              <button type="button" onClick={() => setView(null)}>
+              <button type="button" {...actionButton("preview", () => setView(null))}>
                 Show sheet
               </button>
             ) : null}

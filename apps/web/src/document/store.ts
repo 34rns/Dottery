@@ -1,4 +1,9 @@
-import { cloneProject, type Project } from "@dottery/core";
+import {
+  cloneProject,
+  type EditorAction,
+  type EditorControlEvent,
+  type Project,
+} from "@dottery/core";
 import {
   applyPatch,
   type CommandData,
@@ -15,10 +20,12 @@ import {
   MAX_COMMAND_BYTES,
   MAX_TRANSPORT_BYTES,
   parseServerMessage,
+  readEditorSnapshot,
   snapshotProject,
 } from "./protocol.js";
 
 const watchSocketProtocol = "dottery-watch-v1";
+const editorSocketProtocol = "dottery-editor-v1";
 
 export interface DocumentState {
   project: Project;
@@ -40,6 +47,7 @@ export interface DocumentStore {
   setAiPaused?(paused: boolean): void;
   getState(): DocumentState;
   subscribe(listener: () => void): () => void;
+  subscribeEditor?(listener: (action: EditorAction, documentRevision?: number) => void): () => void;
   execute(command: CommandData, label: string): void;
   undo(): void;
   redo(): void;
@@ -150,6 +158,12 @@ export async function connectDaemonStoreWithSignal(
   const base = daemonBaseUrl(baseUrl);
   boundedId(projectId);
   const events = subscriptions();
+  type EditorInput = Pick<EditorControlEvent, "action" | "documentRevision">;
+  type EditorListener = (action: EditorAction, documentRevision?: number) => void;
+  const editorListeners = new Set<EditorListener>();
+  let initialActions: EditorInput[] = [];
+  let editorSequence = 0;
+  let editorRequest: { controller: AbortController; events: EditorControlEvent[] } | undefined;
   let state: DocumentState | undefined;
   let socket: WebSocket | undefined;
   let closed = false,
@@ -190,9 +204,78 @@ export async function connectDaemonStoreWithSignal(
     current.onerror = null;
     current.close();
   }
+  function cancelEditorSync(): void {
+    editorRequest?.controller.abort();
+    editorRequest = undefined;
+  }
+  function isStaleSelection({ documentRevision }: EditorInput): boolean {
+    return (
+      documentRevision !== undefined && state !== undefined && documentRevision < state.revision
+    );
+  }
+  function emitEditor(event: EditorControlEvent): void {
+    const { action } = event;
+    const input: EditorInput =
+      action.type === "selection"
+        ? { action, documentRevision: event.documentRevision ?? state?.revision }
+        : { action };
+    if (isStaleSelection(input)) return;
+    if (!editorListeners.size) {
+      if (initialActions.length === 128) initialActions.shift();
+      initialActions.push(input);
+      return;
+    }
+    for (const listener of [...editorListeners]) listener(action, input.documentRevision);
+  }
+  function synchronizeEditor(current: WebSocket, queued: EditorControlEvent[] = []): void {
+    cancelEditorSync();
+    const requiredSequence = queued[0]?.sequence ?? 0;
+    const request = { controller: new AbortController(), events: queued };
+    editorRequest = request;
+    void fetch(`${base}/api/projects/${encodeURIComponent(projectId)}/editor`, {
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.any([request.controller.signal, AbortSignal.timeout(10_000)]),
+    })
+      .then((response) => readEditorSnapshot(response, projectId))
+      .then((snapshot) => {
+        if (editorRequest !== request || socket !== current) return;
+        editorRequest = undefined;
+        if (snapshot.sequence < requiredSequence) return;
+        if (snapshot.sequence > editorSequence) {
+          const previous = editorSequence;
+          editorSequence = snapshot.sequence;
+          for (const event of snapshot.actions) if (event.sequence > previous) emitEditor(event);
+        }
+        for (const event of request.events) receiveEditor(current, event);
+      })
+      .catch(() => {
+        // View-control availability is independent of confirmed artwork editing.
+        if (editorRequest === request) editorRequest = undefined;
+      });
+  }
+  function receiveEditor(current: WebSocket, message: EditorControlEvent): void {
+    if (current.protocol !== editorSocketProtocol || message.sequence <= editorSequence) return;
+    if (editorRequest) {
+      if (editorRequest.events.length < 128) editorRequest.events.push(message);
+      else synchronizeEditor(current, [message]);
+      return;
+    }
+    if (message.sequence !== editorSequence + 1) {
+      synchronizeEditor(current, [message]);
+      return;
+    }
+    editorSequence = message.sequence;
+    emitEditor(message);
+  }
+  function discardEditorSelections(): void {
+    cancelEditorSync();
+    initialActions = initialActions.filter(({ action }) => action.type !== "selection");
+  }
   function disconnect(message: string): void {
     if (closed) return;
     clearDeadline();
+    discardEditorSelections();
     const uncertain = pending !== undefined || adopting;
     pending = undefined;
     resyncWatch = undefined;
@@ -229,6 +312,7 @@ export async function connectDaemonStoreWithSignal(
     update({ status: "disconnected", lastPatch: undefined, watchHint: undefined, error: message });
     if (awaitingSnapshot) return;
     awaitingSnapshot = true;
+    discardEditorSelections();
     try {
       socket?.send(JSON.stringify({ type: "resync" }));
     } catch {
@@ -245,7 +329,7 @@ export async function connectDaemonStoreWithSignal(
     try {
       current = new WebSocket(
         `${base.replace(/^http:/, "ws:")}/api/projects/${encodeURIComponent(projectId)}/events`,
-        ["dottery-v1", watchSocketProtocol],
+        ["dottery-v1", watchSocketProtocol, editorSocketProtocol],
       );
     } catch (cause) {
       disconnect(errorMessage(cause));
@@ -262,6 +346,7 @@ export async function connectDaemonStoreWithSignal(
     };
     current.onmessage = (event) => {
       if (closed || socket !== current) return;
+      let editorMessage = false;
       try {
         if (
           typeof event.data !== "string" ||
@@ -269,7 +354,10 @@ export async function connectDaemonStoreWithSignal(
           new TextEncoder().encode(event.data).byteLength > MAX_TRANSPORT_BYTES
         )
           throw new Error("Invalid daemon message size.");
-        const message = parseServerMessage(JSON.parse(event.data));
+        const input: unknown = JSON.parse(event.data);
+        editorMessage = (input as { type?: unknown } | null)?.type === "editor-control";
+        if (editorMessage && current.protocol !== editorSocketProtocol) return;
+        const message = parseServerMessage(input);
         if (message.type === "error") {
           if (!state) {
             disconnect(message.error);
@@ -296,6 +384,17 @@ export async function connectDaemonStoreWithSignal(
           }
           return;
         }
+        if (message.type === "editor-control") {
+          if (state && !awaitingSnapshot && message.projectId === projectId) {
+            // Older peers omit the stamp; capture the artwork revision before buffering the event.
+            const input =
+              message.action.type === "selection" && message.documentRevision === undefined
+                ? { ...message, documentRevision: state.revision }
+                : message;
+            receiveEditor(current, input);
+          }
+          return;
+        }
         if (message.projectId !== projectId) throw new Error("Daemon project ID does not match.");
         if (message.type === "watch-state") {
           if (state?.watchSupported && !awaitingSnapshot) update({ aiPaused: message.paused });
@@ -318,7 +417,7 @@ export async function connectDaemonStoreWithSignal(
             status: "ready",
             pending: pending !== undefined || adopting,
             origin: state?.origin ?? null,
-            watchSupported: current.protocol === watchSocketProtocol,
+            watchSupported: [watchSocketProtocol, editorSocketProtocol].includes(current.protocol),
             aiPaused: message.aiPaused ?? false,
             ...(resyncWatch?.revision === message.revision ? { watchHint: resyncWatch.hint } : {}),
             error: null,
@@ -330,6 +429,7 @@ export async function connectDaemonStoreWithSignal(
               30_000,
             );
           events.emit();
+          if (current.protocol === editorSocketProtocol) synchronizeEditor(current);
           resolveInitial(store);
           return;
         }
@@ -356,7 +456,9 @@ export async function connectDaemonStoreWithSignal(
           error: null,
         });
       } catch (cause) {
-        resync(`Could not synchronize the shared project. ${errorMessage(cause)}`);
+        if (editorMessage) {
+          if (state && !awaitingSnapshot && !editorRequest) synchronizeEditor(current);
+        } else resync(`Could not synchronize the shared project. ${errorMessage(cause)}`);
       }
     };
   }
@@ -432,6 +534,14 @@ export async function connectDaemonStoreWithSignal(
       return state;
     },
     subscribe: events.subscribe,
+    subscribeEditor(listener) {
+      editorListeners.add(listener);
+      const actions = initialActions;
+      initialActions = [];
+      for (const input of actions)
+        if (!isStaleSelection(input)) listener(input.action, input.documentRevision);
+      return () => editorListeners.delete(listener);
+    },
     execute: (command, label) => send({ type: "command", command, label }),
     undo: () => send({ type: "undo" }),
     redo: () => send({ type: "redo" }),
@@ -440,6 +550,7 @@ export async function connectDaemonStoreWithSignal(
       closed = true;
       clearTimeout(timer);
       clearDeadline();
+      cancelEditorSync();
       pending = undefined;
       signal?.removeEventListener("abort", cancel);
       const current = socket;
@@ -447,6 +558,8 @@ export async function connectDaemonStoreWithSignal(
       detach(current);
       update({ status: "disconnected", pending: false, lastPatch: undefined });
       events.clear();
+      editorListeners.clear();
+      initialActions = [];
     },
   };
   function cancel(): void {

@@ -1,7 +1,14 @@
+import type { EditorControlEvent } from "@dottery/core";
 import type { CommandData, Patch } from "@dottery/core/commands";
 import { z } from "zod";
 
 export const WATCH_SUBPROTOCOL = "dottery-watch-v1";
+export const EDITOR_SUBPROTOCOL = "dottery-editor-v1";
+
+export interface EditorControlState {
+  sequence: number;
+  actions: EditorControlEvent[];
+}
 
 export type Origin = "user" | `ai:${string}`;
 
@@ -76,6 +83,7 @@ export type ServerMessage =
   | PatchMessage
   | ResyncMessage
   | WatchStateMessage
+  | EditorControlEvent
   | AckMessage
   | ErrorMessage;
 export type ClientMessage =

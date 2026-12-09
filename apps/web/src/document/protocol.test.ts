@@ -84,4 +84,44 @@ describe("loopback browser boundary", () => {
       parseServerMessage({ ...resync, watch: { ...resync.watch, points: [{ x: 0.5, y: 4 }] } }),
     ).toThrow();
   });
+
+  test("editor control events use the separate sequence and strict typed action schema", () => {
+    const message = {
+      type: "editor-control",
+      projectId: "one",
+      sequence: 7,
+      action: { type: "zoom", zoom: 8 },
+    };
+    expect(parseServerMessage(message)).toEqual(message);
+    expect(() => parseServerMessage({ ...message, sequence: 0 })).toThrow();
+    expect(() => parseServerMessage({ ...message, revision: 7 })).toThrow();
+    expect(() => parseServerMessage({ ...message, action: { type: "zoom", zoom: 1.5 } })).toThrow();
+    expect(() =>
+      parseServerMessage({ ...message, action: { type: "settings", autosaveSeconds: 0 } }),
+    ).toThrow();
+  });
+
+  test("only selection controls can identify their confirmed artwork revision", () => {
+    const selection = {
+      type: "editor-control",
+      projectId: "one",
+      sequence: 7,
+      action: {
+        type: "selection",
+        target: { spriteId: "sprite", layerId: "layer", frameIndex: 0 },
+        mask: null,
+      },
+    };
+    expect(parseServerMessage(selection)).toEqual(selection);
+    expect(parseServerMessage({ ...selection, documentRevision: 0 })).toEqual({
+      ...selection,
+      documentRevision: 0,
+    });
+    for (const documentRevision of [null, -1, "3", 2.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => parseServerMessage({ ...selection, documentRevision })).toThrow();
+    }
+    expect(() =>
+      parseServerMessage({ ...selection, action: { type: "fit" }, documentRevision: 3 }),
+    ).toThrow();
+  });
 });

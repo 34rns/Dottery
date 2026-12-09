@@ -1,10 +1,10 @@
 import { applyImportSpriteSheet } from "../formats/slice.js";
 import { cloneProject } from "../model/clone.js";
-import { type PixelBuffer, type Project, projectSchema } from "../model/schemas.js";
+import { MAX_DIMENSION, type PixelBuffer, type Project, projectSchema } from "../model/schemas.js";
 import { blit } from "../raster/blend.js";
 import { fillRect, setPixel } from "../raster/buffer.js";
 import { floodFill } from "../raster/fill.js";
-import { equal, type PixelColor, read } from "../raster/internal.js";
+import { clipped, equal, type PixelColor, type Rect, read, rect } from "../raster/internal.js";
 import { ellipse, rectangle } from "../raster/shapes.js";
 import { line } from "../raster/stroke.js";
 import { applyStructureCommand } from "../structure/index.js";
@@ -24,6 +24,7 @@ import {
   type PixelChange,
   rootPatch,
 } from "./patch.js";
+import { writePixelRuns } from "./raw-pixels.js";
 import {
   type CelTarget,
   type CommandData,
@@ -64,6 +65,48 @@ function isStructural(data: CommandData): boolean {
         isStructureCommand(data);
 }
 
+function strokeVisits(
+  buffer: PixelBuffer,
+  { from, to, options }: Extract<LeafCommandData, { type: "DrawLine" }>["params"],
+): number {
+  const brush = options?.brush;
+  const width = brush?.kind === "custom" ? brush.buffer.width : (brush?.size ?? 1);
+  const height = brush?.kind === "custom" ? brush.buffer.height : (brush?.size ?? 1);
+  const dx = Math.abs(to.x - from.x);
+  const dy = Math.abs(to.y - from.y);
+  const span = dx >= dy ? buffer.width + width - 1 : buffer.height + height - 1;
+  const stamps = Math.min(Math.max(dx, dy) + 1, span);
+  const samples = stamps * Math.min(width, buffer.width) * Math.min(height, buffer.height);
+  if (brush?.kind === "custom") return samples + width * height + buffer.width * buffer.height;
+  if (brush?.kind === "circle") return samples + 4 * (width + height);
+  return samples;
+}
+
+function clippedVisits(buffer: PixelBuffer, area: Rect): number {
+  const { width, height } = clipped(buffer, area);
+  return width * height;
+}
+
+function transformVisits(
+  { width, height }: { width: number; height: number },
+  { operation, scope }: Extract<LeafCommandData, { type: "Transform" }>["params"],
+): number {
+  const area = width * height;
+  if (operation.type === "scale")
+    return (
+      area +
+      Math.min(width * operation.factor, MAX_DIMENSION) *
+        Math.min(height * operation.factor, MAX_DIMENSION)
+    );
+  if (operation.type === "rotsprite" && operation.degrees % 90 !== 0) {
+    // Three Scale2x planes and an 8x rotated plane; one Rotsprite already caps its scratch at 64 MiB.
+    const side = Math.min(width + height, MAX_DIMENSION);
+    const scratchSamples = scope === "selection" ? MAX_MAPPED_WORK / 2 : MAX_MAPPED_WORK;
+    return Math.min(85 * area + 64 * side * side, scratchSamples);
+  }
+  return area;
+}
+
 /** Internal prepare/commit split lets History retain successfully before any live mutation. */
 export function prepareCommand(
   project: Project,
@@ -73,12 +116,18 @@ export function prepareCommand(
   const working = structural ? cloneProject(project) : projectSchema.parse(project);
   const copied = new Set<PixelBuffer["data"]>();
   const touched = new Map<string, { target: CelTarget; indices: Set<number> }>();
-  let mappedWork = 0;
+  const bulk = data.type === "Batch" && data.params.bulk === true;
+  let rasterWork = 0;
   const reserve = (work: number) => {
-    mappedWork += work;
-    if (!Number.isSafeInteger(mappedWork) || mappedWork > MAX_MAPPED_WORK)
-      throw new RangeError("Command exceeds 16777216 mapped sample visits");
+    rasterWork += work;
+    if (!Number.isSafeInteger(rasterWork) || rasterWork > MAX_MAPPED_WORK)
+      throw new RangeError(
+        bulk
+          ? "Bulk batch exceeds 16777216 raster sample visits"
+          : "Command exceeds 16777216 mapped sample visits",
+      );
   };
+  const reserveBulk = bulk ? reserve : undefined;
   const run = (command: CommandData): void => {
     if (command.type === "Batch") {
       for (const child of command.params.commands) run(child);
@@ -125,13 +174,27 @@ export function prepareCommand(
     let changed: Set<number>;
     if (command.type === "ReplaceColor" || command.type === "AdjustColors") {
       if (!palette) throw new Error("Target palette does not exist");
+      const matches =
+        command.type === "AdjustColors" && buffer.colorMode === "indexed"
+          ? palette.colors.length
+          : 1;
+      reserveBulk?.(buffer.width * buffer.height * matches);
       changed = applyPixelColorCommand(command, resolved, palette, validateColor);
-    } else if (command.type === "Transform") changed = transformCommand(command, resolved);
-    else if (hasDrawingContext(command.params.context))
+    } else if (command.type === "Transform") {
+      const source = command.params.scope === "selection" ? sprite : buffer;
+      reserveBulk?.(transformVisits(source, command.params));
+      changed = transformCommand(command, resolved);
+    } else if (command.type === "SetPixelsRaw") {
+      const { colorMode, region, runs } = command.params;
+      if (buffer.colorMode !== colorMode) throw new Error("Raw color mode does not match target");
+      reserve(region.width * region.height);
+      changed = writePixelRuns(buffer, region, runs, validateColor);
+    } else if (hasDrawingContext(command.params.context))
       changed = drawWithContext(command, resolved, validateColor, sourceBuffer, reserve);
     else
       switch (command.type) {
         case "SetPixels": {
+          reserveBulk?.(command.params.pixels.length);
           changed = new Set();
           for (const pixel of command.params.pixels) {
             validateColor(pixel.color);
@@ -142,6 +205,7 @@ export function prepareCommand(
         case "DrawLine": {
           const { from, to, color, options } = command.params;
           validateColor(color);
+          reserveBulk?.(strokeVisits(buffer, command.params));
           const brush = options?.brush;
           changed = line(buffer, from, to, color, {
             mask: options?.mask,
@@ -154,11 +218,20 @@ export function prepareCommand(
         }
         case "DrawRect":
         case "DrawEllipse": {
-          const { rect, color, options } = command.params;
+          const { rect: area, color, options } = command.params;
           validateColor(color);
+          if (reserveBulk) {
+            const bounds = rect(area, true);
+            // Rectangle outlines still examine every clipped pixel; ellipses trace a perimeter.
+            const interior =
+              command.type === "DrawRect" || options?.filled ? clippedVisits(buffer, bounds) : 0;
+            const perimeter =
+              command.type === "DrawEllipse" ? 4 * (bounds.width + bounds.height) : 0;
+            reserveBulk(interior + perimeter);
+          }
           changed = (command.type === "DrawRect" ? rectangle : ellipse)(
             buffer,
-            rect,
+            area,
             color,
             options,
           );
@@ -167,10 +240,12 @@ export function prepareCommand(
         case "FloodFill": {
           const { seed, color, options } = command.params;
           validateColor(color);
+          reserveBulk?.(buffer.width * buffer.height);
           changed = floodFill(buffer, seed, color, options);
           break;
         }
         case "ClearRegion":
+          reserveBulk?.(clippedVisits(buffer, command.params.rect));
           changed = fillRect(
             buffer,
             command.params.rect,
@@ -180,6 +255,7 @@ export function prepareCommand(
           break;
         case "PasteBuffer": {
           const { buffer: source, x, y, options } = command.params;
+          reserveBulk?.(source.width * source.height);
           changed = blit(buffer, sourceBuffer(decodeBuffer(source)), x, y, options);
           break;
         }
@@ -257,6 +333,7 @@ export const registry: Readonly<Record<CommandType, (params: unknown) => Command
   SetSpriteProperties: (params: unknown) => createCommand({ type: "SetSpriteProperties", params }),
   ImportSpriteSheet: (params: unknown) => createCommand({ type: "ImportSpriteSheet", params }),
   SetPixels: (params: unknown) => createCommand({ type: "SetPixels", params }),
+  SetPixelsRaw: (params: unknown) => createCommand({ type: "SetPixelsRaw", params }),
   DrawLine: (params: unknown) => createCommand({ type: "DrawLine", params }),
   DrawRect: (params: unknown) => createCommand({ type: "DrawRect", params }),
   DrawEllipse: (params: unknown) => createCommand({ type: "DrawEllipse", params }),

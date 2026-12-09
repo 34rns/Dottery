@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import type { EditorPreferences } from "../settings/model.js";
 import "./files.css";
 
@@ -119,10 +120,12 @@ export function NewSpriteDialog({
         </label>
         {error ? <p role="alert">{error}</p> : null}
         <div className="new-sprite-actions">
-          <button type="button" onClick={onClose}>
+          <button type="button" {...actionButton("closeDialog", onClose)}>
             Cancel
           </button>
-          <button type="submit">Create sprite</button>
+          <button type="submit" {...actionAttributes("AddSprite")}>
+            Create sprite
+          </button>
         </div>
       </form>
     </dialog>

@@ -1,5 +1,6 @@
 import type { Sprite, Tag } from "@dottery/core";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
 import { layerRows } from "../panels/layers.js";
 import {
   deleteCelAction,
@@ -19,10 +20,11 @@ import {
   tweenOffsetAction,
   unlinkCelAction,
 } from "./frame-actions.js";
-import type { TimelineProps } from "./types.js";
+import type { TimelineProps, TimelineSpeed } from "./types.js";
 
 type Perform = (build: () => FrameAction | undefined) => boolean;
 const tagColors = ["#829bc7", "#bd91c9", "#7daf9b", "#c8a16d", "#c3848e", "#85b3c7"];
+const playbackSpeeds = [0.25, 0.5, 1, 2, 4] as const satisfies readonly TimelineSpeed[];
 
 function TagForm({
   sprite,
@@ -129,13 +131,15 @@ function TagForm({
           onChange={(event) => setRepeat(event.currentTarget.value)}
         />
       </label>
-      <button type="submit">{tag ? "Save tag" : "Create tag"}</button>
+      <button type="submit" {...actionAttributes(tag ? "EditTag" : "CreateTag")}>
+        {tag ? "Save tag" : "Create tag"}
+      </button>
       {tag && (
         <button
           type="button"
-          onClick={() => {
+          {...actionButton("DeleteTag", () => {
             if (perform(() => deleteTagAction(sprite, tag.name))) onDeleted();
-          }}
+          })}
         >
           Delete tag
         </button>
@@ -258,7 +262,7 @@ export function Timeline(props: TimelineProps) {
           type="button"
           aria-label="Previous frame"
           disabled={frameIndex <= 0}
-          onClick={() => choose(frameIndex - 1)}
+          {...actionButton("timeline", () => choose(frameIndex - 1))}
         >
           Previous
         </button>
@@ -267,7 +271,7 @@ export function Timeline(props: TimelineProps) {
           aria-label={props.playing ? "Pause animation" : "Play animation"}
           data-tour-action="play"
           aria-pressed={props.playing}
-          onClick={props.onTogglePlay}
+          {...actionButton("timeline", props.onTogglePlay)}
         >
           {props.playing ? "Pause" : "Play"}
         </button>
@@ -275,26 +279,35 @@ export function Timeline(props: TimelineProps) {
           type="button"
           aria-label="Next frame"
           disabled={frameIndex >= sprite.frames.length - 1}
-          onClick={() => choose(frameIndex + 1)}
+          {...actionButton("timeline", () => choose(frameIndex + 1))}
         >
           Next
         </button>
         <label>
           <input
+            {...actionAttributes("timeline_options")}
             type="checkbox"
             checked={props.loop}
-            onChange={(event) => props.onLoop(event.currentTarget.checked)}
+            onChange={(event) =>
+              runAction("timeline_options", () => props.onLoop(event.currentTarget.checked))
+            }
           />
           Loop
         </label>
         <label data-timeline-advanced>
           Speed
           <select
+            {...actionAttributes("timeline_options")}
             aria-label="Playback speed"
             value={props.speed}
-            onChange={(event) => props.onSpeed(Number(event.currentTarget.value))}
+            onChange={(event) => {
+              const speed = playbackSpeeds.find(
+                (value) => String(value) === event.currentTarget.value,
+              );
+              if (speed !== undefined) runAction("timeline_options", () => props.onSpeed(speed));
+            }}
           >
-            {[0.25, 0.5, 1, 2, 4].map((speed) => (
+            {playbackSpeeds.map((speed) => (
               <option key={speed} value={speed}>
                 {speed}×
               </option>
@@ -304,9 +317,12 @@ export function Timeline(props: TimelineProps) {
         <label data-timeline-advanced>
           Playback tag
           <select
+            {...actionAttributes("timeline_options")}
             aria-label="Playback tag"
             value={props.tagName}
-            onChange={(event) => props.onTag(event.currentTarget.value)}
+            onChange={(event) =>
+              runAction("timeline_options", () => props.onTag(event.currentTarget.value))
+            }
           >
             <option value="">All frames</option>
             {sprite.tags.map((tag) => (
@@ -323,13 +339,16 @@ export function Timeline(props: TimelineProps) {
         <label data-timeline-advanced>
           Zoom
           <input
+            {...actionAttributes("timelineView")}
             aria-label="Timeline zoom"
             type="range"
             min={32}
             max={96}
             step={8}
             value={cellWidth}
-            onChange={(event) => setCellWidth(Number(event.currentTarget.value))}
+            onChange={(event) =>
+              runAction("timelineView", () => setCellWidth(Number(event.currentTarget.value)))
+            }
           />
         </label>
       </div>
@@ -337,20 +356,26 @@ export function Timeline(props: TimelineProps) {
         <button
           type="button"
           data-tour-action="frame"
-          onClick={() => perform(() => newEmptyFrameAction(sprite, frameIndex + 1))}
+          {...actionButton("AddFrame", () =>
+            perform(() => newEmptyFrameAction(sprite, frameIndex + 1)),
+          )}
         >
           New empty frame
         </button>
         <button
           type="button"
-          onClick={() => perform(() => duplicateFrameAction(sprite, frameIndex))}
+          {...actionButton("DuplicateFrame", () =>
+            perform(() => duplicateFrameAction(sprite, frameIndex)),
+          )}
         >
           New frame from copy
         </button>
         {props.simple && imageLayer && !activeCel ? (
           <button
             type="button"
-            onClick={() => perform(() => newCelAction(sprite, layerId, frameIndex))}
+            {...actionButton("SetCel", () =>
+              perform(() => newCelAction(sprite, layerId, frameIndex)),
+            )}
           >
             Enable drawing in this frame
           </button>
@@ -358,7 +383,9 @@ export function Timeline(props: TimelineProps) {
         <button
           type="button"
           disabled={sprite.frames.length === 1}
-          onClick={() => perform(() => deleteFrameAction(sprite, frameIndex))}
+          {...actionButton("RemoveFrame", () =>
+            perform(() => deleteFrameAction(sprite, frameIndex)),
+          )}
         >
           Delete frame
         </button>
@@ -366,7 +393,9 @@ export function Timeline(props: TimelineProps) {
           type="button"
           data-timeline-advanced
           disabled={frameIndex === 0}
-          onClick={() => perform(() => moveFrameAction(sprite, frameIndex, frameIndex - 1))}
+          {...actionButton("MoveFrame", () =>
+            perform(() => moveFrameAction(sprite, frameIndex, frameIndex - 1)),
+          )}
         >
           Move frame earlier
         </button>
@@ -374,23 +403,29 @@ export function Timeline(props: TimelineProps) {
           type="button"
           data-timeline-advanced
           disabled={frameIndex === sprite.frames.length - 1}
-          onClick={() => perform(() => moveFrameAction(sprite, frameIndex, frameIndex + 1))}
+          {...actionButton("MoveFrame", () =>
+            perform(() => moveFrameAction(sprite, frameIndex, frameIndex + 1)),
+          )}
         >
           Move frame later
         </button>
-        <button type="button" data-timeline-advanced onClick={openDuration}>
+        <button
+          type="button"
+          data-timeline-advanced
+          {...actionButton("SetFrameDuration", openDuration)}
+        >
           Set duration{selectedFrames.length > 1 ? ` (${selectedFrames.length} frames)` : ""}
         </button>
         <button
           type="button"
           data-timeline-advanced
           disabled={sprite.frames.length < 2}
-          onClick={() =>
+          {...actionButton("Batch", () =>
             perform(() => {
               const action = reverseFramesAction(sprite);
               return action && { ...action, frameIndex: sprite.frames.length - 1 - frameIndex };
-            })
-          }
+            }),
+          )}
         >
           Reverse frames
         </button>
@@ -398,7 +433,7 @@ export function Timeline(props: TimelineProps) {
           type="button"
           data-timeline-advanced
           disabled={sprite.frames.length < 3}
-          onClick={() => perform(() => pingPongAction(sprite))}
+          {...actionButton("Batch", () => perform(() => pingPongAction(sprite)))}
         >
           Ping-pong expand
         </button>
@@ -432,10 +467,10 @@ export function Timeline(props: TimelineProps) {
                     "--tag-color": tagColors[index % tagColors.length],
                   } as CSSProperties
                 }
-                onClick={() => {
+                {...actionButton("timeline_options", () => {
                   setEditingTag(tag.name);
                   props.onTag(tag.name);
-                }}
+                })}
               >
                 {tag.name}
               </button>
@@ -478,9 +513,9 @@ export function Timeline(props: TimelineProps) {
                     data-scrub-frame={frame.index}
                     aria-label={`Select frame ${frame.index + 1}, ${frame.durationMs} milliseconds`}
                     aria-pressed={frame.index === frameIndex}
-                    onClick={(event) => {
+                    {...actionButton("timeline", (event) => {
                       if (event.detail === 0) choose(frame.index, layerId, event.shiftKey);
-                    }}
+                    })}
                     onDoubleClick={openDuration}
                     onPointerDown={(event) => {
                       if (event.button !== 0) return;
@@ -511,6 +546,7 @@ export function Timeline(props: TimelineProps) {
                     <small>{frame.durationMs} ms</small>
                   </button>
                   <button
+                    {...actionAttributes("MoveFrame")}
                     type="button"
                     draggable
                     className="timeline-frame-drag"
@@ -524,7 +560,7 @@ export function Timeline(props: TimelineProps) {
                     onDragEnd={() => {
                       drag.current = null;
                     }}
-                    onClick={() => choose(frame.index)}
+                    onClick={() => runAction("timeline", () => choose(frame.index))}
                   >
                     ↔
                   </button>
@@ -543,7 +579,7 @@ export function Timeline(props: TimelineProps) {
                   <button
                     type="button"
                     style={{ paddingInlineStart: 8 + depth * 12 }}
-                    onClick={() => choose(frameIndex, row.id)}
+                    {...actionButton("active_target", () => choose(frameIndex, row.id))}
                   >
                     {row.type === "group" ? "▾ " : ""}
                     {row.name}
@@ -578,7 +614,9 @@ export function Timeline(props: TimelineProps) {
                               ? "Empty cell: use New cel to draw here"
                               : row.name
                         }
-                        onClick={(event) => choose(frame.index, row.id, event.shiftKey)}
+                        {...actionButton("active_target", (event) =>
+                          choose(frame.index, row.id, event.shiftKey),
+                        )}
                       >
                         {kind === "group"
                           ? "—"
@@ -603,34 +641,42 @@ export function Timeline(props: TimelineProps) {
         <button
           type="button"
           disabled={!imageLayer || !!activeCel}
-          onClick={() => perform(() => newCelAction(sprite, layerId, frameIndex))}
+          {...actionButton("SetCel", () =>
+            perform(() => newCelAction(sprite, layerId, frameIndex)),
+          )}
         >
           New cel
         </button>
         <button
           type="button"
           disabled={!imageLayer || !activeCel}
-          onClick={() => perform(() => deleteCelAction(sprite, layerId, frameIndex))}
+          {...actionButton("DeleteCel", () =>
+            perform(() => deleteCelAction(sprite, layerId, frameIndex)),
+          )}
         >
           Delete cel
         </button>
         <button
           type="button"
           disabled={!imageLayer || !previousCel}
-          onClick={() => perform(() => linkPreviousCelAction(sprite, layerId, frameIndex))}
+          {...actionButton("LinkCel", () =>
+            perform(() => linkPreviousCelAction(sprite, layerId, frameIndex)),
+          )}
         >
           Link cel to previous
         </button>
         <button
           type="button"
           disabled={!imageLayer || !activeCel?.linkedTo}
-          onClick={() => perform(() => unlinkCelAction(sprite, layerId, frameIndex))}
+          {...actionButton("UnlinkCel", () =>
+            perform(() => unlinkCelAction(sprite, layerId, frameIndex)),
+          )}
         >
           Unlink cel
         </button>
       </div>
       <details className="timeline-settings">
-        <summary>Tags and tween offsets</summary>
+        <summary {...actionAttributes("menu")}>Tags and tween offsets</summary>
         <label>
           Edit tag
           <select
@@ -697,7 +743,11 @@ export function Timeline(props: TimelineProps) {
               onChange={(event) => setTweenTo(event.currentTarget.value)}
             />
           </label>
-          <button type="submit" disabled={!imageLayer || sprite.frames.length < 3}>
+          <button
+            type="submit"
+            {...actionAttributes("Batch")}
+            disabled={!imageLayer || sprite.frames.length < 3}
+          >
             Tween offset
           </button>
           <small>
@@ -739,8 +789,10 @@ export function Timeline(props: TimelineProps) {
                 onChange={(event) => setDuration(event.currentTarget.value)}
               />
             </label>
-            <button type="submit">Apply duration</button>
-            <button type="button" onClick={() => setDurationOpen(false)}>
+            <button type="submit" {...actionAttributes("SetFrameDuration")}>
+              Apply duration
+            </button>
+            <button type="button" {...actionButton("closeDialog", () => setDurationOpen(false))}>
               Cancel
             </button>
           </form>

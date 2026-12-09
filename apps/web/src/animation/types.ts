@@ -1,5 +1,9 @@
-import type { Palette, Sprite } from "@dottery/core";
+import type { EditorAction, Palette, Sprite } from "@dottery/core";
 import type { PanelCommand } from "../panels/types.js";
+
+export type TimelineSpeed = NonNullable<
+  Extract<EditorAction, { type: "timeline_options" }>["speed"]
+>;
 
 export type TimelineProps = {
   sprite: Sprite;
@@ -15,8 +19,8 @@ export type TimelineProps = {
   onPause: () => void;
   loop: boolean;
   onLoop: (loop: boolean) => void;
-  speed: number;
-  onSpeed: (speed: number) => void;
+  speed: TimelineSpeed;
+  onSpeed: (speed: TimelineSpeed) => void;
   tagName: string;
   onTag: (name: string) => void;
 };

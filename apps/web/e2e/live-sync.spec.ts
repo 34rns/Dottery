@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   createCel,
+  createFrame,
   createLayer,
   createProject,
   createRgbaBuffer,
@@ -81,6 +82,111 @@ async function point(page: Page, x: number, y: number) {
     { x, y },
   );
 }
+
+test("MCP editor controls reach the browser without advancing artwork history", async ({
+  page,
+}) => {
+  const base = createDrawingTestProject();
+  const [source] = base.sprites;
+  if (!source) throw new Error("Missing drawing fixture");
+  const initial = createProject({
+    ...base,
+    id: "e11-editor-controls",
+    sprites: [
+      createSprite({ ...source, frames: [createFrame({ index: 0 }), createFrame({ index: 1 })] }),
+    ],
+  });
+  await request("/api/projects", { snapshot: serializeProject(initial) });
+  await page.goto(`/?daemon=${encodeURIComponent(daemon.url)}&project=${initial.id}&zoom=16`);
+  await expect(page.getByRole("status", { name: "Document connection" })).toHaveText(
+    "Shared document",
+  );
+  const client = new Client({ name: "editor-control-acceptance", version: "1" });
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: [
+      "../../packages/mcp/dist/main.js",
+      "--daemon-url",
+      daemon.url,
+      "--config",
+      join(directory, "daemon.json"),
+      "--name",
+      "editor-control-test",
+    ],
+  });
+  const target = { project_id: initial.id, sprite_id: source.id };
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const result = await client.callTool({
+      name: `dottery_${name}`,
+      arguments: { project_id: initial.id, ...args },
+    });
+    expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+    return result.structuredContent;
+  };
+  try {
+    await client.connect(transport);
+    const capabilities = await call("get_capabilities", { sprite_id: source.id });
+    expect(capabilities).toMatchObject({
+      limits: { max_batch_operations: 10000 },
+      state: { revision: 0 },
+    });
+    await call("set_active_tool", { tool: "eraser" });
+    await expect(page.getByRole("button", { name: "Eraser", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await call("set_tool_options", { size: 5, pixel_perfect: true });
+    await expect(page.getByLabel("Brush size", { exact: true })).toHaveValue("5");
+    const canvas = page.getByTestId("sprite-canvas");
+    await call("set_zoom", { zoom: 8 });
+    await expect(canvas).toHaveAttribute("data-zoom", "8");
+    const origin = Number(await canvas.getAttribute("data-origin-x"));
+    await call("pan_view", { dx: 20, dy: 0 });
+    await expect
+      .poll(async () => Number(await canvas.getAttribute("data-origin-x")))
+      .toBeGreaterThan(origin);
+    await call("set_grid", { visible: false });
+    await expect(page.getByLabel("Pixel grid", { exact: true })).not.toBeChecked();
+    await call("set_grid", {
+      guide: {
+        enabled: true,
+        spacing_x: 8,
+        spacing_y: 12,
+        offset_x: -1_000_000,
+        offset_y: 1_000_000,
+      },
+    });
+    await expect(page.getByLabel("Guide grid", { exact: true })).toBeChecked();
+    await expect(page.getByLabel("Guide offset X", { exact: true })).toHaveValue("-1000000");
+    await expect(page.getByLabel("Guide offset Y", { exact: true })).toHaveValue("1000000");
+    await call("timeline_scrub", { ...target, frame: 1 });
+    await expect(page.getByTestId("active-frame")).toHaveText("2");
+    await call("timeline_play", target);
+    await expect(page.getByRole("button", { name: "Pause animation", exact: true })).toBeVisible();
+    await call("timeline_pause", target);
+    await expect(page.getByRole("button", { name: "Play animation", exact: true })).toBeVisible();
+    await call("set_timeline_options", { ...target, loop: false, speed: 2 });
+    const timeline = page.getByRole("region", { name: "Animation timeline", exact: true });
+    await expect(timeline.getByLabel("Loop", { exact: true })).not.toBeChecked();
+    await expect(timeline.getByLabel("Playback speed", { exact: true })).toHaveValue("2");
+    await call("set_active_target", { ...target, layer: "sample-layer", frame: 0 });
+    await expect(page.getByTestId("active-frame")).toHaveText("1");
+    await call("set_active_target", { ...target, layer: "sample-layer", frame: 1 });
+    await expect(page.getByTestId("active-frame")).toHaveText("2");
+    await call("set_onion_skin", { enabled: true, previous: 32, next: 1, position: "under" });
+    await call("fit_canvas");
+    await expect(canvas).not.toHaveAttribute("data-zoom", "8");
+    await call("set_editor_settings", { theme: "light", reduced_motion: true });
+    await expect(page.locator(".editor-shell")).toHaveAttribute("data-theme", "light");
+    expect(await call("get_editor_settings")).toMatchObject({
+      settings: { theme: "light", reduced_motion: true },
+    });
+    const document = await (await request(`/api/projects/${initial.id}`)).json();
+    expect(document).toMatchObject({ revision: 0, history: { undoCount: 0, redoCount: 0 } });
+  } finally {
+    await client.close();
+  }
+});
 
 test("a native file already loaded in the daemon opens as an explicitly approved shared copy", async ({
   page,

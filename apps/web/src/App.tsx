@@ -1,7 +1,9 @@
 import {
   createProject,
+  type EditorAction,
   extractReferencePalette,
   generateId,
+  type Layer,
   type Project,
   type ReferenceAsset,
   type RGBA,
@@ -10,25 +12,33 @@ import {
 import type { CelTarget, CommandData } from "@dottery/core/commands";
 import { type RasterImage, renderFrames } from "@dottery/core/formats";
 import { findNearestColor } from "@dottery/core/palette";
-import { createSelection, invertSelection, serializeSelection } from "@dottery/core/selection";
+import {
+  createSelection,
+  deserializeSelection,
+  invertSelection,
+  type SelectionMask,
+  serializeSelection,
+} from "@dottery/core/selection";
 import type { TileMode } from "@dottery/core/symmetry";
 import type { TileRef } from "@dottery/core/tilemap";
 import {
   type CSSProperties,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
+import { actionAttributes, actionButton, runAction, shortcutIntents } from "./actions/registry.js";
 import { AnimationPreview } from "./animation/AnimationPreview.js";
 import { FrameHelper } from "./animation/FrameHelper.js";
 import { OnionControls } from "./animation/OnionControls.js";
 import { renderOnion } from "./animation/onion.js";
 import { Timeline } from "./animation/Timeline.js";
-import type { OnionSettings } from "./animation/types.js";
+import type { OnionSettings, PlaybackOptions, TimelineSpeed } from "./animation/types.js";
 import { usePlayback } from "./animation/usePlayback.js";
 import { BeginnerHelp } from "./beginner/BeginnerHelp.js";
 import {
@@ -78,7 +88,7 @@ import { ReferenceAssistPanel } from "./reference/ReferenceAssistPanel.js";
 import { ReferencesPanel, SideReferenceViewer } from "./reference/ReferencesPanel.js";
 import { useReferenceImages } from "./reference/useReferenceImages.js";
 import { readClipboardPng, writeClipboardPng } from "./selection/clipboard.js";
-import { type EditAction, EditActions } from "./selection/EditActions.js";
+import { type EditAction, EditActions, editActionIds } from "./selection/EditActions.js";
 import { createSelectionEditor } from "./selection/editor.js";
 import {
   SelectionControls,
@@ -110,6 +120,10 @@ type AppProps = {
   initialOnion?: boolean;
 };
 type FileDialog = "export" | "settings" | "new" | "inbox" | "drawing-help" | "sheet-maker";
+type EditorTool = Extract<EditorAction, { type: "tool" }>["tool"];
+type EditorToolOptions = Extract<EditorAction, { type: "tool_options" }>["options"];
+type EditorInput = { action: EditorAction; documentRevision?: number };
+type TimelinePreferences = Pick<PlaybackOptions, "loop" | "tagName"> & { speed: TimelineSpeed };
 type ReferenceSheetSource = {
   id: string;
   name: string;
@@ -158,6 +172,22 @@ export function App({
   const store = suppliedStore ?? initialStore;
   const document = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const { project, revision, history, lastPatch } = document;
+  const remoteActions = useRef<{ store: DocumentStore; queue: EditorInput[] }>({
+    store,
+    queue: [],
+  });
+  const [controlRevision, setControlRevision] = useState(0);
+  useEffect(() => {
+    if (remoteActions.current.store !== store) remoteActions.current = { store, queue: [] };
+    return store.subscribeEditor?.((action, documentRevision) => {
+      remoteActions.current.queue.push(
+        action.type === "selection"
+          ? { action, documentRevision: documentRevision ?? store.getState().revision }
+          : { action },
+      );
+      setControlRevision((index) => index + 1);
+    });
+  }, [store]);
   const [beginner, setBeginner] = useState(() => loadBeginnerPreferences(initialMode));
   const [welcomeOpen, setWelcomeOpen] = useState(
     () => showWelcomeOnStart && beginner.mode === "beginner" && !beginner.welcomeSeen,
@@ -246,11 +276,23 @@ export function App({
   const [editError, setEditError] = useState<string | null>(null);
   const [activeTarget, setActiveTarget] = useState<CelTarget | null>(null);
   const [selectedFrame, setSelectedFrame] = useState(0);
-  const [loop, setLoop] = useState(true);
-  const [speed, setSpeed] = useState(1);
-  const [tagName, setTagName] = useState("");
+  const [timelinePreferences, setTimelinePreferences] = useState<TimelinePreferences>({
+    loop: true,
+    speed: 1,
+    tagName: "",
+  });
+  const { loop, speed, tagName } = timelinePreferences;
+  const pendingTimelinePreferences = useRef(timelinePreferences);
+  pendingTimelinePreferences.current = timelinePreferences;
   const [timelineHeight, setTimelineHeight] = useState(250);
   const pausePlayback = useRef<() => void>(() => {});
+  const requestedPlayback = useRef<
+    | (TimelinePreferences & {
+        spriteId: string;
+        frameIndex: number;
+      })
+    | null
+  >(null);
   const [onion, setOnion] = useState<OnionSettings>({
     enabled: initialOnion,
     previous: 1,
@@ -357,6 +399,8 @@ export function App({
       ? sprite?.layers.find((layer) => layer.id === activeTarget.layerId)
       : undefined
     : (sprite?.layers.find((layer) => layer.type === "image") ?? sprite?.layers[0]);
+  const viewCursor = useRef({ spriteId: sprite?.id, frameIndex, layer: activeLayer });
+  viewCursor.current = { spriteId: sprite?.id, frameIndex, layer: activeLayer };
   const palette = project.palettes.find((item) => item.id === sprite?.paletteId);
   const activeMap = sprite?.tilemaps?.find((map) => map.layerId === activeLayer?.id);
   const selectedTile: TileRef = {
@@ -368,7 +412,8 @@ export function App({
   tileSelectionRef.current = selectedTile;
   useEffect(() => {
     void revision;
-    if (tagName && !sprite?.tags.some((tag) => tag.name === tagName)) setTagName("");
+    if (tagName && !sprite?.tags.some((tag) => tag.name === tagName))
+      setTimelinePreferences((previous) => ({ ...previous, tagName: "" }));
   }, [sprite, revision, tagName]);
   const previousPalette = useRef(palette);
   useEffect(() => {
@@ -420,7 +465,7 @@ export function App({
       pausePlayback.current();
       skipWatch.current();
       const before = store.getState().revision;
-      store.execute(command, label);
+      runAction(command.type, () => store.execute(command, label));
       trackTourEdit(tourEditAction(command), before);
       actionVersion.current++;
       setEditError(null);
@@ -447,6 +492,7 @@ export function App({
       }),
     [project, getTarget, commit, changed],
   );
+  const mcpSelection = useRef<{ owner: typeof editor; mask: SelectionMask } | null>(null);
   const importReference = useCallback(
     async (file: File, name = file.name, acceptArtwork?: (image: RasterImage) => boolean) => {
       if (!sprite || !editable || watchCanvasLocked.current || referenceImporting.current) return;
@@ -500,7 +546,10 @@ export function App({
     },
     onError: setEditError,
   });
-  pausePlayback.current = playback.pause;
+  pausePlayback.current = () => {
+    requestedPlayback.current = null;
+    playback.pause();
+  };
   const pick = useCallback(
     (color: RGBA, secondary: boolean) => {
       const owned = plainRgba(color);
@@ -510,16 +559,38 @@ export function App({
     },
     [tourSignal],
   );
-  const selectCell = (layerId: string, index: number) => {
-    playback.pause();
+  function updateTimelinePreferences(change: Partial<TimelinePreferences>) {
+    const before = pendingTimelinePreferences.current;
+    const next = { ...before, ...change };
+    if (
+      next.loop !== before.loop ||
+      next.speed !== before.speed ||
+      next.tagName !== before.tagName
+    ) {
+      pausePlayback.current();
+      pendingTimelinePreferences.current = next;
+      setTimelinePreferences(next);
+    }
+  }
+  function activateCell(target: CelTarget, layer?: Layer) {
+    pausePlayback.current();
     toolRef.current?.cancel();
     editor.select(null);
     actionVersion.current++;
+    if (target.spriteId !== viewCursor.current.spriteId) updateTimelinePreferences({ tagName: "" });
+    viewCursor.current = { spriteId: target.spriteId, frameIndex: target.frameIndex, layer };
+    targetRef.current = layer?.type === "image" ? target : null;
+    setStampMode(layer?.type === "tilemap");
+    setSelectionTool(null);
+    setSelectedFrame(target.frameIndex);
+    setActiveTarget(target);
+  }
+  const selectCell = (layerId: string, index: number) => {
     if (sprite) {
-      setStampMode(sprite.layers.find((layer) => layer.id === layerId)?.type === "tilemap");
-      setSelectionTool(null);
-      setSelectedFrame(index);
-      setActiveTarget({ spriteId: sprite.id, layerId, frameIndex: index });
+      const layer = sprite.layers.find(({ id }) => id === layerId);
+      runAction("active_target", () =>
+        activateCell({ spriteId: sprite.id, layerId, frameIndex: index }, layer),
+      );
     }
   };
   const selectLayer = (layerId: string) => selectCell(layerId, frameIndex);
@@ -764,15 +835,39 @@ export function App({
     let previous = store.getState();
     return store.subscribe(() => {
       const next = store.getState();
-      if (
-        next.project !== previous.project ||
-        next.revision !== previous.revision ||
-        next.error !== previous.error ||
-        next.status !== "ready"
-      ) {
+      const replaced = next.project !== previous.project;
+      const advanced = next.revision !== previous.revision;
+      const disconnected = next.status !== "ready";
+      if (replaced || advanced || next.error !== previous.error || disconnected) {
         pausePlayback.current();
         toolRef.current?.cancel();
         editor.cancel();
+        if (replaced || disconnected) {
+          remoteActions.current.queue = remoteActions.current.queue.filter(
+            ({ action }) => action.type !== "selection",
+          );
+        }
+        if (
+          replaced ||
+          disconnected ||
+          (advanced && next.lastPatch?.changes.some(({ kind }) => kind === "value"))
+        ) {
+          const tracked = mcpSelection.current;
+          mcpSelection.current = null;
+          if (tracked?.owner === editor) {
+            const current = targetRef.current ? editor.selection : null;
+            const { mask } = tracked;
+            // Cancelling a floating preview may restore an owned copy of the same remote mask.
+            if (
+              !targetRef.current ||
+              (current &&
+                current.width === mask.width &&
+                current.height === mask.height &&
+                current.data.every((byte, index) => byte === mask.data[index]))
+            )
+              editor.select(null);
+          }
+        }
         setSharedEditEpoch((value) => value + 1);
         actionVersion.current++;
       }
@@ -811,8 +906,7 @@ export function App({
       editor.cancel();
       try {
         const before = store.getState().revision;
-        if (redo) store.redo();
-        else store.undo();
+        runAction(redo ? "redo" : "undo", () => (redo ? store.redo() : store.undo()));
         if (!redo) trackTourEdit("undo", before);
         actionVersion.current++;
         editor.select(null);
@@ -995,7 +1089,7 @@ export function App({
     ? ZOOM_LEVELS
     : [...ZOOM_LEVELS, status.zoom].sort((a, b) => a - b);
   const updateGuide = <K extends keyof GuideGrid>(key: K, value: GuideGrid[K]) =>
-    setGuide((previous) => ({ ...previous, [key]: value }));
+    runAction("grid", () => setGuide((previous) => ({ ...previous, [key]: value })));
   const perform = useCallback((operation: () => void) => {
     try {
       setEditError(null);
@@ -1005,106 +1099,107 @@ export function App({
     }
   }, []);
   const editAction = useCallback(
-    async (action: EditAction) => {
-      if (watchCanvasLocked.current && action !== "copy") return;
-      skipWatch.current();
-      toolRef.current?.cancel();
-      setEditError(null);
-      try {
-        if (!sprite) return;
-        switch (action) {
-          case "all":
-            editor.select(createSelection(sprite.width, sprite.height, true));
-            return;
-          case "none":
-            editor.select(null);
-            return;
-          case "invert":
-            editor.select(
-              invertSelection(
-                editor.selection ?? createSelection(sprite.width, sprite.height, true),
-              ),
-            );
-            return;
-          case "crop":
-            editor.crop();
-            return;
-          case "trim":
-            editor.trim();
-            return;
-          case "paste-internal":
-            editor.paste();
-            if (selectionTool !== "move" && editor.floating) {
-              keepFloating.current = true;
-              setSelectionTool("move");
-            }
-            return;
-          case "copy":
-          case "cut": {
-            const image = action === "cut" ? editor.cut() : editor.copy();
-            if (image) {
-              clipboardArtwork.current = image;
-              try {
-                await writeClipboardPng(image);
-              } catch (error) {
-                if (clipboardArtwork.current === image) clipboardArtwork.current = null;
-                setEditError(
-                  `Copied internally. ${error instanceof Error ? error.message : "System clipboard write failed"}. Use Paste internal.`,
-                );
-              }
-            }
-            return;
-          }
-          default: {
-            const token = actionVersion.current;
-            const target = JSON.stringify(targetRef.current);
-            setClipboardBusy(true);
-            let image: RasterImage | undefined;
-            try {
-              image = await readClipboardPng();
-            } catch (error) {
-              const unavailable =
-                error instanceof Error &&
-                (error.name === "NotAllowedError" ||
-                  error.name === "NotFoundError" ||
-                  error.message.startsWith("PNG clipboard access is unavailable") ||
-                  error.message.startsWith("Copy a PNG image"));
-              if (!editor.hasClipboard || !unavailable) throw error;
-            }
-            if (
-              token !== actionVersion.current ||
-              target !== JSON.stringify(targetRef.current) ||
-              toolRef.current?.drawing
-            )
-              throw new Error(
-                "Paste canceled because editing changed while the clipboard was loading. Paste again to continue.",
+    (action: EditAction) =>
+      runAction(editActionIds[action], async () => {
+        if (watchCanvasLocked.current && action !== "copy") return;
+        skipWatch.current();
+        toolRef.current?.cancel();
+        setEditError(null);
+        try {
+          if (!sprite) return;
+          switch (action) {
+            case "all":
+              editor.select(createSelection(sprite.width, sprite.height, true));
+              return;
+            case "none":
+              editor.select(null);
+              return;
+            case "invert":
+              editor.select(
+                invertSelection(
+                  editor.selection ?? createSelection(sprite.width, sprite.height, true),
+                ),
               );
-            editor.paste(
-              image,
-              action === "paste-layer"
-                ? "layer"
-                : action === "paste-sprite"
-                  ? "sprite"
-                  : "floating",
-            );
-            if (
-              action !== "paste-layer" &&
-              action !== "paste-sprite" &&
-              selectionTool !== "move" &&
-              editor.floating
-            ) {
-              keepFloating.current = true;
-              setSelectionTool("move");
+              return;
+            case "crop":
+              editor.crop();
+              return;
+            case "trim":
+              editor.trim();
+              return;
+            case "paste-internal":
+              editor.paste();
+              if (selectionTool !== "move" && editor.floating) {
+                keepFloating.current = true;
+                setSelectionTool("move");
+              }
+              return;
+            case "copy":
+            case "cut": {
+              const image = action === "cut" ? editor.cut() : editor.copy();
+              if (image) {
+                clipboardArtwork.current = image;
+                try {
+                  await writeClipboardPng(image);
+                } catch (error) {
+                  if (clipboardArtwork.current === image) clipboardArtwork.current = null;
+                  setEditError(
+                    `Copied internally. ${error instanceof Error ? error.message : "System clipboard write failed"}. Use Paste internal.`,
+                  );
+                }
+              }
+              return;
             }
-            return;
+            default: {
+              const token = actionVersion.current;
+              const target = JSON.stringify(targetRef.current);
+              setClipboardBusy(true);
+              let image: RasterImage | undefined;
+              try {
+                image = await readClipboardPng();
+              } catch (error) {
+                const unavailable =
+                  error instanceof Error &&
+                  (error.name === "NotAllowedError" ||
+                    error.name === "NotFoundError" ||
+                    error.message.startsWith("PNG clipboard access is unavailable") ||
+                    error.message.startsWith("Copy a PNG image"));
+                if (!editor.hasClipboard || !unavailable) throw error;
+              }
+              if (
+                token !== actionVersion.current ||
+                target !== JSON.stringify(targetRef.current) ||
+                toolRef.current?.drawing
+              )
+                throw new Error(
+                  "Paste canceled because editing changed while the clipboard was loading. Paste again to continue.",
+                );
+              editor.paste(
+                image,
+                action === "paste-layer"
+                  ? "layer"
+                  : action === "paste-sprite"
+                    ? "sprite"
+                    : "floating",
+              );
+              if (
+                action !== "paste-layer" &&
+                action !== "paste-sprite" &&
+                selectionTool !== "move" &&
+                editor.floating
+              ) {
+                keepFloating.current = true;
+                setSelectionTool("move");
+              }
+              return;
+            }
           }
+        } catch (error) {
+          setEditError(error instanceof Error ? error.message : "Could not access the clipboard");
+        } finally {
+          setClipboardBusy(false);
         }
-      } catch (error) {
-        setEditError(error instanceof Error ? error.message : "Could not access the clipboard");
-      } finally {
-        setClipboardBusy(false);
-      }
-    },
+      }),
     [editor, sprite, selectionTool],
   );
   const openFileDialog = useCallback(
@@ -1141,6 +1236,303 @@ export function App({
       setPreferenceError("Could not save Beginner settings.");
     }
   }
+
+  function chooseEditorTool(name: EditorTool) {
+    const current = viewCursor.current;
+    const viewedSprite = project.sprites.find(({ id }) => id === current.spriteId);
+    if (
+      name === "tile-stamp" &&
+      !viewedSprite?.tilemaps?.some(({ layerId }) => layerId === current.layer?.id)
+    )
+      return;
+    if (
+      name !== "pan" &&
+      name !== "move" &&
+      name !== "zoom" &&
+      name !== "tile-stamp" &&
+      !viewedSprite?.cels.some(
+        ({ layerId, frameIndex }) =>
+          layerId === current.layer?.id && frameIndex === current.frameIndex,
+      )
+    )
+      return;
+    canvasApi.current?.cancelReferenceGesture();
+    setReferenceEditingId(null);
+    setStampMode(name === "tile-stamp");
+    if (
+      name === "select-rect" ||
+      name === "select-ellipse" ||
+      name === "lasso" ||
+      name === "wand" ||
+      name === "move" ||
+      name === "zoom"
+    ) {
+      chooseSelectionTool(name);
+      return;
+    }
+    toolRef.current?.cancel();
+    actionVersion.current++;
+    setSelectionTool(null);
+    if (name !== "tile-stamp") setSettings((previous) => ({ ...previous, name }));
+  }
+
+  function applyToolOptions(options: EditorToolOptions, remote: boolean) {
+    const { primary, secondary, tolerance, contiguous, symmetry, tileMode, ...brush } = options;
+    if (remote && (primary || secondary)) {
+      const current = project.sprites.find(({ id }) => id === viewCursor.current.spriteId);
+      const currentPalette = project.palettes.find(({ id }) => id === current?.paletteId);
+      if (
+        current?.colorMode === "indexed" &&
+        [primary, secondary].some(
+          (color) =>
+            color && !currentPalette?.colors.some((entry) => colorHex(entry) === colorHex(color)),
+        )
+      )
+        throw new Error("Choose an exact color from the indexed sprite's palette.");
+    }
+    toolRef.current?.cancel();
+    actionVersion.current++;
+    if (tolerance !== undefined) setTolerance(tolerance);
+    if (contiguous !== undefined) setContiguous(contiguous);
+    if (symmetry !== undefined) setSymmetry(symmetry);
+    if (tileMode !== undefined) setTile(tileMode);
+    if (primary || secondary || Object.keys(brush).length) {
+      setSettings((previous) => ({
+        ...previous,
+        ...brush,
+        ...(primary === undefined ? {} : { primary: plainRgba(primary) }),
+        ...(secondary === undefined ? {} : { secondary: plainRgba(secondary) }),
+      }));
+    }
+    const primaryChanged = primary && colorHex(primary) !== colorHex(settings.primary);
+    const secondaryChanged = secondary && colorHex(secondary) !== colorHex(settings.secondary);
+    if (!remote && (primaryChanged || secondaryChanged)) {
+      setRecent((previous) =>
+        recentColors([
+          ...(secondaryChanged ? [plainRgba(secondary)] : []),
+          ...(primaryChanged ? [plainRgba(primary)] : []),
+          ...previous,
+        ]),
+      );
+      tourSignal("color");
+    }
+  }
+
+  function activateSprite(next: NonNullable<typeof sprite>, index: number) {
+    const layer = next.layers.find(({ type }) => type === "image") ?? next.layers[0];
+    activateCell({ spriteId: next.id, layerId: layer?.id ?? "", frameIndex: index }, layer);
+  }
+
+  function scrubFrame(index: number) {
+    pausePlayback.current();
+    toolRef.current?.cancel();
+    editor.select(null);
+    actionVersion.current++;
+    setSelectedFrame(index);
+    viewCursor.current.frameIndex = index;
+    if (targetRef.current) targetRef.current = { ...targetRef.current, frameIndex: index };
+  }
+
+  function togglePlayback() {
+    requestedPlayback.current = null;
+    toolRef.current?.cancel();
+    editor.select(null);
+    playback.toggle();
+  }
+
+  function applyEditorAction(action: EditorAction, remote = false): void {
+    runAction(action.type, () => {
+      switch (action.type) {
+        case "tool":
+          chooseEditorTool(action.tool);
+          return;
+        case "tool_options":
+          applyToolOptions(action.options, remote);
+          return;
+        case "zoom":
+          canvasApi.current?.setZoom(action.zoom);
+          return;
+        case "fit":
+          canvasApi.current?.fit();
+          return;
+        case "pan":
+          canvasApi.current?.panBy(action.dx, action.dy);
+          return;
+        case "grid": {
+          const { visible, guide } = action;
+          if (visible !== undefined) setPixelGrid(visible);
+          if (guide !== undefined) setGuide(guide);
+          return;
+        }
+        case "references":
+          setReferencesHidden(!action.visible);
+          return;
+        case "onion": {
+          const { type: _, excludedLayerIds, ...onionOptions } = action;
+          if (
+            remote &&
+            excludedLayerIds?.some(
+              (id) => !project.sprites.some((item) => item.layers.some((layer) => layer.id === id)),
+            )
+          )
+            throw new Error("An excluded onion layer no longer exists.");
+          toolRef.current?.cancel();
+          setOnion((previous) => ({
+            ...previous,
+            ...onionOptions,
+            ...(excludedLayerIds === undefined ? {} : { excludedLayers: [...excludedLayerIds] }),
+          }));
+          return;
+        }
+        case "settings": {
+          const { theme, reducedMotion, textScale } = action;
+          if (theme !== undefined) setPreferences((previous) => ({ ...previous, theme }));
+          if (remote) {
+            setBeginner((previous) => ({
+              ...previous,
+              reducedMotion: reducedMotion ?? previous.reducedMotion,
+              textScale: textScale ?? previous.textScale,
+            }));
+          } else {
+            updateBeginner({
+              ...beginner,
+              reducedMotion: reducedMotion ?? beginner.reducedMotion,
+              textScale: textScale ?? beginner.textScale,
+            });
+          }
+          return;
+        }
+        case "active_target": {
+          const { target } = action;
+          const next = project.sprites.find(({ id }) => id === target.spriteId);
+          const layer = next?.layers.find(({ id }) => id === target.layerId);
+          if (!layer || !next?.frames[target.frameIndex])
+            throw new Error("The requested sprite, layer or frame no longer exists.");
+          // An empty slot is an exact timeline target; creating its cel is a separate command.
+          activateCell(target, layer);
+          return;
+        }
+        case "timeline_options": {
+          const next = project.sprites.find(({ id }) => id === action.spriteId);
+          if (!next) throw new Error("The requested timeline sprite no longer exists.");
+          if (remote && action.tagName && !next.tags.some(({ name }) => name === action.tagName))
+            throw new Error("The requested timeline tag no longer exists.");
+          if (next.id !== viewCursor.current.spriteId) activateSprite(next, 0);
+          updateTimelinePreferences({
+            ...(action.loop === undefined ? {} : { loop: action.loop }),
+            ...(action.speed === undefined ? {} : { speed: action.speed }),
+            ...(action.tagName === undefined ? {} : { tagName: action.tagName }),
+          });
+          return;
+        }
+        case "timeline": {
+          const current = viewCursor.current;
+          const next = project.sprites.find(({ id }) => id === action.spriteId);
+          const sameSprite = next?.id === current.spriteId;
+          const index = action.frameIndex ?? (sameSprite ? current.frameIndex : 0);
+          if (!next?.frames[index])
+            throw new Error("The requested timeline sprite or frame no longer exists.");
+          if (action.operation === "pause") {
+            if (sameSprite) pausePlayback.current();
+            return;
+          }
+          if (!sameSprite) activateSprite(next, index);
+          else if (action.operation === "scrub" || action.frameIndex !== undefined)
+            scrubFrame(index);
+          else {
+            toolRef.current?.cancel();
+            editor.select(null);
+          }
+          if (action.operation === "play") {
+            const tag = next.tags.find(
+              ({ name }) => name === pendingTimelinePreferences.current.tagName,
+            );
+            const playbackTag =
+              tag && (action.frameIndex === undefined || (index >= tag.from && index <= tag.to))
+                ? tag.name
+                : "";
+            updateTimelinePreferences({ tagName: playbackTag });
+            requestedPlayback.current = {
+              ...pendingTimelinePreferences.current,
+              spriteId: next.id,
+              frameIndex: index,
+            };
+          }
+          return;
+        }
+        case "selection": {
+          const { target } = action;
+          const next = project.sprites.find(({ id }) => id === target.spriteId);
+          const layer = next?.layers.find(({ id }) => id === target.layerId);
+          if (!next?.frames[target.frameIndex] || layer?.type !== "image")
+            throw new Error(
+              "The requested selection sprite, image layer or frame no longer exists.",
+            );
+          const mask = action.mask === null ? null : deserializeSelection(action.mask);
+          if (mask && (mask.width !== next.width || mask.height !== next.height))
+            throw new Error("Selection dimensions must match the requested sprite.");
+          const differentSprite = next.id !== viewCursor.current.spriteId;
+          const differentCell =
+            differentSprite ||
+            layer.id !== viewCursor.current.layer?.id ||
+            target.frameIndex !== viewCursor.current.frameIndex;
+          skipWatch.current();
+          pausePlayback.current();
+          toolRef.current?.cancel();
+          if (differentCell) activateCell(target, layer);
+          else setActiveTarget(target);
+          editor.select(mask);
+          const applied = editor.selection;
+          mcpSelection.current = remote && applied ? { owner: editor, mask: applied } : null;
+        }
+      }
+    });
+  }
+
+  const applyRemoteActions = useEffectEvent((committedSpriteId: string | undefined) => {
+    const current = store.getState();
+    if (current.project !== project || current.revision !== revision || current.status !== "ready")
+      return;
+    const queue = remoteActions.current.queue;
+    for (let input = queue[0]; input; input = queue[0]) {
+      const { action, documentRevision } = input;
+      // HTTP hydration can lead the socket's artwork patch; keep action order until it arrives.
+      if (documentRevision !== undefined && documentRevision > revision) return;
+      queue.shift();
+      if (documentRevision !== undefined && documentRevision < revision) continue;
+      try {
+        applyEditorAction(action, true);
+      } catch (cause) {
+        setEditError(cause instanceof Error ? cause.message : "Could not apply an editor action.");
+      }
+      // Navigation after a sprite switch needs the new canvas dimensions.
+      if (viewCursor.current.spriteId !== committedSpriteId) break;
+    }
+  });
+  useEffect(() => {
+    void [controlRevision, revision];
+    if (document.status === "ready") applyRemoteActions(sprite?.id);
+  }, [controlRevision, revision, document.status, sprite?.id]);
+
+  const playRequestedFrame = useEffectEvent(() => {
+    const requested = requestedPlayback.current;
+    if (
+      !requested ||
+      requested.spriteId !== sprite?.id ||
+      requested.frameIndex !== frameIndex ||
+      requested.tagName !== tagName ||
+      requested.loop !== loop ||
+      requested.speed !== speed
+    )
+      return;
+    requestedPlayback.current = null;
+    playback.play();
+  });
+  useEffect(() => {
+    // Run after the playback hook reconciles a new sprite/frame or tag.
+    void [controlRevision, frameIndex, sprite?.id, tagName, loop, speed];
+    playRequestedFrame();
+  }, [controlRevision, frameIndex, sprite?.id, tagName, loop, speed]);
 
   function closeWelcome() {
     setWelcomeOpen(false);
@@ -1269,34 +1661,33 @@ export function App({
   const referenceSheetImage = selectedReference
     ? referenceImages.get(selectedReference.assetId)
     : undefined;
-  useEffect(() => {
-    const shortcut = (event: KeyboardEvent) => {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        (event.target instanceof Element &&
-          event.target.closest(
-            "a[href],input,select,textarea,button,summary,[contenteditable]:not([contenteditable=false]),dialog",
-          ))
-      )
-        return;
-      const canvasFocused =
-        event.target instanceof HTMLCanvasElement &&
-        event.target.dataset.testid === "sprite-canvas";
-      const action = findShortcut(event, preferences.shortcuts, canvasFocused);
-      if (!action) return;
-      // The native paste event supplies the current image even without async Clipboard permission.
-      if (
-        action === "paste" &&
-        canvasFocused &&
-        (event.ctrlKey || event.metaKey) &&
-        !event.altKey &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === "v"
-      )
-        return;
-      if (action === "play" && toolRef.current?.drawing) return;
-      event.preventDefault();
+  const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      (event.target instanceof Element &&
+        event.target.closest(
+          "a[href],input,select,textarea,button,summary,[contenteditable]:not([contenteditable=false]),dialog",
+        ))
+    )
+      return;
+    const canvasFocused =
+      event.target instanceof HTMLCanvasElement && event.target.dataset.testid === "sprite-canvas";
+    const action = findShortcut(event, preferences.shortcuts, canvasFocused);
+    if (!action) return;
+    // The native paste event supplies the current image even without async Clipboard permission.
+    if (
+      action === "paste" &&
+      canvasFocused &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === "v"
+    )
+      return;
+    if (action === "play" && toolRef.current?.drawing) return;
+    event.preventDefault();
+    runAction(shortcutIntents[action], () => {
       switch (action) {
         case "undo":
           navigateHistory(false);
@@ -1327,13 +1718,14 @@ export function App({
           setPanelsHidden((value) => !value);
           break;
         case "references":
-          if (spriteReferences?.length) setReferencesHidden((value) => !value);
+          if (spriteReferences?.length)
+            applyEditorAction({ type: "references", visible: referencesHidden });
           break;
         case "actualSize":
-          canvasApi.current?.setZoom(1);
+          applyEditorAction({ type: "zoom", zoom: 1 });
           break;
         case "fit":
-          canvasApi.current?.fit();
+          applyEditorAction({ type: "fit" });
           break;
         case "zoomIn":
           canvasApi.current?.zoomIn();
@@ -1345,31 +1737,30 @@ export function App({
         case "panRight":
         case "panUp":
         case "panDown":
-          canvasApi.current?.panBy(
-            action === "panLeft" ? -32 : action === "panRight" ? 32 : 0,
-            action === "panUp" ? -32 : action === "panDown" ? 32 : 0,
-          );
+          applyEditorAction({
+            type: "pan",
+            dx: action === "panLeft" ? -32 : action === "panRight" ? 32 : 0,
+            dy: action === "panUp" ? -32 : action === "panDown" ? 32 : 0,
+          });
           break;
         case "previousFrame":
         case "nextFrame":
-          playback.pause();
-          toolRef.current?.cancel();
-          editor.select(null);
-          actionVersion.current++;
-          setSelectedFrame(
-            Math.max(
-              0,
-              Math.min(
-                (sprite?.frames.length ?? 1) - 1,
-                frameIndex + (action === "previousFrame" ? -1 : 1),
+          if (sprite)
+            applyEditorAction({
+              type: "timeline",
+              operation: "scrub",
+              spriteId: sprite.id,
+              frameIndex: Math.max(
+                0,
+                Math.min(
+                  sprite.frames.length - 1,
+                  frameIndex + (action === "previousFrame" ? -1 : 1),
+                ),
               ),
-            ),
-          );
+            });
           break;
         case "play":
-          toolRef.current?.cancel();
-          editor.select(null);
-          playback.toggle();
+          togglePlayback();
           break;
         case "swap":
           toolRef.current?.cancel();
@@ -1383,83 +1774,51 @@ export function App({
             size: Math.max(1, Math.min(64, old.size + (action === "brushDown" ? -1 : 1))),
           }));
           break;
-        case "move":
-          setReferenceEditingId(null);
-          setStampMode(false);
-          chooseSelectionTool("move");
+        case "select":
+          applyEditorAction({ type: "tool", tool: "select-rect" });
           break;
-        default:
+        case "ellipseSelect":
+          applyEditorAction({ type: "tool", tool: "select-ellipse" });
+          break;
+        case "zoomTool":
+          applyEditorAction({ type: "tool", tool: "zoom" });
+          break;
+        case "tileStamp":
+          applyEditorAction({ type: "tool", tool: "tile-stamp" });
+          break;
+        case "shapes":
+          applyEditorAction({
+            type: "tool",
+            tool: settings.name === "rectangle" ? "ellipse" : "rectangle",
+          });
+          break;
+        case "move":
+        case "pan":
+        case "pencil":
+        case "eraser":
+        case "fill":
+        case "picker":
+        case "line":
+        case "gradient":
+        case "lasso":
+        case "wand":
+          applyEditorAction({ type: "tool", tool: action });
+          break;
+        default: {
           setReferenceEditingId(null);
           toolRef.current?.cancel();
           actionVersion.current++;
-          if (action.startsWith("palette")) {
-            const color = palette?.colors[Number(action.slice(7)) - 1];
-            if (color) pick(color, false);
-            break;
-          }
-          if (!cel && action !== "tileStamp" && action !== "pan" && action !== "zoomTool") break;
-          setStampMode(false);
-          if (action === "tileStamp") {
-            setStampMode(!!activeMap);
-            setSelectionTool(null);
-          } else if (
-            action === "select" ||
-            action === "ellipseSelect" ||
-            action === "lasso" ||
-            action === "wand" ||
-            action === "zoomTool"
-          )
-            setSelectionTool(
-              action === "select"
-                ? "select-rect"
-                : action === "ellipseSelect"
-                  ? "select-ellipse"
-                  : action === "zoomTool"
-                    ? "zoom"
-                    : action,
-            );
-          else {
-            setSelectionTool(null);
-            setSettings((old) => ({
-              ...old,
-              name:
-                action === "shapes"
-                  ? old.name === "rectangle"
-                    ? "ellipse"
-                    : "rectangle"
-                  : action === "pencil" ||
-                      action === "eraser" ||
-                      action === "fill" ||
-                      action === "picker" ||
-                      action === "line" ||
-                      action === "gradient" ||
-                      action === "pan"
-                    ? action
-                    : old.name,
-            }));
-          }
-          break;
+          const color = palette?.colors[Number(action.slice(7)) - 1];
+          if (color) pick(color, false);
+        }
       }
-    };
+    });
+  });
+  useEffect(() => {
+    const shortcut = (event: KeyboardEvent) => handleShortcut(event);
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [
-    preferences.shortcuts,
-    navigateHistory,
-    editAction,
-    openFileDialog,
-    saveNative,
-    sprite,
-    frameIndex,
-    playback,
-    editor,
-    cel,
-    palette,
-    pick,
-    activeMap,
-    chooseSelectionTool,
-    spriteReferences,
-  ]);
+  }, []);
 
   const editingOnCanvas =
     !referencesHidden &&
@@ -1528,6 +1887,7 @@ export function App({
       }
     >
       <input
+        {...actionAttributes("openProject")}
         ref={nativeInput}
         type="file"
         accept=".dottery,.pforge"
@@ -1540,6 +1900,7 @@ export function App({
         }}
       />
       <input
+        {...actionAttributes("addReference")}
         ref={referenceInput}
         type="file"
         accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
@@ -1551,7 +1912,7 @@ export function App({
           if (file) void importReference(file);
         }}
       />
-      <a className="skip-link" href="#canvas-workspace">
+      <a className="skip-link" href="#canvas-workspace" {...actionAttributes("canvasFocus")}>
         Skip to canvas
       </a>
       <header className="menu-bar">
@@ -1566,15 +1927,17 @@ export function App({
         </div>
         <nav aria-label="Application menu" className="application-menu">
           <details className="menu-popover">
-            <summary data-tour-action="export">File</summary>
+            <summary {...actionAttributes("menu")} data-tour-action="export">
+              File
+            </summary>
             <div className="menu-content">
               <button
                 type="button"
                 disabled={!palette}
-                onClick={(event) => {
+                {...actionButton("AddSprite", (event) => {
                   openFileDialog("new");
                   event.currentTarget.closest("details")?.removeAttribute("open");
-                }}
+                })}
               >
                 New sprite
               </button>
@@ -1582,10 +1945,10 @@ export function App({
                 <button
                   type="button"
                   disabled={!editable}
-                  onClick={(event) => {
+                  {...actionButton("animationQuickStart", (event) => {
                     event.currentTarget.closest("details")?.removeAttribute("open");
                     welcomeAction("animation");
-                  }}
+                  })}
                 >
                   New animation
                 </button>
@@ -1594,10 +1957,10 @@ export function App({
                 <button
                   type="button"
                   disabled={!editable || openingNative}
-                  onClick={(event) => {
+                  {...actionButton("openProject", (event) => {
                     event.currentTarget.closest("details")?.removeAttribute("open");
                     pickNativeProject();
-                  }}
+                  })}
                 >
                   Open project
                 </button>
@@ -1605,39 +1968,39 @@ export function App({
               <button
                 type="button"
                 disabled={!sprite}
-                onClick={(event) => {
+                {...actionButton("export", (event) => {
                   openFileDialog("export");
                   event.currentTarget.closest("details")?.removeAttribute("open");
-                }}
+                })}
               >
                 Export artwork <kbd>{preferences.shortcuts.export}</kbd>
               </button>
               <button
                 type="button"
                 disabled={!sprite}
-                onClick={(event) => {
+                {...actionButton("sheetExport", (event) => {
                   event.currentTarget.closest("details")?.removeAttribute("open");
                   openFileDialog("sheet-maker");
-                }}
+                })}
               >
                 Sprite Sheet Maker
               </button>
               <button
                 type="button"
-                onClick={(event) => {
+                {...actionButton("saveProject", (event) => {
                   saveNative();
                   event.currentTarget.closest("details")?.removeAttribute("open");
-                }}
+                })}
               >
                 Save as .dottery <kbd>{preferences.shortcuts.save}</kbd>
               </button>
               <button
                 type="button"
                 disabled={!sprite}
-                onClick={(event) => {
+                {...actionButton("ImportSpriteSheet", (event) => {
                   openSheetImport();
                   event.currentTarget.closest("details")?.removeAttribute("open");
-                }}
+                })}
               >
                 Import sprite sheet
               </button>
@@ -1645,7 +2008,7 @@ export function App({
                 <button
                   type="button"
                   disabled={!referenceSheetImage || !editable}
-                  onClick={(event) => {
+                  {...actionButton("referenceFrames", (event) => {
                     if (!referenceSheetImage) return;
                     event.currentTarget.closest("details")?.removeAttribute("open");
                     openSheetImport({
@@ -1654,7 +2017,7 @@ export function App({
                       image: referenceSheetImage,
                       mime: selectedReference.sourceInfo.mime,
                     });
-                  }}
+                  })}
                 >
                   Import frames from reference
                 </button>
@@ -1662,10 +2025,10 @@ export function App({
               <button
                 type="button"
                 disabled={!sprite || !editable || referenceBusy}
-                onClick={(event) => {
+                {...actionButton("addReference", (event) => {
                   referenceInput.current?.click();
                   event.currentTarget.closest("details")?.removeAttribute("open");
-                }}
+                })}
               >
                 Add reference
               </button>
@@ -1673,12 +2036,12 @@ export function App({
                 <button
                   type="button"
                   disabled={!sprite}
-                  onClick={(event) => {
+                  {...actionButton("inbox", (event) => {
                     const menu = event.currentTarget.closest("details");
                     menu?.removeAttribute("open");
                     menu?.querySelector("summary")?.focus();
                     openFileDialog("inbox");
-                  }}
+                  })}
                 >
                   Inbox
                 </button>
@@ -1707,7 +2070,10 @@ export function App({
             internal={editor.hasClipboard}
             busy={clipboardBusy}
           />
-          <button type="button" onClick={() => openFileDialog("settings")}>
+          <button
+            type="button"
+            {...actionButton("settingsDialog", () => openFileDialog("settings"))}
+          >
             Settings
           </button>
           <button
@@ -1719,61 +2085,70 @@ export function App({
             Sprite
           </button>
           <details className="menu-popover">
-            <summary>View</summary>
+            <summary {...actionAttributes("menu")}>View</summary>
             <div className="menu-content">
-              <button type="button" onClick={() => canvasApi.current?.fit()} disabled={!sprite}>
+              <button
+                type="button"
+                {...actionButton("fit", () => applyEditorAction({ type: "fit" }))}
+                disabled={!sprite}
+              >
                 Fit canvas <kbd>{preferences.shortcuts.fit}</kbd>
               </button>
               <button
                 type="button"
-                onClick={() => canvasApi.current?.setZoom(1)}
+                {...actionButton("zoom", () => applyEditorAction({ type: "zoom", zoom: 1 }))}
                 disabled={!sprite}
               >
                 Actual size <kbd>{preferences.shortcuts.actualSize}</kbd>
               </button>
-              <button type="button" onClick={() => setPixelGrid((value) => !value)}>
+              <button
+                type="button"
+                {...actionButton("grid", () =>
+                  applyEditorAction({ type: "grid", visible: !pixelGrid }),
+                )}
+              >
                 Toggle pixel grid
               </button>
             </div>
           </details>
           <details className="menu-popover">
-            <summary>Help</summary>
+            <summary {...actionAttributes("menu")}>Help</summary>
             <div className="menu-content shortcut-help">
               <button
                 type="button"
-                onClick={(event) => {
+                {...actionButton("mode", (event) => {
                   event.currentTarget.closest("details")?.removeAttribute("open");
                   switchMode(beginner.mode === "beginner" ? "pro" : "beginner");
-                }}
+                })}
               >
                 Switch to {beginner.mode === "beginner" ? "Pro" : "Beginner"} mode
               </button>
               {replaceProject ? (
                 <button
                   type="button"
-                  onClick={(event) => {
+                  {...actionButton("welcome", (event) => {
                     event.currentTarget.closest("details")?.removeAttribute("open");
                     setWelcomeOpen(true);
-                  }}
+                  })}
                 >
                   Welcome screen
                 </button>
               ) : null}
               <button
                 type="button"
-                onClick={(event) => {
+                {...actionButton("tour", (event) => {
                   event.currentTarget.closest("details")?.removeAttribute("open");
                   startTour();
-                }}
+                })}
               >
                 Take the tour
               </button>
               <button
                 type="button"
-                onClick={(event) => {
+                {...actionButton("tour", (event) => {
                   event.currentTarget.closest("details")?.removeAttribute("open");
                   openFileDialog("drawing-help");
-                }}
+                })}
               >
                 Drawing help
               </button>
@@ -1829,7 +2204,7 @@ export function App({
           aria-label="View panels"
           aria-expanded={panelsOpen}
           aria-controls="view-inspector"
-          onClick={() => setPanelsOpen((open) => !open)}
+          {...actionButton("panels", () => setPanelsOpen((open) => !open))}
         >
           <Icon name="settings" />
         </button>
@@ -1845,24 +2220,18 @@ export function App({
         </span>
         {project.sprites.length > 1 ? (
           <select
+            {...actionAttributes("timeline")}
             aria-label="Active sprite"
             value={sprite?.id ?? ""}
             onChange={(event) => {
-              playback.pause();
-              setSelectedFrame(0);
-              setTagName("");
-              tool?.cancel();
-              editor.select(null);
-              actionVersion.current++;
               const next = project.sprites.find((item) => item.id === event.currentTarget.value);
-              const layer = next?.layers.find((item) => item.type === "image") ?? next?.layers[0];
-              setStampMode(layer?.type === "tilemap");
-              setSelectionTool(null);
-              setActiveTarget({
-                spriteId: event.currentTarget.value,
-                layerId: layer?.id ?? "",
-                frameIndex: 0,
-              });
+              if (next)
+                applyEditorAction({
+                  type: "timeline",
+                  operation: "scrub",
+                  spriteId: next.id,
+                  frameIndex: 0,
+                });
             }}
           >
             {project.sprites.map((item) => (
@@ -1874,6 +2243,7 @@ export function App({
         ) : null}
         {sprite && sprite.layers.length > 1 ? (
           <select
+            {...actionAttributes("active_target")}
             aria-label="Active layer"
             value={activeLayer?.id ?? ""}
             onChange={(event) => {
@@ -1895,7 +2265,7 @@ export function App({
             data-tour-action="undo"
             title={history.undoLabel ? `Undo ${history.undoLabel}` : "Undo"}
             disabled={!editable || history.undoCount === 0}
-            onClick={() => navigateHistory(false)}
+            {...actionButton("undo", () => navigateHistory(false))}
           >
             ↶
           </button>
@@ -1905,7 +2275,7 @@ export function App({
             aria-label="Redo"
             title={history.redoLabel ? `Redo ${history.redoLabel}` : "Redo"}
             disabled={!editable || history.redoCount === 0}
-            onClick={() => navigateHistory(true)}
+            {...actionButton("redo", () => navigateHistory(true))}
           >
             ↷
           </button>
@@ -1915,17 +2285,20 @@ export function App({
             aria-label="Zoom out"
             title="Zoom out (−)"
             disabled={!sprite}
-            onClick={() => canvasApi.current?.zoomOut()}
+            {...actionButton("zoom", () => canvasApi.current?.zoomOut())}
           >
             <Icon name="minus" />
           </button>
           <label className="zoom-control">
             <span className="sr-only">Zoom</span>
             <select
+              {...actionAttributes("zoom")}
               aria-label="Zoom"
               value={status.zoom}
               disabled={!sprite}
-              onChange={(event) => canvasApi.current?.setZoom(Number(event.currentTarget.value))}
+              onChange={(event) =>
+                applyEditorAction({ type: "zoom", zoom: Number(event.currentTarget.value) })
+              }
             >
               {zoomOptions.map((zoom) => (
                 <option key={zoom} value={zoom}>
@@ -1940,7 +2313,7 @@ export function App({
             aria-label="Zoom in"
             title="Zoom in (+)"
             disabled={!sprite}
-            onClick={() => canvasApi.current?.zoomIn()}
+            {...actionButton("zoom", () => canvasApi.current?.zoomIn())}
           >
             <Icon name="plus" />
           </button>
@@ -1951,7 +2324,7 @@ export function App({
             aria-label="Fit canvas"
             title="Fit canvas (0)"
             disabled={!sprite}
-            onClick={() => canvasApi.current?.fit()}
+            {...actionButton("fit", () => applyEditorAction({ type: "fit" }))}
           >
             <Icon name="fit" />
             <span>Fit</span>
@@ -1959,11 +2332,7 @@ export function App({
         </div>
       </div>
 
-      <aside
-        className="tool-rail"
-        aria-label="Tools"
-        onClickCapture={() => setReferenceEditingId(null)}
-      >
+      <aside className="tool-rail" aria-label="Tools">
         {(
           [
             ["pan", "Pan"],
@@ -1988,13 +2357,7 @@ export function App({
               aria-pressed={!stampMode && !selectionTool && settings.name === icon}
               disabled={icon === "pan" ? !sprite : !cel}
               title={beginner.mode === "pro" ? label : undefined}
-              onClick={() => {
-                tool?.cancel();
-                actionVersion.current++;
-                setStampMode(false);
-                setSelectionTool(null);
-                setSettings((previous) => ({ ...previous, name: icon }));
-              }}
+              {...actionButton("tool", () => applyEditorAction({ type: "tool", tool: icon }))}
             >
               <Icon name={icon} />
               {beginner.mode === "beginner" ? (
@@ -2015,11 +2378,7 @@ export function App({
             aria-pressed={stampMode && !!activeMap}
             disabled={!activeMap}
             title={beginner.mode === "pro" ? "Tile stamp" : undefined}
-            onClick={() => {
-              tool?.cancel();
-              setStampMode(true);
-              setSelectionTool(null);
-            }}
+            {...actionButton("tool", () => applyEditorAction({ type: "tool", tool: "tile-stamp" }))}
           >
             <Icon name="grid" />
             {beginner.mode === "beginner" ? (
@@ -2053,7 +2412,7 @@ export function App({
               aria-pressed={selectionTool === name}
               title={beginner.mode === "pro" ? label : undefined}
               disabled={!cel}
-              onClick={() => chooseSelectionTool(name)}
+              {...actionButton("tool", () => applyEditorAction({ type: "tool", tool: name }))}
             >
               <Icon name={icon} />
               {beginner.mode === "beginner" ? (
@@ -2071,11 +2430,11 @@ export function App({
             type="button"
             className="beginner-more tool-button"
             aria-expanded={more}
-            onClick={() => {
+            {...actionButton("mode", () => {
               if (more) simplifyTools();
               else setPanelsHidden(false);
               setMore(!more);
-            }}
+            })}
           >
             More
           </button>
@@ -2088,7 +2447,9 @@ export function App({
             aria-describedby={beginner.mode === "beginner" ? "tool-hint-pixel-grid" : undefined}
             aria-pressed={pixelGrid}
             title={beginner.mode === "pro" ? "Toggle pixel grid" : undefined}
-            onClick={() => setPixelGrid((value) => !value)}
+            {...actionButton("grid", () =>
+              applyEditorAction({ type: "grid", visible: !pixelGrid }),
+            )}
           >
             <Icon name="grid" />
             {beginner.mode === "beginner" ? (
@@ -2195,11 +2556,11 @@ export function App({
             <button
               type="button"
               aria-label="Dismiss drawing error"
-              onClick={() => {
+              {...actionButton("dismissError", () => {
                 setEditError(null);
                 setPreferenceError(null);
                 setRecoveryError(null);
-              }}
+              })}
             >
               ×
             </button>
@@ -2224,10 +2585,10 @@ export function App({
             className="panel-close"
             type="button"
             aria-label="Close panels"
-            onClick={() => {
+            {...actionButton("panels", () => {
               setPanelsOpen(false);
               panelsButton.current?.focus();
-            }}
+            })}
           >
             ×
           </button>
@@ -2236,9 +2597,12 @@ export function App({
           <label className="select-field">
             Dock side
             <select
+              {...actionAttributes("panels")}
               aria-label="Dock side"
               value={dockSide}
-              onChange={(event) => setDockSide(event.currentTarget.value)}
+              onChange={(event) =>
+                runAction("panels", () => setDockSide(event.currentTarget.value))
+              }
             >
               <option value="right">Right</option>
               <option value="left">Left</option>
@@ -2247,13 +2611,16 @@ export function App({
           <label className="select-field">
             Width
             <input
+              {...actionAttributes("panels")}
               aria-label="Inspector width"
               type="range"
               min={256}
               max={480}
               step={1}
               value={inspectorWidth}
-              onChange={(event) => setInspectorWidth(Number(event.currentTarget.value))}
+              onChange={(event) =>
+                runAction("panels", () => setInspectorWidth(Number(event.currentTarget.value)))
+              }
             />
           </label>
         </div>
@@ -2302,16 +2669,16 @@ export function App({
                     primary={plainRgba(settings.primary)}
                     selection={selectedTile}
                     onSelection={(ref) => {
-                      toolRef.current?.cancel();
-                      setTileSelection(ref);
+                      runAction("tileView", () => {
+                        toolRef.current?.cancel();
+                        setTileSelection(ref);
+                      });
                     }}
                     onCommand={panelCommand}
                     onLayer={selectLayer}
                     onStamp={() => {
-                      playback.pause();
-                      toolRef.current?.cancel();
-                      setStampMode(true);
-                      setSelectionTool(null);
+                      pausePlayback.current();
+                      applyEditorAction({ type: "tool", tool: "tile-stamp" });
                     }}
                     error={setEditError}
                   />
@@ -2324,37 +2691,27 @@ export function App({
                 <>
                   <ToolControls
                     settings={settings}
-                    onChange={(next) => {
-                      tool?.cancel();
-                      if (colorHex(next.primary) !== colorHex(settings.primary))
-                        pick(next.primary, false);
-                      if (colorHex(next.secondary) !== colorHex(settings.secondary))
-                        pick(next.secondary, true);
-                      setSettings(next);
-                    }}
+                    onChange={(options) => applyEditorAction({ type: "tool_options", options })}
                     colors={palette?.colors ?? []}
                     indexed={sprite?.colorMode === "indexed"}
                   />
                   <SelectionControls
                     tolerance={tolerance}
                     contiguous={contiguous}
-                    onWandChange={(next, connected) => {
-                      tool?.cancel();
-                      setTolerance(next);
-                      setContiguous(connected);
-                    }}
+                    onWandChange={(tolerance, contiguous) =>
+                      applyEditorAction({
+                        type: "tool_options",
+                        options: { tolerance, contiguous },
+                      })
+                    }
                     symmetry={symmetry}
-                    onSymmetryChange={(next) => {
-                      tool?.cancel();
-                      actionVersion.current++;
-                      setSymmetry(next);
-                    }}
+                    onSymmetryChange={(symmetry) =>
+                      applyEditorAction({ type: "tool_options", options: { symmetry } })
+                    }
                     tile={tile}
-                    onTileChange={(next) => {
-                      tool?.cancel();
-                      actionVersion.current++;
-                      setTile(next);
-                    }}
+                    onTileChange={(tileMode) =>
+                      applyEditorAction({ type: "tool_options", options: { tileMode } })
+                    }
                     onDragAxis={() => chooseSelectionTool("axis")}
                     floating={editor.floating}
                     onCommit={() => perform(() => editor.commit())}
@@ -2376,15 +2733,19 @@ export function App({
                     <label className="toggle-row">
                       <span>Pixel grid</span>
                       <input
+                        {...actionAttributes("grid")}
                         type="checkbox"
                         checked={pixelGrid}
-                        onChange={(event) => setPixelGrid(event.currentTarget.checked)}
+                        onChange={(event) =>
+                          applyEditorAction({ type: "grid", visible: event.currentTarget.checked })
+                        }
                       />
                     </label>
                     <p className="field-hint">Visible from 600% zoom.</p>
                     <label className="toggle-row">
                       <span>Guide grid</span>
                       <input
+                        {...actionAttributes("grid")}
                         type="checkbox"
                         checked={guide.enabled}
                         onChange={(event) => updateGuide("enabled", event.currentTarget.checked)}
@@ -2393,6 +2754,7 @@ export function App({
                     <fieldset className="guide-fields" disabled={!guide.enabled}>
                       <legend className="sr-only">Guide grid geometry</legend>
                       <IntegerField
+                        action="grid"
                         label="Width"
                         name="Guide spacing X"
                         value={guide.spacingX}
@@ -2401,6 +2763,7 @@ export function App({
                         onCommit={(value) => updateGuide("spacingX", value)}
                       />
                       <IntegerField
+                        action="grid"
                         label="Height"
                         name="Guide spacing Y"
                         value={guide.spacingY}
@@ -2409,6 +2772,7 @@ export function App({
                         onCommit={(value) => updateGuide("spacingY", value)}
                       />
                       <IntegerField
+                        action="grid"
                         label="Offset X"
                         name="Guide offset X"
                         value={guide.offsetX}
@@ -2417,6 +2781,7 @@ export function App({
                         onCommit={(value) => updateGuide("offsetX", value)}
                       />
                       <IntegerField
+                        action="grid"
                         label="Offset Y"
                         name="Guide offset Y"
                         value={guide.offsetY}
@@ -2432,35 +2797,43 @@ export function App({
                       <button
                         type="button"
                         aria-label="Pan up"
-                        onClick={() => canvasApi.current?.panBy(0, -32)}
+                        {...actionButton("pan", () =>
+                          applyEditorAction({ type: "pan", dx: 0, dy: -32 }),
+                        )}
                       >
                         ↑
                       </button>
                       <button
                         type="button"
                         aria-label="Pan left"
-                        onClick={() => canvasApi.current?.panBy(-32, 0)}
+                        {...actionButton("pan", () =>
+                          applyEditorAction({ type: "pan", dx: -32, dy: 0 }),
+                        )}
                       >
                         ←
                       </button>
                       <button
                         type="button"
                         aria-label="Center canvas"
-                        onClick={() => canvasApi.current?.fit()}
+                        {...actionButton("fit", () => applyEditorAction({ type: "fit" }))}
                       >
                         <Icon name="fit" />
                       </button>
                       <button
                         type="button"
                         aria-label="Pan right"
-                        onClick={() => canvasApi.current?.panBy(32, 0)}
+                        {...actionButton("pan", () =>
+                          applyEditorAction({ type: "pan", dx: 32, dy: 0 }),
+                        )}
                       >
                         →
                       </button>
                       <button
                         type="button"
                         aria-label="Pan down"
-                        onClick={() => canvasApi.current?.panBy(0, 32)}
+                        {...actionButton("pan", () =>
+                          applyEditorAction({ type: "pan", dx: 0, dy: 32 }),
+                        )}
                       >
                         ↓
                       </button>
@@ -2537,10 +2910,12 @@ export function App({
                   primary={settings.primary}
                   secondary={settings.secondary}
                   recent={recent}
-                  onColor={(color, secondary = false) => {
-                    toolRef.current?.cancel();
-                    pick(color, secondary);
-                  }}
+                  onColor={(color, secondary = false) =>
+                    applyEditorAction({
+                      type: "tool_options",
+                      options: secondary ? { secondary: color } : { primary: color },
+                    })
+                  }
                   palette={palette}
                   onCommand={panelCommand}
                   error={setEditError}
@@ -2570,7 +2945,9 @@ export function App({
                   }
                   onAdd={() => referenceInput.current?.click()}
                   onEdit={(command, label) => perform(() => panelCommand(command, label))}
-                  onToggleHidden={() => setReferencesHidden((value) => !value)}
+                  onToggleHidden={() =>
+                    applyEditorAction({ type: "references", visible: referencesHidden })
+                  }
                   onCompare={setReferenceCompare}
                   onMakePalette={referencePalette}
                 />
@@ -2618,10 +2995,12 @@ export function App({
                     primary={settings.primary}
                     secondary={settings.secondary}
                     recent={recent}
-                    onColor={(color, secondary = false) => {
-                      toolRef.current?.cancel();
-                      pick(color, secondary);
-                    }}
+                    onColor={(color, secondary = false) =>
+                      applyEditorAction({
+                        type: "tool_options",
+                        options: secondary ? { secondary: color } : { primary: color },
+                      })
+                    }
                     palette={palette}
                     sprite={sprite}
                     project={project}
@@ -2653,10 +3032,9 @@ export function App({
                 <OnionControls
                   sprite={sprite}
                   settings={onion}
-                  onChange={(next) => {
-                    toolRef.current?.cancel();
-                    setOnion(next);
-                  }}
+                  onChange={({ excludedLayers, ...next }) =>
+                    applyEditorAction({ type: "onion", ...next, excludedLayerIds: excludedLayers })
+                  }
                 />
               ) : null,
             },
@@ -2674,9 +3052,11 @@ export function App({
         <BeginnerHelp
           onClose={() => setFileDialog(null)}
           reducedMotion={beginner.reducedMotion}
-          onReducedMotion={(reducedMotion) => updateBeginner({ ...beginner, reducedMotion })}
+          onReducedMotion={(reducedMotion) =>
+            applyEditorAction({ type: "settings", reducedMotion })
+          }
           textScale={beginner.textScale}
-          onTextScale={(textScale) => updateBeginner({ ...beginner, textScale })}
+          onTextScale={(textScale) => applyEditorAction({ type: "settings", textScale })}
         />
       ) : null}
       <BeginnerTour
@@ -2781,12 +3161,17 @@ export function App({
             Height{" "}
             <input
               aria-label="Timeline height"
+              {...actionAttributes("timelineView")}
               type="range"
               min={112}
               max={440}
               step={8}
               value={timelineHeight}
-              onChange={(event) => setTimelineHeight(Number(event.currentTarget.value))}
+              onChange={(event) =>
+                runAction("timelineView", () =>
+                  setTimelineHeight(Number(event.currentTarget.value)),
+                )
+              }
             />
           </label>
           <AnimationPreview image={rendered.image} />
@@ -2812,18 +3197,20 @@ export function App({
             onCommand={panelCommand}
             error={setEditError}
             playing={playback.playing}
-            onPause={playback.pause}
-            onTogglePlay={() => {
-              toolRef.current?.cancel();
-              editor.select(null);
-              playback.toggle();
-            }}
+            onPause={() => pausePlayback.current()}
+            onTogglePlay={togglePlayback}
             loop={loop}
-            onLoop={setLoop}
+            onLoop={(loop) =>
+              applyEditorAction({ type: "timeline_options", spriteId: sprite.id, loop })
+            }
             speed={speed}
-            onSpeed={setSpeed}
+            onSpeed={(speed) =>
+              applyEditorAction({ type: "timeline_options", spriteId: sprite.id, speed })
+            }
             tagName={tagName}
-            onTag={setTagName}
+            onTag={(tagName) =>
+              applyEditorAction({ type: "timeline_options", spriteId: sprite.id, tagName })
+            }
           />
         ) : (
           <div className="timeline-empty" />

@@ -6,6 +6,13 @@ updated: 2026-12-09
 ---
 # Session log
 
+## 2026-12-09: E11 MCP editing and safe editor control
+
+- Added the web action registry, capability matrix, negotiated live browser controls, exact selection/transform/clipboard/tile tools, project and preset workflows, matching export formats, 10,000-leaf batch support and dry runs, and exact RLE pixels. No chat UI. Key paths: `apps/web/src/actions/`, `packages/core/src/editor-controls.ts`, `packages/daemon/src/session.ts`, and `packages/mcp/src/editor-*.ts` and `tools.ts`.
+- Independent review led to a stale selection fence, cumulative bulk work accounting, staged previews that omit a misleading predicted revision, and alignment of sparse targets and onion ranges with the browser. A syntax-tree audit found action IDs on all 217 actionable buttons and menu controls; the disabled Sprite placeholder is the only exclusion. The parity test checks all 51 remappable shortcuts.
+- The full coverage run exposed two 5-second timeouts for the 10,000-leaf SDK tests and a TCP reset during the oversized-body test. The large SDK fixtures have a scoped 20-second timeout, and the 413 test now sends only headers to prove early rejection. The compiled-MCP Chromium case also reproduced rejected guide offsets at ±1,000,000 and passes after sharing the core coordinate bound.
+- Final: `pnpm lint` (404 files), `pnpm typecheck`, `pnpm test:coverage --maxWorkers=4` (2,630 tests in 128 files; 98.07% core lines), `pnpm pack:local` (five builds), `node scripts/check-mcp-contract.mjs` (107 exact schemas and examples), and `pnpm --filter @dottery/web exec playwright test` (146 Chromium cases) passed. `node scripts/check-headless.mjs` passed on a fresh offline Windows install. Other browser engines and destination-engine imports were not exercised; the Vite chunk warning remains. E12 awaits the user's next instruction.
+
 ## 2026-12-09: E10 animation and sprite sheets
 
 - Added nine deterministic quick starts in `packages/core/src/timeline/quick-start.ts`, the wizard controls and onion-skin default, grouped timeline FPS and checks, the exact Sheet Maker workspace, and a playable reference-sheet import with explicit order and time per frame. Export schemas and engine import notes are in [[SHEET_MAKER]].

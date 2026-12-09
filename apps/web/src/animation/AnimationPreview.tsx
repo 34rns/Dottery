@@ -1,5 +1,6 @@
 import type { RasterImage } from "@dottery/core/formats";
 import { useEffect, useId, useRef, useState } from "react";
+import { actionAttributes, actionButton, runAction } from "../actions/registry.js";
 import { alignViewport } from "../canvas/navigation.js";
 import { pixelScale } from "../canvas/view.js";
 
@@ -272,13 +273,13 @@ export function AnimationPreview({ image }: { image: RasterImage | null }) {
         type="button"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => {
+        {...actionButton("preview", () => {
           if (open) close();
           else {
             setError(null);
             setOpen(true);
           }
-        }}
+        })}
       >
         Animation preview
       </button>
@@ -306,6 +307,7 @@ export function AnimationPreview({ image }: { image: RasterImage | null }) {
         >
           <div className="preview-toolbar">
             <button
+              {...actionAttributes("preview")}
               type="button"
               className="preview-handle"
               aria-label="Move animation preview; use arrow keys or Home"
@@ -321,10 +323,10 @@ export function AnimationPreview({ image }: { image: RasterImage | null }) {
                 const step = directions[event.key];
                 if (step) {
                   event.preventDefault();
-                  move(position.x + step[0], position.y + step[1]);
+                  runAction("preview", () => move(position.x + step[0], position.y + step[1]));
                 } else if (event.key === "Home") {
                   event.preventDefault();
-                  move(24, 96);
+                  runAction("preview", () => move(24, 96));
                 }
               }}
               onPointerDown={(event) => {
@@ -362,13 +364,23 @@ export function AnimationPreview({ image }: { image: RasterImage | null }) {
             </button>
             <label className="select-field">
               Preview scale
-              <select value={zoom} onChange={(event) => setZoom(Number(event.currentTarget.value))}>
+              <select
+                {...actionAttributes("preview")}
+                value={zoom}
+                onChange={(event) =>
+                  runAction("preview", () => setZoom(Number(event.currentTarget.value)))
+                }
+              >
                 <option value={1}>1×</option>
                 <option value={2}>2×</option>
                 <option value={4}>4×</option>
               </select>
             </label>
-            <button type="button" aria-label="Close animation preview" onClick={close}>
+            <button
+              type="button"
+              aria-label="Close animation preview"
+              {...actionButton("preview", close)}
+            >
               Close
             </button>
           </div>

@@ -1,9 +1,17 @@
 import { z } from "zod";
+import { createIndexedBuffer } from "../model/factories.js";
 import { type IndexedBuffer, MAX_DIMENSION, type PixelBuffer } from "../model/schemas.js";
-import { MAX_COORDINATE, validateBuffer } from "../raster/internal.js";
+import { copyRegion } from "../raster/buffer.js";
+import { MAX_COORDINATE, type Point, plot, read, validateBuffer } from "../raster/internal.js";
+import {
+  type SelectionMask,
+  selectionBounds,
+  validateSelection,
+  visitSelectedPixels,
+} from "../selection/index.js";
 
 const coordinate = z.number().int().min(-MAX_COORDINATE).max(MAX_COORDINATE);
-const operationSchema = z.discriminatedUnion("type", [
+export const transformOperationSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("flip"), axis: z.enum(["horizontal", "vertical"]) }),
   z.strictObject({
     type: z.literal("rotate"),
@@ -20,7 +28,7 @@ const operationSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("rotsprite"), degrees: z.number().finite() }),
 ]);
 
-export type TransformOperation = z.infer<typeof operationSchema>;
+export type TransformOperation = z.infer<typeof transformOperationSchema>;
 
 export interface SelectedBuffer {
   content: PixelBuffer;
@@ -39,7 +47,7 @@ export function validateTransformOperation(input: unknown): TransformOperation {
     )
   )
     throw new TypeError("Expected plain transform operation");
-  return operationSchema.parse(input);
+  return transformOperationSchema.parse(input);
 }
 
 function output(buffer: PixelBuffer, width: number, height: number): PixelBuffer {
@@ -279,4 +287,60 @@ export function transformSelectedBuffer(
   return parsed.type === "rotsprite"
     ? rotsprite(buffer, parsed.degrees, membership)
     : exactSelected(buffer, membership, parsed);
+}
+
+/** Exact selection edit on a command-owned buffer. The mask origin is buffer-local. */
+export function transformSelectionRegion(
+  buffer: PixelBuffer,
+  selection: SelectionMask,
+  operation: TransformOperation,
+  origin: Point,
+  destinationMask?: SelectionMask,
+): Set<number> {
+  if (destinationMask) {
+    validateSelection(destinationMask);
+    if (destinationMask.width !== buffer.width || destinationMask.height !== buffer.height)
+      throw new Error("Destination mask dimensions must match the target buffer");
+  }
+  const changed = new Set<number>();
+  const bounds = selectionBounds(selection);
+  if (!bounds) return changed;
+  const anchorX = bounds.x + origin.x;
+  const anchorY = bounds.y + origin.y;
+  const source = copyRegion(buffer, { ...bounds, x: anchorX, y: anchorY });
+  if (!source) return changed;
+  const zero = buffer.colorMode === "indexed" ? 0 : { r: 0, g: 0, b: 0, a: 0 };
+  const membership = createIndexedBuffer(bounds.width, bounds.height);
+  visitSelectedPixels(selection, (x, y) => {
+    membership.data[(y - bounds.y) * bounds.width + (x - bounds.x)] = 1;
+  });
+
+  // A selection shift moves its original members; standalone shift would clip them first.
+  const { content, membership: members } =
+    operation.type === "shift"
+      ? { content: source, membership }
+      : transformSelectedBuffer(source, membership, operation);
+  for (let y = 0; y < bounds.height; y++)
+    for (let x = 0; x < bounds.width; x++)
+      if (membership.data[y * bounds.width + x])
+        plot(buffer, anchorX + x, anchorY + y, zero, changed);
+  for (let y = 0; y < content.height; y++)
+    for (let x = 0; x < content.width; x++) {
+      if (!members.data[y * members.width + x]) continue;
+      let dx = anchorX + x;
+      let dy = anchorY + y;
+      if (operation.type === "shift") {
+        dx += operation.dx;
+        dy += operation.dy;
+        if (operation.wrapX) dx = ((dx % buffer.width) + buffer.width) % buffer.width;
+        if (operation.wrapY) dy = ((dy % buffer.height) + buffer.height) % buffer.height;
+      }
+      plot(buffer, dx, dy, read(content, y * content.width + x), changed);
+      if (destinationMask && dx >= 0 && dy >= 0 && dx < buffer.width && dy < buffer.height) {
+        const index = dy * buffer.width + dx;
+        destinationMask.data[index >> 3] =
+          (destinationMask.data[index >> 3] as number) | (1 << (index & 7));
+      }
+    }
+  return changed;
 }

@@ -126,6 +126,33 @@ export function selectionContains(mask: SelectionMask, x: number, y: number): bo
   return x >= 0 && y >= 0 && x < mask.width && y < mask.height && has(mask, y * mask.width + x);
 }
 
+export function visitSelectedPixels(
+  mask: SelectionMask,
+  visit: (x: number, y: number) => void,
+): void {
+  validateSelection(mask);
+  for (let y = 0; y < mask.height; y++)
+    for (let x = 0; x < mask.width; x++) if (has(mask, y * mask.width + x)) visit(x, y);
+}
+
+/** Rebase a packed mask onto a different integer grid, clipping to its bounds. */
+export function projectSelection(
+  mask: SelectionMask,
+  width: number,
+  height: number,
+  offset: Point,
+): SelectionMask {
+  const result = createSelection(width, height);
+  if (!Number.isSafeInteger(offset.x) || !Number.isSafeInteger(offset.y))
+    throw new RangeError("Selection offset must use safe integers");
+  visitSelectedPixels(mask, (x, y) => {
+    const tx = x + offset.x;
+    const ty = y + offset.y;
+    if (tx >= 0 && ty >= 0 && tx < width && ty < height) set(result, tx, ty);
+  });
+  return result;
+}
+
 export function selectionBounds(mask: SelectionMask): Rect | undefined {
   validateSelection(mask);
   let left = mask.width;

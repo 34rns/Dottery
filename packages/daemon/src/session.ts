@@ -1,6 +1,8 @@
 import {
   cloneProject,
   deserializeProject,
+  type EditorAction,
+  type EditorControlEvent,
   type PixelBuffer,
   type Project,
   serializeProject,
@@ -15,6 +17,7 @@ import {
 import { encodeNative } from "@dottery/core/formats";
 import { MAX_OUTGOING_PATCH_BYTES, MAX_SNAPSHOT_BYTES } from "./config.js";
 import type {
+  EditorControlState,
   HistoryState,
   Origin,
   PatchMessage,
@@ -59,6 +62,8 @@ type WatchAction = {
 };
 
 const MAX_WATCH_POINTS = 1024;
+const MAX_EDITOR_NAVIGATION = 32;
+const MISSING_TIMELINE_TAG = "Editor timeline tag does not exist";
 
 export class ProjectSession {
   readonly projectId: string;
@@ -68,6 +73,10 @@ export class ProjectSession {
   #revision = 0;
   #changes: ChangeSummary[] = [];
   #aiPaused = false;
+  #editorSequence = 0;
+  #editorSelection?: EditorControlEvent;
+  readonly #editorSettings = new Map<string, EditorControlEvent>();
+  readonly #editorNavigation: EditorControlEvent[] = [];
 
   constructor(project: Project, path?: string) {
     this.#project = project;
@@ -140,6 +149,53 @@ export class ProjectSession {
     return { type: "watch-state", projectId: this.projectId, paused };
   }
 
+  editorState(): EditorControlState {
+    const retained = new Set([...this.#editorSettings.values(), ...this.#editorNavigation]);
+    if (this.#editorSelection) retained.add(this.#editorSelection);
+    return {
+      sequence: this.#editorSequence,
+      actions: [...retained]
+        .flatMap((event) => {
+          const { action } = event;
+          const error = editorTargetError(this.#project, action);
+          if (!error) return [event];
+          // Keep playback preferences and return to All frames if their tag was deleted.
+          if (error === MISSING_TIMELINE_TAG && action.type === "timeline_options")
+            return [{ ...event, action: { ...action, tagName: "" } }];
+          return [];
+        })
+        .sort((a, b) => a.sequence - b.sequence),
+    };
+  }
+
+  setEditorAction(action: EditorAction, expectedRevision?: number): EditorControlEvent {
+    // These controls originate from the Bearer-only AI endpoint.
+    this.checkEdit("ai:editor", expectedRevision);
+    const error = editorTargetError(this.#project, action);
+    if (error) throw new Error(error);
+    const event: EditorControlEvent = {
+      type: "editor-control",
+      projectId: this.projectId,
+      sequence: ++this.#editorSequence,
+      action,
+      ...(action.type === "selection" ? { documentRevision: this.#revision } : {}),
+    };
+    if (action.type === "selection") {
+      this.#editorSelection = event;
+    } else if (action.type === "pan" || action.type === "fit" || action.type === "timeline") {
+      this.#editorNavigation.push(event);
+      if (this.#editorNavigation.length > MAX_EDITOR_NAVIGATION) this.#editorNavigation.shift();
+    } else {
+      // Retain each field's last writer so unrelated partial updates survive reconnects.
+      const fields = action.type === "tool_options" ? action.options : action;
+      for (const [key, value] of Object.entries(fields)) {
+        if (key !== "type" && key !== "spriteId" && value !== undefined)
+          this.#editorSettings.set(`${action.type}:${key}`, event);
+      }
+    }
+    return event;
+  }
+
   checkEdit(origin: Origin, expectedRevision?: number): void {
     if (this.#aiPaused && origin !== "user")
       throw Object.assign(new Error("AI edits are paused; resume AI in Watch mode to continue"), {
@@ -202,7 +258,10 @@ export class ProjectSession {
       };
     }
     this.#revision++;
-    this.#changes.push(summarizePatch(this.#project, actual, this.#revision, origin));
+    const change = summarizePatch(this.#project, actual, this.#revision, origin);
+    // A structural patch can replace a cel while leaving its address and dimensions intact.
+    if (change.structural) this.#editorSelection = undefined;
+    this.#changes.push(change);
     if (this.#changes.length > 128) this.#changes.shift();
     const history = this.historyState();
     const details = { projectId: this.projectId, revision: this.#revision, origin, history };
@@ -234,6 +293,36 @@ export class ProjectSession {
   static fromSnapshot(snapshot: string, path?: string): ProjectSession {
     return new ProjectSession(deserializeProject(snapshot), path);
   }
+}
+
+function editorTargetError(project: Project, action: EditorAction): string | undefined {
+  if (
+    action.type !== "selection" &&
+    action.type !== "active_target" &&
+    action.type !== "timeline" &&
+    action.type !== "timeline_options"
+  )
+    return undefined;
+  const target = "target" in action ? action.target : action;
+  const sprite = project.sprites.find((candidate) => candidate.id === target.spriteId);
+  if (!sprite) return "Editor target sprite does not exist";
+  if (action.type === "timeline_options") {
+    if (action.tagName && !sprite.tags.some(({ name }) => name === action.tagName))
+      return MISSING_TIMELINE_TAG;
+    return undefined;
+  }
+  const frameIndex = action.type === "timeline" ? action.frameIndex : action.target.frameIndex;
+  if (frameIndex !== undefined && !sprite.frames[frameIndex])
+    return "Editor target frame does not exist";
+  if (action.type === "timeline") return undefined;
+  const layer = sprite.layers.find((candidate) => candidate.id === action.target.layerId);
+  if (action.type === "active_target")
+    return layer ? undefined : "Editor target layer does not exist";
+  if (layer?.type !== "image") return "Selection target must be an existing image layer";
+  const { mask } = action;
+  if (mask && (mask.width !== sprite.width || mask.height !== sprite.height))
+    return "Selection mask dimensions must match the target sprite";
+  return undefined;
 }
 
 function findCel(project: Project, target: CelTarget) {

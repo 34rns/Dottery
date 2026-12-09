@@ -32,8 +32,9 @@ const red = { r: 255, g: 0, b: 0, a: 255 };
 const zero = { r: 0, g: 0, b: 0, a: 0 };
 const instant = "2026-12-06T12:00:00.000Z";
 
-function sample(mode: "rgba" | "indexed" = "indexed") {
-  const buffer = mode === "rgba" ? createRgbaBuffer(4, 4) : createIndexedBuffer(4, 4);
+function sample(mode: "rgba" | "indexed" = "indexed", celSide = 4) {
+  const buffer =
+    mode === "rgba" ? createRgbaBuffer(celSide, celSide) : createIndexedBuffer(celSide, celSide);
   const owner = createCel({ layerId: "owner", frameIndex: 0, x: -19, y: 20, buffer });
   return createProject({
     id: "project",
@@ -113,6 +114,15 @@ describe("commands and deterministic sparse patches", () => {
   test("all registry factories produce JSON-replayable commands", () => {
     const inputs = [
       pixels(),
+      {
+        type: "SetPixelsRaw",
+        params: {
+          target,
+          region: { x: 1, y: 1, width: 2, height: 2 },
+          colorMode: "indexed",
+          runs: [[4, 1]],
+        },
+      },
       {
         type: "SetTilemap",
         params: {
@@ -462,6 +472,56 @@ describe("commands and deterministic sparse patches", () => {
       },
     }).apply(project);
     expect(noOp.changes).toEqual([]);
+  });
+
+  test("only a flat, explicitly opted-in top batch exceeds the legacy command count", () => {
+    const commands = Array.from({ length: 1024 }, () => pixels());
+    const bulk = { type: "Batch", params: { bulk: true, commands } };
+    expect(() =>
+      createCommand({ type: "Batch", params: { commands: commands.slice(1) } }),
+    ).not.toThrow();
+    expect(() => createCommand({ type: "Batch", params: { commands } })).toThrow(/work limit/);
+    expect(() => createCommand(bulk)).not.toThrow();
+    expect(() => createCommand({ type: "Batch", params: { commands: [bulk] } })).toThrow(/bulk/);
+    expect(() => createCommand({ ...bulk, params: { ...bulk.params, commands: [bulk] } })).toThrow(
+      /only leaf/,
+    );
+  });
+
+  const clippedFill = { type: "FloodFill", params: { target, seed: { x: -1, y: 0 }, color: 0 } };
+
+  test("10,000 no-op fills fit a tiny cel but exceed cumulative work on a larger cel", () => {
+    // An outside seed keeps the reproduction fast even if the budget is missing.
+    const commands = Array.from({ length: 10_000 }, () => clippedFill);
+    const bulk = createCommand({ type: "Batch", params: { bulk: true, commands } });
+    expect(bulk.apply(sample()).changes).toEqual([]);
+    expect(() => bulk.apply(sample("indexed", 48))).toThrow(/raster sample visits/);
+
+    const legacy = createCommand({ type: "Batch", params: { commands: commands.slice(0, 500) } });
+    expect(legacy.apply(sample("indexed", 256)).changes).toEqual([]);
+  });
+
+  const ink = { x: 0, y: 0 };
+  const singlePixel = { ...ink, width: 1, height: 1 };
+  test.each([
+    pixels(),
+    { type: "DrawLine", params: { target, from: ink, to: ink, color: 1 } },
+    { type: "DrawRect", params: { target, rect: singlePixel, color: 1 } },
+    { type: "DrawEllipse", params: { target, rect: singlePixel, color: 1 } },
+    { type: "ClearRegion", params: { target, rect: singlePixel } },
+    { type: "ReplaceColor", params: { target, from: 0, to: 0 } },
+    { type: "Transform", params: { target, operation: { type: "scale", factor: 1 } } },
+    {
+      type: "PasteBuffer",
+      params: { target, ...ink, buffer: serializeBuffer(createIndexedBuffer(1, 1)) },
+    },
+  ])("$type shares the bulk raster budget with fills", (leaf) => {
+    const commands = Array.from({ length: 1024 }, () => clippedFill);
+    const command = createCommand({
+      type: "Batch",
+      params: { bulk: true, commands: [...commands, leaf] },
+    });
+    expect(() => command.apply(sample("indexed", 128))).toThrow(/raster sample visits/);
   });
 
   test("editing a link canonicalizes its owner and preserves all live identities", () => {

@@ -8,6 +8,7 @@
       "@dottery/daemon/protocol": ["../../packages/daemon/src/protocol.ts"],
       "@dottery/core/tilemap": ["../../packages/core/src/tilemap/index.ts"],
       "@dottery/core": ["../../packages/core/src/index.ts"],
+      "@dottery/core/helpers": ["../../packages/core/src/helpers/index.ts"],
       "@dottery/core/commands": ["../../packages/core/src/commands/index.ts"],
       "@dottery/core/raster": ["../../packages/core/src/raster/index.ts"],
       "@dottery/core/selection": ["../../packages/core/src/selection/index.ts"],

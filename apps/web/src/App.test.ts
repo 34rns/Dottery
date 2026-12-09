@@ -3,6 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { App } from "./App.js";
+import { uiActionRegistry } from "./actions/registry.js";
 import { createDrawingTestProject } from "./demo.js";
 import { createStandaloneStore } from "./document/store.js";
 
@@ -43,6 +44,30 @@ test("the Pro editor exposes drawing, selection and transform controls", () => {
     expect(html).toContain(`aria-label="${name}"`);
   expect(html).not.toContain(">View only<");
 });
+
+test.each(["pro", "beginner"] as const)(
+  "the rendered %s buttons and menus participate in the editor action registry",
+  (initialMode) => {
+    const html = renderToStaticMarkup(
+      createElement(App, { initialMode, showWelcomeOnStart: initialMode === "beginner" }),
+    );
+    const controls = [...html.matchAll(/<(?:button|summary)\b[^>]*>[^<]*/g)].map(
+      ([control]) => control,
+    );
+    const unregistered = controls.filter((control) => {
+      if (control.includes('class="future-menu"') && control.includes('disabled=""')) return false;
+      const id = /\bdata-editor-action="([^"]+)"/.exec(control)?.[1];
+      return !id || !Object.hasOwn(uiActionRegistry, id);
+    });
+    expect(unregistered).toEqual([]);
+    expect(html).toMatch(
+      /<button(?=[^>]*aria-label="Pencil")(?=[^>]*data-editor-action="tool")[^>]*>/,
+    );
+    expect(html).toMatch(
+      /<button(?=[^>]*aria-label="Fit canvas")(?=[^>]*data-editor-action="fit")[^>]*>/,
+    );
+  },
+);
 
 test("the editor defaults to Beginner and hides advanced tools in the simple workspace", () => {
   const html = renderToStaticMarkup(createElement(App));

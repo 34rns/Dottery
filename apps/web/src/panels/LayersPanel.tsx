@@ -1,5 +1,6 @@
 import { blendModeSchema, type Layer, type Palette, type Sprite } from "@dottery/core";
 import { useEffect, useRef, useState } from "react";
+import { actionAttributes, actionButton } from "../actions/registry.js";
 import {
   addLayerAction,
   deleteLayerAction,
@@ -158,6 +159,7 @@ function LayerSettings({
       <label className="select-field">
         Opacity <output>{opacity} / 255</output>
         <input
+          {...actionAttributes("SetLayerProperties")}
           aria-label="Layer opacity"
           type="range"
           min="0"
@@ -203,6 +205,7 @@ function LayerSettings({
       <label className="select-field">
         Blend
         <select
+          {...actionAttributes("SetLayerProperties")}
           aria-label="Layer blend mode"
           value={layer.blendMode}
           onChange={(event) => {
@@ -221,6 +224,7 @@ function LayerSettings({
       <label className="select-field">
         Parent
         <select
+          {...actionAttributes("ReorderLayer")}
           aria-label="Parent group"
           value={layer.parentId ?? ""}
           onChange={(event) => {
@@ -268,10 +272,14 @@ function LayerSettings({
               }}
             />
           </label>
-          <button type="submit" className="button">
+          <button type="submit" className="button" {...actionAttributes("RenameLayer")}>
             Save name
           </button>
-          <button type="button" className="button" onClick={() => onRename(false)}>
+          <button
+            type="button"
+            className="button"
+            {...actionButton("closeDialog", () => onRename(false))}
+          >
             Cancel rename
           </button>
         </form>
@@ -280,7 +288,7 @@ function LayerSettings({
           type="button"
           className="button"
           aria-label="Rename layer"
-          onClick={() => onRename(true)}
+          {...actionButton("RenameLayer", () => onRename(true))}
         >
           Rename
         </button>
@@ -341,7 +349,7 @@ export function LayersPanel({
           className="button"
           aria-label="Add image layer"
           data-tour-action="layer"
-          onClick={() => add("image")}
+          {...actionButton("AddLayer", () => add("image"))}
         >
           Add layer
         </button>
@@ -350,7 +358,7 @@ export function LayersPanel({
           className="button"
           aria-label="Add group"
           hidden={simple}
-          onClick={() => add("group")}
+          {...actionButton("AddLayer", () => add("group"))}
         >
           Add group
         </button>
@@ -392,9 +400,9 @@ export function LayersPanel({
               aria-label={`${layer.visible ? "Hide" : "Show"} ${layer.name}`}
               aria-pressed={layer.visible}
               title={layer.visible ? "Hide layer" : "Show layer"}
-              onClick={() =>
-                perform(() => propertyLayerAction(sprite, layer.id, { visible: !layer.visible }))
-              }
+              {...actionButton("SetLayerProperties", () =>
+                perform(() => propertyLayerAction(sprite, layer.id, { visible: !layer.visible })),
+              )}
             >
               <LayerGlyph type="eye" enabled={layer.visible} />
             </button>
@@ -404,9 +412,9 @@ export function LayersPanel({
               aria-label={`${layer.locked ? "Unlock" : "Lock"} ${layer.name}`}
               aria-pressed={layer.locked}
               title={layer.locked ? "Unlock layer" : "Lock layer"}
-              onClick={() =>
-                perform(() => propertyLayerAction(sprite, layer.id, { locked: !layer.locked }))
-              }
+              {...actionButton("SetLayerProperties", () =>
+                perform(() => propertyLayerAction(sprite, layer.id, { locked: !layer.locked })),
+              )}
             >
               <LayerGlyph type="lock" enabled={layer.locked} />
             </button>
@@ -416,14 +424,14 @@ export function LayersPanel({
                 className="icon-button"
                 aria-label={`${collapsed.has(layer.id) ? "Expand" : "Collapse"} ${layer.name}`}
                 aria-expanded={!collapsed.has(layer.id)}
-                onClick={() =>
+                {...actionButton("menu", () =>
                   setCollapsed((previous) => {
                     const next = new Set(previous);
                     if (next.has(layer.id)) next.delete(layer.id);
                     else next.add(layer.id);
                     return next;
-                  })
-                }
+                  }),
+                )}
               >
                 {collapsed.has(layer.id) ? "▸" : "▾"}
               </button>
@@ -433,7 +441,7 @@ export function LayersPanel({
               className="layer-select"
               aria-label={`Select ${layer.name}`}
               aria-pressed={layer.id === activeId}
-              onClick={() => onSelect(layer.id)}
+              {...actionButton("active_target", () => onSelect(layer.id))}
               onDoubleClick={() => {
                 if (simple) return;
                 onSelect(layer.id);
@@ -459,7 +467,9 @@ export function LayersPanel({
           className="button"
           aria-label="Move layer up"
           disabled={!up}
-          onClick={() => perform(() => active && moveLayerAction(sprite, active.id, "up"))}
+          {...actionButton("ReorderLayer", () =>
+            perform(() => active && moveLayerAction(sprite, active.id, "up")),
+          )}
         >
           Up
         </button>
@@ -468,7 +478,9 @@ export function LayersPanel({
           className="button"
           aria-label="Move layer down"
           disabled={!down}
-          onClick={() => perform(() => active && moveLayerAction(sprite, active.id, "down"))}
+          {...actionButton("ReorderLayer", () =>
+            perform(() => active && moveLayerAction(sprite, active.id, "down")),
+          )}
         >
           Down
         </button>
@@ -477,7 +489,9 @@ export function LayersPanel({
           className="button"
           aria-label="Duplicate layer"
           disabled={!active}
-          onClick={() => perform(() => active && duplicateLayerAction(sprite, active.id))}
+          {...actionButton("DuplicateLayer", () =>
+            perform(() => active && duplicateLayerAction(sprite, active.id)),
+          )}
         >
           Duplicate
         </button>
@@ -486,7 +500,9 @@ export function LayersPanel({
           className="button"
           aria-label="Delete layer"
           disabled={!canDelete}
-          onClick={() => perform(() => active && deleteLayerAction(sprite, active.id))}
+          {...actionButton("RemoveLayer", () =>
+            perform(() => active && deleteLayerAction(sprite, active.id)),
+          )}
         >
           Delete
         </button>
@@ -495,7 +511,9 @@ export function LayersPanel({
           className="button"
           aria-label="Merge down"
           disabled={!merge}
-          onClick={() => perform(() => active && mergeLayerAction(sprite, active.id))}
+          {...actionButton("MergeDown", () =>
+            perform(() => active && mergeLayerAction(sprite, active.id)),
+          )}
         >
           Merge down
         </button>

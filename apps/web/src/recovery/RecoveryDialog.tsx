@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from "react";
+import { actionButton } from "../actions/registry.js";
 import type { RecoveryRecord } from "./record.js";
 import "./recovery.css";
 
@@ -66,26 +67,31 @@ export function RecoveryDialog({
       </p>
       <div className="recovery-actions" aria-busy={busy}>
         {record ? (
-          <button ref={first} type="button" disabled={busy} onClick={onRestore}>
+          <button
+            ref={first}
+            type="button"
+            disabled={busy}
+            {...actionButton("recovery", onRestore)}
+          >
             Restore project
           </button>
         ) : (
-          <button ref={first} type="button" disabled={busy} onClick={onRetry}>
+          <button ref={first} type="button" disabled={busy} {...actionButton("recovery", onRetry)}>
             Retry recovery
           </button>
         )}
         {canDiscard && (
-          <button type="button" disabled={busy} onClick={onDiscard}>
+          <button type="button" disabled={busy} {...actionButton("recovery", onDiscard)}>
             Discard recovery
           </button>
         )}
         {record && error && (
-          <button type="button" disabled={busy} onClick={onRetry}>
+          <button type="button" disabled={busy} {...actionButton("recovery", onRetry)}>
             Retry recovery
           </button>
         )}
         {!record && (
-          <button type="button" disabled={busy} onClick={onContinue}>
+          <button type="button" disabled={busy} {...actionButton("recovery", onContinue)}>
             Continue without recovery
           </button>
         )}
